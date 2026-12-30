@@ -17,7 +17,7 @@ A laptop or desktop with a webcam works too: open the same address in Chrome or 
 
 **If tracking goes wrong:** pause (cross your arms above your head) and choose **Fix tracking**. After each round you can vote Fun or Not fun, and **Report** in the menu shows your last rounds to share.
 
-**Adventures (3D, whole body):** Jungle Dash (run on the spot, jump, duck and step aside), Knockout (boxing: punch, block, duck and dodge), Smash Rally (tennis with a real swing), Star Guardian (beams, a charged blast and a shield), Sky Riders (your arms are the wings).
+**Adventures (3D, whole body):** Jungle Dash (run on the spot, jump, duck and step aside), Knockout (boxing: punch, block, duck and dodge), Smash Rally (tennis with a real swing), Star Guardian (beams, a charged blast and a shield), Sky Riders (your arms are the wings), Cookie Works (your body runs the machines in twelve puzzle levels).
 
 **Quick games:** Juice Storm, Super Saves, Beat Bop, Shape Shifter, Freeze Dance, Quick Fire (tiny challenges against the clock), Magic Mirror (clap to change your costume) and a Party mix.
 
@@ -40,7 +40,7 @@ Some TVs, many from before 2022, cannot connect straight to a phone. `relay/` is
 - `src/track.js` camera and tracking engine. `src/core.js` players, sound and music. `src/main.js` menus. `src/people3d.js` 3D players. `src/toys.js` cartoon characters. `src/world.js` 3D worlds. `src/moves.js` reads jumps, ducks, leans, running and punches. `src/site/` pairing over the internet.
 - `server/` is an optional desktop program that does the same on a home network without a website.
 - Build: `./get-vendor.sh` once, then `python3 build.py`.
-- Test: `test/bot.js` and `test/big.sh` (simulated players), `test/punch.js` and `test/moves.js` (moves noticed and false alarms), `test/crowd.js` (the real tracker on one to five people), `test/identity.js` (players keep their identity), `test/five.js`, `test/guide.js`, `test/votes.js`, `test/pick.js`, `test/switch.js`, `test/karaoke.js`, `test/voice.js`, `test/lag.js` and `test/lagcheck.js` (karaoke), `test/site.js` (phone and TV together), `test/ux.js` (menus, joining, pausing, party), `test/webkit.js` (Safari's engine), `test/slow.js` (slow TVs), `test/motion.js` (smoothness measurements), `test/soak.js` (long sessions), `test/oldtv.js` (old TV browsers). `test/serve.sh` runs the site and pairing locally.
+- Test: `test/bot.js` and `test/big.sh` (simulated players), `test/punch.js` and `test/moves.js` (moves noticed and false alarms), `test/crowd.js` (the real tracker on one to five people), `test/identity.js` (players keep their identity), `test/five.js`, `test/guide.js`, `test/votes.js`, `test/pick.js`, `test/cookie.js` (proves every cookie level can be cleared), `test/switch.js`, `test/karaoke.js`, `test/voice.js`, `test/lag.js` and `test/lagcheck.js` (karaoke), `test/site.js` (phone and TV together), `test/ux.js` (menus, joining, pausing, party), `test/webkit.js` (Safari's engine), `test/slow.js` (slow TVs), `test/motion.js` (smoothness measurements), `test/soak.js` (long sessions), `test/oldtv.js` (old TV browsers). `test/serve.sh` runs the site and pairing locally.
 
 ## Licence
 MIT. It includes MediaPipe (Apache 2.0), PeerJS (MIT), qrcode-generator (MIT) and Lilita One (Open Font License); see `licenses/`. The 3D players are built by `tools/people.py` from [MakeHuman](https://www.makehumancommunity.org) assets, which are public domain (CC0). They are adults, and skin under clothing is never included.

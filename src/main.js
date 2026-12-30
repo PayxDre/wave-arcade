@@ -16,13 +16,13 @@ const tile = (x, y, w, h, act, face, o = {}) => ({ x, y, w, h, act, face, hold: 
 const label = (s, size, w, col) => () => fit(typeof s === 'string' ? s : s(), 2, size, col, 0, w - 26);
 function hub() {
   set('hub'); game = null; party = null; lostT = 0; wantPlayers = useMouse ? 1 : 2; players.length = 1; music.start('menu'); music.rate = 1; confetti = [];
-  if (useMouse) page = 1; const big = page === 0, cols = big ? 3 : 4, list = GAMES.filter(q => !!q.big === big), all = Math.min(966, W * .9 + 54), w = (all - (cols - 1) * 18) / cols, h = 236, at = i => [W / 2 + (i % cols - (cols - 1) / 2) * (w + 18), 322 + Math.floor(i / cols) * (h + 20)]; // kept close to the middle so everyone can reach
+  if (useMouse) page = 1; const big = page === 0, cols = 4, list = GAMES.filter(q => !!q.big === big), all = Math.min(1040, W * .92 + 54), w = (all - (cols - 1) * 18) / cols, h = 236, at = i => [W / 2 + (i % cols - (cols - 1) / 2) * (w + 18), 322 + Math.floor(i / cols) * (h + 20)]; // kept close to the middle so everyone can reach
   const turn = to => () => { page = to; const m = music.song; hub(); music.song = m; };
   list.forEach((q, i) => tiles.push(tile(...at(i), w, h, () => { if (blocked(q)) return; save.picked ? join(q) : pickScreen(() => join(q)); }, T => {
     const off = blocked(q); g.globalAlpha = off ? .45 : 1; q.icon(0, -22, .74, T); g.globalAlpha = 1; fit(q.title, 90, 38, '#fff', 0, w - 22); if (off) fit(off, 46, 28, '#ffe45c', 0, w - 24);
     const st = save.stars[q.id] || 0; if (st) for (let s = 0; s < 3; s++) star(-w / 2 + 28 + s * 28, -h / 2 + 28, 11, s < st ? '#ffd21f' : '#ffffff40');
   }, { col: q.bg[0], game: q, off: !!blocked(q) })));
-  if (big) tiles.push(tile(...at(5), w, h, turn(1), T => { [['juice', -78, -34], ['beat', 0, -34], ['shape', 78, -34]].forEach(([id, x, y], i) => { const q = GAMES.find(q => q.id === id); g.save(); g.translate(x, y + Math.sin(T / 400 + i) * 5); q.icon(0, 0, .4, T); g.restore(); }); fit('Quick games', 90, 38, '#fff', 0, w - 22); fit('7 more, plus Party mix', 46, 28, '#ffe45c', 0, w - 24); }, { col: '#c2410c' }));
+  if (big) tiles.push(tile(...at(list.length), w, h, turn(1), T => { [['juice', -68, -34], ['beat', 0, -34], ['shape', 68, -34]].forEach(([id, x, y], i) => { const q = GAMES.find(q => q.id === id); g.save(); g.translate(x, y + Math.sin(T / 400 + i) * 5); q.icon(0, 0, .34, T); g.restore(); }); fit('Quick games', 90, 38, '#fff', 0, w - 22); fit('7 more, plus Party mix', 46, 28, '#ffe45c', 0, w - 24); }, { col: '#c2410c' }));
   else tiles.push(tile(...at(list.length), w, h, () => { const mix = q => q.map(q => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1]), ok = playable().filter(q => !q.noParty), order = mix([...mix(ok.filter(q => q.big)).slice(0, 3), ...mix(ok.filter(q => !q.big)).slice(0, 4)]); party = { order, i: 0, wins: Array(MOST).fill(0), stars: 0 }; join(party.order[0]); }, T => { for (let i = 0; i < 5; i++) star(Math.cos(i * TAU / 5 + T / 1500) * 58, -26 + Math.sin(i * TAU / 5 + T / 1500) * 58, 21, COLORS.concat('#ff4f79', '#7be04a', '#fff')[i]); fit('Party mix', 90, 38, '#fff', 0, w - 22); }, { col: '#c2410c' }));
   // settings row
   const row = [[() => 'Level: ' + LEVELS[save.level], () => { save.level = (save.level + 1) % 4; }]]; if (!useMouse) row.unshift([() => 'Players: ' + (save.people || 'Auto'), () => { save.people = (save.people + 1) % (MOST + 1); }], [() => WAYS[save.way], () => { save.way = (save.way + 1) % 4; }]);
@@ -98,7 +98,7 @@ function finish() {
   if (!party) save.best[key] = result.best; save.stars[game.id] = Math.max(save.stars[game.id] || 0, stars); note(); keep();
   const firsts = players.filter(p => p.score === top), solo = players.length === 1; if (party) { party.stars += stars; if (!solo && firsts.length === 1) party.wins[firsts[0].i]++; party.i++; }
   if (result.fresh || stars === 3 || party && party.i === party.order.length) partyTime();
-  if (game.noParty) speak('Looking good!'); else if (!solo) speak(firsts.length > 1 ? "It's a tie!" : NAMES[firsts[0].i] + ' wins!'); else speak(top + (top === 1 ? ' point!' : ' points!'));
+  if (game.noParty) speak('Looking good!'); else if (!solo) speak(game.team ? 'Great teamwork!' : firsts.length > 1 ? "It's a tie!" : NAMES[firsts[0].i] + ' wins!'); else speak(top + (top === 1 ? ' point!' : ' points!'));
 }
 const partyTime = () => confettiRain();
 function useTiles(dt) { // hold a hand over a tile to choose it
@@ -198,7 +198,7 @@ function draw(T) {
   }
   if (state === 'over') {
     g.fillStyle = INK + 'a0'; g.fillRect(0, 0, W, H);
-    if (many()) podium(); else if (two) { const [a, b] = players, ended = party && party.i === party.order.length, sa = ended ? party.wins[a.i] : a.score, sb = ended ? party.wins[b.i] : b.score, tie = sa === sb, w = sa > sb ? a : b; fit(game.noParty ? 'Looking good!' : tie ? (ended ? 'The party is a tie!' : "It's a tie!") : NAMES[w.i] + (ended ? ' wins the party!' : ' wins!'), 120, 130, tie ? '#fff' : COLORS[w.i]); players.forEach((p, i) => { const x = W / 2 + (i ? 1 : -1) * Math.min(330, W * .25); text(p.score, x, 290, 190, COLORS[p.i]); fit(game.summary(p), 415, 38, '#fff', x, Math.min(630, W * .47)); }); }
+    if (many()) podium(); else if (two) { const [a, b] = players, ended = party && party.i === party.order.length, sa = ended ? party.wins[a.i] : a.score, sb = ended ? party.wins[b.i] : b.score, tie = sa === sb, w = sa > sb ? a : b; fit(game.noParty ? 'Looking good!' : game.team && !ended ? 'Great teamwork!' : tie ? (ended ? 'The party is a tie!' : "It's a tie!") : NAMES[w.i] + (ended ? ' wins the party!' : ' wins!'), 120, 130, tie ? '#fff' : COLORS[w.i]); players.forEach((p, i) => { const x = W / 2 + (i ? 1 : -1) * Math.min(330, W * .25); text(p.score, x, 290, 190, COLORS[p.i]); fit(game.summary(p), 415, 38, '#fff', x, Math.min(630, W * .47)); }); }
     else { fit(game.noParty ? 'Looking good!' : "Time's up!", 95, 90); text(players[0].score, W / 2, 255, 210, COLORS[players[0].i]); fit(game.summary(players[0]), 410, 50); }
     for (let i = 0; i < 3; i++) { const on = i < result.shown, k = on ? 1 + .3 * Math.max(0, 1 - (stateT - .6 - i * .45) * 4) : 1; star(W / 2 + (i - 1) * 140, 530, 56 * k, on ? '#ffd21f' : '#6a5575'); }
     fit(party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? 'Rounds won: ' + players.map(p => NAMES[p.i] + ' ' + party.wins[p.i]).join(', ') : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 650, 48, '#ffe45c'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 708, 38, '#bdf4ff');
@@ -211,7 +211,7 @@ function draw(T) {
 const scoreAt = p => { const n = players.length, i = players.indexOf(p), l = Math.ceil(n / 2), gap = Math.min(190, (W / 2 - 130) / l); return i < l ? W / 2 - 150 - (l - 1 - i) * gap : W / 2 + 150 + (i - l) * gap; };
 function podium() { // results for three or more
   const ended = party && party.i === party.order.length, val = p => ended ? party.wins[p.i] : p.score, list = [...players].sort((a, b) => val(b) - val(a)), top = val(list[0]), firsts = list.filter(p => val(p) === top), gap = Math.min(330, W * .9 / list.length);
-  fit(game.noParty ? 'Looking good!' : firsts.length > 1 ? (ended ? 'The party is a tie!' : "It's a tie!") : NAMES[firsts[0].i] + (ended ? ' wins the party!' : ' wins!'), 110, 124, firsts.length > 1 ? '#fff' : COLORS[firsts[0].i]);
+  fit(game.noParty ? 'Looking good!' : game.team && !ended ? 'Great teamwork!' : firsts.length > 1 ? (ended ? 'The party is a tie!' : "It's a tie!") : NAMES[firsts[0].i] + (ended ? ' wins the party!' : ' wins!'), 110, 124, firsts.length > 1 ? '#fff' : COLORS[firsts[0].i]);
   list.forEach((p, i) => { const x = W / 2 + (i - (list.length - 1) / 2) * gap, first = val(p) === top; text(val(p), x, 270, first ? 165 : 120, COLORS[p.i]); fit(NAMES[p.i], 375, 46, '#fff', x, gap - 16); if (first && top > 0) star(x, 175, 24, '#ffd21f'); });
 }
 // A small map of what the camera sees, so it is obvious which way to move
