@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; style-src 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; manifest-src 'self'; media-src blob: mediastream:">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Wave Arcade</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Lilita;src:url(data:font/woff2;base64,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)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#5b1a8c;color:#fff;font:18px/1.45 system-ui,sans-serif}
+video{position:fixed;left:0;top:0;transform-origin:0 0;max-width:none;display:none;filter:brightness(.62) saturate(.8)}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#home{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:20px;gap:14px}
+h1{font:400 clamp(48px,min(9.4vw,17vh),140px)/.9 Lilita,sans-serif;margin:0;color:#fff;text-shadow:0 .06em 0 #2b0a4a}
+#home p{margin:0;max-width:34em;text-wrap:balance}
+#msg{min-height:1.5em;font-weight:600}
+button,select{font:400 22px Lilita,sans-serif;min-height:52px;border:0;border-radius:14px;padding:10px 26px;background:#fff;color:#4a1f5c;cursor:pointer}
+button.main{font-size:32px;padding:16px 44px;background:#ffd21f;color:#3a1200;box-shadow:0 6px 0 #b98a00}
+button.main:active{transform:translateY(4px);box-shadow:0 2px 0 #b98a00}button:disabled{opacity:.6;cursor:wait}
+button.plain{background:none;color:#fff;text-decoration:underline;font-size:20px}
+:focus-visible{outline:4px solid #fff;outline-offset:3px}
+#bar{position:fixed;right:12px;bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;opacity:0;pointer-events:none;transition:opacity .2s}#bar.on,#bar:focus-within{opacity:1;pointer-events:auto}
+#bar button,#bar select{font:600 14px system-ui;min-height:40px;padding:6px 14px;border-radius:10px;background:#260a2ecc;color:#fff;max-width:210px}
+[hidden]{display:none!important}
+#turn,.touch{display:none}@media(pointer:coarse){.touch{display:block}#mouse{display:none}}@media(max-height:480px){#home{gap:8px}#home p{font-size:15px}button.main{font-size:24px;padding:10px 32px}button{min-height:44px}}@media(orientation:portrait) and (pointer:coarse){#turn{display:block;font-weight:700}}</style></head><body>
+<video id="v" playsinline muted></video><canvas id="people"></canvas><canvas id="c"></canvas>
+<main id="home"><h1>Wave Arcade</h1>
+<p>Four games you play by moving. No controller, one or two players.</p>
+<button class="main" id="go">Start camera</button>
+<button class="plain" id="mouse">Play with the mouse instead</button>
+<p id="turn">Turn your phone sideways for the best view.</p><p class="touch">Playing on a TV? Use Screen Mirroring or an HDMI cable, then stand the phone sideways under the TV.</p><p id="msg" role="status"></p>
+<p style="font-size:15px">Clear some space around you first. Your video stays on this device.</p></main>
+<div id="bar"><select id="cams" aria-label="Camera" hidden></select><button id="hub">All games</button><button id="pause">Pause</button><button id="music">Music off</button><button id="mute">Sounds off</button><button id="full">Full screen</button></div>
+<script type="text/plain" id="worker">// Body tracking engine. Normally runs in a background worker; the same code can run in the page
+// itself for browsers (such as older Safari) that cannot use graphics in a worker.
+function createTracker(post, load) {
+  const inPage = typeof document !== 'undefined';
+  let api, files, lm = null, mode = '', want = 1, current = 1, last = 0, prefer = '', since = 0, tried = false, slow = 0; const recent = [];
+  const middle = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+  async function make(delegate, which = 'MODEL') {
+    // The engine consumes these URLs while loading, so make fresh ones each time
+    const fileset = { wasmLoaderPath: URL.createObjectURL(new Blob([files.LOADER], { type: 'text/javascript' })), wasmBinaryPath: URL.createObjectURL(new Blob([files.WASM], { type: 'application/wasm' })) };
+    return api.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetBuffer: new Uint8Array(files[which].slice(0)), delegate }, runningMode: 'VIDEO', numPoses: want, ...(inPage ? { canvas: document.createElement('canvas') } : {}), minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 });
+  }
+  const run = (l, img, t) => { last = Math.max(last + 1, t); return l.detectForVideo(img, last); };
+  const time = (l, img) => { const ts = []; for (let i = 0; i < 5; i++) { const a = performance.now(); run(l, img, last + 33).close?.(); if (i > 1) ts.push(performance.now() - a); } return middle(ts); };
+  // Use what worked last time. Otherwise try the graphics card, and compare with the processor if it is slow.
+  async function choose(img) {
+    if (prefer) try { lm = await make(prefer); run(lm, img, last + 33).close?.(); mode = prefer; return; } catch (e) { console.warn('Saved tracking choice failed', e); lm = null; }
+    let gpu = null, tg = Infinity, cpu = null, tc = Infinity;
+    try { gpu = await make('GPU'); tg = time(gpu, img); } catch (e) { console.warn('GPU tracking unavailable', e); gpu = null; tg = Infinity; }
+    if (tg < 25) { lm = gpu; mode = 'GPU'; return; }
+    try { cpu = await make('CPU'); tc = time(cpu, img); } catch (e) { if (!gpu) throw e; }
+    if (tc < tg) { gpu?.close(); lm = cpu; mode = 'CPU'; } else { cpu?.close(); lm = gpu; mode = 'GPU'; }
+  }
+  // Once running smoothly with time to spare, switch to the more accurate model
+  async function upgrade(ms, img) {
+    recent.push(ms); if (recent.length > 40) recent.shift();
+    if (mode === 'GPU' && !tried && recent.length === 40 && performance.now() - since > 3000 && middle(recent) < 9) {
+      // download it alongside play, and switch only once it has arrived
+      if (!files.FULL) { if (!files.asked) { files.asked = true; fetch(files.FULL_URL).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) files.FULL = b; }).catch(() => {}); } return; }
+      tried = true; post({ wait: 1 }); try { const full = await make('GPU', 'FULL'); if (time(full, img) < 15) { lm.close(); lm = full; mode = 'GPU, high detail'; recent.length = 0; } else full.close(); } catch (e) { console.warn('High detail tracking unavailable', e); } }
+    else if (mode === 'GPU, high detail' && recent.length === 40 && middle(recent) > 24 && ++slow > 60) { lm.close(); lm = await make('GPU'); mode = 'GPU'; recent.length = 0; } // the phone got hot: step back down
+  }
+  return async data => {
+    try {
+      if (data.files) {
+        if (!inPage && !(self.OffscreenCanvas && new OffscreenCanvas(8, 8).getContext('webgl2'))) throw new Error('no graphics in the background'); // the page takes over
+        files = data.files; prefer = data.prefer || ''; self.exports = {}; self.module = { exports: self.exports };
+        await load(URL.createObjectURL(new Blob([files.BUNDLE], { type: 'text/javascript' })));
+        api = [self.module.exports, self.exports, self.Vision, self.vision, self].find(o => o && o.PoseLandmarker); delete self.exports; delete self.module;
+        if (!api) throw new Error('Tracking engine did not load'); post({ ready: 1 }); return;
+      }
+      if (data.bmp) {
+        want = data.n; if (!lm) { current = want; await choose(data.bmp); since = performance.now(); }
+        if (want !== current) { current = want; await lm.setOptions({ numPoses: want }); recent.length = 0; }
+        const a = performance.now(), r = run(lm, data.bmp, data.t), ms = performance.now() - a, poses = r.landmarks.map(p => p.map(q => [q.x, q.y, q.visibility ?? 1, q.z || 0])); r.close?.();
+        post({ poses, t: data.t, ms, mode }); await upgrade(ms, data.bmp); data.bmp.close?.(); post({ free: 1 });
+      }
+    } catch (e) { data.bmp?.close?.(); post({ error: String(e?.message || e) }); }
+  };
+}
+if (typeof document === 'undefined') {
+  // The engine tries to send usage reports to Google. Allow only this site's own files.
+  const ownFile = u => { try { const x = new URL(u && u.url || u, self.location.origin === 'null' ? undefined : self.location.origin); return x.protocol === 'blob:' || x.protocol === 'data:' || x.origin === self.location.origin; } catch { return false; } };
+  const realFetch = self.fetch.bind(self); self.fetch = (u, o) => ownFile(u) ? realFetch(u, o) : Promise.reject(new TypeError('Blocked: outside connection'));
+  const realOpen = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (m, u, ...r) { if (!ownFile(u)) throw new Error('Blocked: outside connection'); return realOpen.call(this, m, u, ...r); };
+  const handle = createTracker(m => postMessage(m), u => importScripts(u)); onmessage = e => handle(e.data);
+}
+</script>
+<script>
+</script><script>self.ASSETS = {"BUNDLE": ["engine/vision.js?1878138b", 168259], "LOADER": ["engine/vision-loader.js?1878138b", 345233], "WASM": ["engine/vision.wasm?1878138b", 13793926], "MODEL": ["engine/pose-fast.bin?1878138b", 5777746], "FULL": ["engine/pose-detailed.bin?1878138b", 9398198], "WASMZ": ["engine/vision-packed.bin?1878138b", 3813630], "PEOPLE": ["engine/people.bin?1878138b", 2812191], "STORE": "wave-engine-1878138b"};if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script><script>'use strict';
+const $ = id => document.getElementById(id), video = $('v'), canvas = $('c');
+let g = canvas.getContext('2d');
+const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const pick = a => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a + (b - a) * k, now = () => performance.now();
+const COLORS = ['#ffd21f', '#35e0ff'], NAMES = ['Yellow', 'Blue'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
+
+// ---- Saved settings and best scores ----
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [0, 1], days: {}, music: true, sound: true, best: {}, stars: {} };
+try { save = { ...save, ...JSON.parse(localStorage.waveArcade || '{}') }; } catch {}
+const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } catch {} };
+
+// ---- Fitting the game to the player ----
+// Auto starts gently, follows how each round goes, and quietly helps whoever is behind
+const auto = () => save.level === 3, lvl = () => auto() ? clamp(Math.round(save.skill[game && game.id] ?? .4), 0, 2) : save.level;
+const mark = (p, ok) => { p.form = lerp(p.form ?? .8, ok ? 1 : 0, .12); };
+const pace = () => auto() ? clamp(1 + (players.reduce((a, p) => a + (p.form ?? .8), 0) / players.length - .8) * 1.1, .78, 1.25) : 1;
+const aid = p => auto() ? 1 + clamp((.72 - (p.form ?? .8)) * 1.1, 0, .5) : 1;
+const sitting = () => save.way === 1, oneHand = () => save.way > 1, armOff = i => save.way === 2 ? i === 1 : save.way === 3 ? i === 0 : false;
+// Fewer big flashes and no shaking for people who ask their device for less motion
+const calm = self.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---- Screen. The world is always 1000 units tall. ----
+let W = 1600, H = 1000, S = 1, dpr = 1;
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 1.5);
+  canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr; S = innerHeight / 1000; W = innerWidth / S;
+}
+addEventListener('resize', resize); resize();
+
+// ---- Sound effects ----
+let ac, out, bus, noiseBuf;
+function audioOn() {
+  if (ac) { ac.resume(); return; }
+  try {
+    ac = new AudioContext(); const lim = ac.createDynamicsCompressor(); lim.connect(ac.destination);
+    out = ac.createGain(); out.gain.value = .5; out.connect(lim);
+    bus = ac.createGain(); bus.gain.value = save.music ? .3 : 0; bus.connect(lim);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch { ac = null; }
+}
+function voice(dest, t, f, len, type, vol, slide = 1) {
+  const o = ac.createOscillator(), a = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide !== 1) o.frequency.exponentialRampToValueAtTime(f * slide, t + len);
+  a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(a).connect(dest); o.start(t); o.stop(t + len);
+}
+function hiss(dest, t, len, f0, f1, vol, type) {
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain();
+  s.buffer = noiseBuf; f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len);
+  a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(.001, t + len);
+  s.connect(f).connect(a).connect(dest); s.start(t, Math.random() * .4, len);
+}
+const tone = (f, len, type = 'triangle', vol = .3, slide = 1, delay = 0) => { if (ac && save.sound) voice(out, ac.currentTime + delay, f, len, type, vol, slide); };
+const noise = (len, f0, f1, vol, type = 'bandpass') => { if (ac && save.sound) hiss(out, ac.currentTime, len, f0, f1, vol, type); };
+const run = (root, ns, gap, type = 'triangle', vol = .3) => ns.forEach((n, i) => tone(root * 2 ** (n / 12), .28, type, vol, 1, i * gap));
+const sfx = {
+  slice() { noise(.16, 2600, 500, .7); tone(rnd(170, 230), .14, 'sine', .4, .5); },
+  boom() { noise(.6, 900, 60, 1.2, 'lowpass'); tone(110, .5, 'sawtooth', .35, .3); },
+  combo(n) { run(440 * 2 ** (Math.min(n, 12) / 12), [0, 4, 8], .06); }, gold() { run(660, [0, 4, 7, 12], .07, 'sine'); },
+  tick() { tone(520, .12, 'square', .12); }, go() { tone(780, .4, 'square', .16); }, hover() { tone(620, .06, 'sine', .12); },
+  choose() { run(523, [0, 7], .07); }, end() { run(392, [0, 4, 7, 12, 7, 12], .12, 'triangle', .35); }, star(i) { run(523 * 2 ** (i * 4 / 12), [0, 12], .06, 'sine', .35); },
+  kick() { noise(.12, 500, 90, .8, 'lowpass'); tone(150, .16, 'sine', .5, .4); }, save() { noise(.12, 1600, 500, .7); tone(260, .15, 'sine', .5, 1.6); },
+  miss() { tone(210, .3, 'sawtooth', .13, .6); }, pad(n) { tone(523 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][n % 8] / 12), .22, 'sine', .4); }, pass() { run(523, [0, 4, 7], .05, 'triangle', .3); },
+};
+// Spoken prompts help players who cannot read yet. Only voices stored on this computer are used.
+function speak(s) {
+  try {
+    if (!save.sound || !self.speechSynthesis) return;
+    const v = speechSynthesis.getVoices().filter(v => v.localService && v.lang.startsWith('en')); if (!v.length) return;
+    const u = new SpeechSynthesisUtterance(s); u.voice = v[0]; u.rate = 1.1; u.pitch = 1.2; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch {}
+}
+
+// ---- Music: small songs played live by a step sequencer ----
+const SONGS = { // chords are semitones above the root; melody has one entry per eighth note, '.' is a rest
+  menu: { bpm: 96, root: 48, chords: [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], tune: '0.4.7.4.9.7.4...5.9.7.5.7.b.e...', soft: 1 },
+  juice: { bpm: 124, root: 50, chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], tune: '4.2.0.24.7.b...9.7.4.79.5...45.7' },
+  saves: { bpm: 112, root: 45, chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], tune: '0..0..3.5.3.0...7..7..5.3.5.7.a.' },
+  beat: { bpm: 116, root: 53, chords: [[0, 4, 7], [9, 12, 16], [2, 5, 9], [7, 11, 14]], tune: '7.4.7.9.c.9.7.4.5.9.e.c.b.7.b.e.' },
+  dance: { bpm: 126, root: 48, chords: [[0, 4, 7], [5, 9, 12], [9, 12, 16], [7, 11, 14]], tune: 'c.c.9.7.9.c...5.9.9.7.5.7.b.e.b.' },
+  shape: { bpm: 104, root: 48, chords: [[0, 3, 7], [5, 8, 12], [10, 14, 17], [7, 11, 14]], tune: '0.3.7...5.8.7...a.8.5...7.b.e...' },
+};
+const music = {
+  song: null, step: 0, next: 0, rate: 1, soft: 0, last: now(), off: null, held: false,
+  // A steady clock that stops while the game is paused
+  time() { return this.soft + (this.held ? 0 : Math.min(1, (now() - this.last) / 1000)); },
+  sync(held) { const t = this.time(); this.soft = t; this.last = now(); this.held = held; },
+  start(k) { const s = SONGS[k]; if (this.song === s && k === 'menu') return; this.song = s; this.step = 0; this.rate = 1; this.next = this.time() + .12; },
+  stop() { this.song = null; this.cut(false); },
+  cut(off) { if (bus) bus.gain.setTargetAtTime(off || !save.music ? 0 : .3, ac.currentTime, .015); }, // instant silence for Freeze Dance
+  get dur() { return 60 / (this.song.bpm * this.rate) / 4; },
+  beat() { return this.song ? (this.step - (this.next - this.time()) / this.dur) / 4 : 0; },
+  tick() {
+    if (!this.song || this.held) return;
+    const t = this.time(); if (ac) { const o = ac.currentTime - t; this.off = this.off === null || Math.abs(o - this.off) > .06 ? o : lerp(this.off, o, .05); }
+    while (this.next < t + .14) { if (ac && this.next > t - .02) this.play(this.step, Math.max(ac.currentTime, this.next + this.off)); this.next += this.dur; this.step++; }
+  },
+  play(n, t) {
+    if (!save.music) return;
+    const s = this.song, q = n % 16, bar = Math.floor(n / 16), ch = s.chords[bar % 4], hz = m => 440 * 2 ** ((m - 69) / 12), full = bar >= 2 || s !== SONGS.juice;
+    if (!s.soft) {
+      if (q % 4 === 0) voice(bus, t, 140, .2, 'sine', 1, .3);
+      if (q === 4 || q === 12) hiss(bus, t, .14, 1900, 900, .6, 'bandpass');
+      if (q % 4 === 2) hiss(bus, t, .05, 8000, 7000, .3, 'highpass');
+    }
+    if ([0, 3, 6, 8, 11, 14].includes(q)) voice(bus, t, hz(s.root - 12 + ch[0] % 12), .2, s.soft ? 'sine' : 'triangle', .75);
+    if (q % 4 === 2) for (const c of ch) voice(bus, t, hz(s.root + 12 + c), .16, 'triangle', .13);
+    if (full && q % 2 === 0) { const m = s.tune[(n / 2) % 32]; if (m !== '.') voice(bus, t, hz(s.root + 24 + parseInt(m, 16)), .24, s.soft ? 'sine' : 'square', s.soft ? .3 : .1); }
+  },
+};
+setInterval(() => music.tick(), 25);
+
+// ---- Players and body tracking ----
+// Smoothing settings come from test/motion.js, which measures how closely the drawn hand follows a real one
+class Smooth { // One Euro filter: steady when still, quick when moving. scale is the size of a shoulder width / 100
+  constructor(scale = 1) { this.x = null; this.p = 0; this.d = 0; this.scale = scale; }
+  next(x, dt) {
+    if (this.x === null) { this.x = this.p = x; return x; }
+    const a = c => { const r = TAU * c * dt; return r / (r + 1); };
+    this.d += a(20) * ((x - this.p) / dt - this.d); this.p = x; this.x += a(1 + .02 * Math.abs(this.d) / this.scale) * (x - this.x); return this.x;
+  }
+  // where it should be drawn now: carried forward while moving, left alone while still
+  ahead(sec) { return this.x + this.d * sec * clamp((Math.abs(this.d) / this.scale - 100) / 200, 0, 1); }
+}
+const hand = () => ({ fx: new Smooth(), fy: new Smooth(), x: 0, y: 0, vx: 0, vy: 0, t: -1e9, trail: [] });
+const player = i => ({ i, hands: [hand(), hand()], vb: null, joints: null, seen: -1e9, score: 0, chain: 0, best: 0, vx: 0 });
+let players = [player(0)], useMouse = false, tracking = false, view = { x: 0, y: 0, s: 0 }, vid = () => [video.videoWidth, video.videoHeight];
+let others = [], raisedAt = 0, raiser = null, sceneLag = .02;
+let stats = { ms: 0, fps: 0, lag: 0, mode: '', last: 0 }, light = 255, settled = true;
+const fresh = h => now() - h.t < 260;
+
+// Zooms the camera picture in on the players, so distant players can still reach everything.
+function frameView(dt) {
+  const [vw, vh] = vid(); if (!vw) return;
+  const base = Math.max(W / vw, H / vh), live = players.filter(p => p.vb && now() - p.seen < 3000);
+  let s = base, cx = vw / 2, cy = vh / 2;
+  if (live.length === players.length) {
+    const x0 = Math.min(...live.map(p => p.vb.x - p.vb.sw * 2.7)), x1 = Math.max(...live.map(p => p.vb.x + p.vb.sw * 2.7));
+    const y0 = Math.min(...live.map(p => p.vb.y - p.vb.sw * 2.5)), y1 = Math.max(...live.map(p => p.vb.y + p.vb.sw * 1.7));
+    s = clamp(Math.min(W / (x1 - x0), H / (y1 - y0)), base, base * 2.6); cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
+  }
+  const k = 1 - Math.exp(-dt * (settled ? 2.5 : .5));
+  view.s = Math.max(base, view.s + (s - view.s) * k);
+  const mx = Math.max(0, vw - W / view.s), my = Math.max(0, vh - H / view.s);
+  view.x = clamp(lerp(view.x, clamp(cx - W / view.s / 2, 0, mx), k), 0, mx); view.y = clamp(lerp(view.y, clamp(cy - H / view.s / 2, 0, my), k), 0, my);
+  const z = view.s * S; video.style.width = vw + 'px'; video.style.height = vh + 'px';
+  video.style.transform = `matrix(${-z},0,0,${z},${(vw - view.x) * z},${-view.y * z})`; // mirrored
+}
+const toWorld = (x, y) => [(x - view.x) * view.s, (y - view.y) * view.s];
+const USED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+
+function onPoses({ poses, t, ms, mode }) {
+  const T = now(), [vw, vh] = vid(); if (!vw || !view.s) return;
+  stats.fps += ((1000 / Math.max(1, T - stats.last)) - stats.fps) * .1; stats.last = T; stats.ms = ms; stats.mode = mode; stats.lag += (T - t - stats.lag) * .1;
+  const found = poses.map(p => {
+    const q = i => [(1 - p[i][0]) * vw, p[i][1] * vh, p[i][2], (p[i][3] || 0) * vw], a = q(11), b = q(12), h1 = q(23), h2 = q(24), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
+    const torso = Math.min(h1[2], h2[2]) > .6 ? Math.hypot((h1[0] + h2[0]) / 2 - x, (h1[1] + h2[1]) / 2 - y) * .62 : 0;
+    return { x, y, sw: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]), torso), q };
+  });
+  // Drop doubles of the same person
+  const uniq = found.filter((f, i) => !found.slice(0, i).some(o => Math.hypot(o.x - f.x, o.y - f.y) < Math.min(o.sw, f.sw) * .6));
+  // Keep each player attached to the same body: match by closest expected position
+  const free = new Set(uniq), pairs = [], got = new Map();
+  for (const p of players) if (p.vb && T - p.seen < 2500) for (const f of uniq) pairs.push([Math.hypot(p.vb.x + p.vx - f.x, p.vb.y - f.y) / f.sw, p, f]);
+  for (const [d, p, f] of pairs.sort((a, b) => a[0] - b[0])) if (d < 4 && f.sw < p.vb.sw * 1.9 && f.sw > p.vb.sw * .5 && !got.has(p) && free.has(f)) { got.set(p, f); free.delete(f); }
+  const waiting = players.filter(p => !got.has(p)), rest = [...free].sort((a, b) => b.sw - a.sw).slice(0, waiting.length);
+  if (players.length === 2 && waiting.length === 2) rest.sort((a, b) => a.x - b.x);
+  rest.forEach((f, i) => { if (!waiting[i].vb || T - waiting[i].seen > 600) got.set(waiting[i], f); });
+  // Someone else in view can join, or take over the menu, by raising a hand. People just watching are ignored
+  others = [...free].filter(f => ![...got.values()].includes(f)); const up = others.find(f => { const n = f.q(0), h = [f.q(15), f.q(16)]; return h.some(w => w[2] > .5 && w[1] < n[1] - f.sw * .15); });
+  raisedAt = up ? raisedAt || T : 0; raiser = up || null;
+  for (const [p, f] of got) {
+    if (t <= (p.at || -1e9) && t > p.at - 3000) continue; // an old position that arrived late
+    const recent = T - p.seen < 600, old = recent && p.vb, dt = clamp((t - (p.at || 0)) / 1000, .005, .1); p.at = t;
+    p.vx = old ? (f.x - old.x) * .5 : 0;
+    p.vb = { x: old ? lerp(old.x, f.x, .5) : f.x, y: old ? lerp(old.y, f.y, .5) : f.y, sw: old ? lerp(old.sw, f.sw, .08) : f.sw }; p.seen = T;
+    if (!recent || !p.joints) p.joints = {};
+    for (const i of USED) { const j = p.joints[i] ||= { fx: new Smooth(p.vb.sw / 100), fy: new Smooth(p.vb.sw / 100), sp: 0 }, [x, y, v, z] = f.q(i), ox = j.x, oy = j.y; j.x = j.fx.next(x, dt); j.y = j.fy.next(y, dt); j.v = v; j.z = lerp(j.z || 0, z, .3); if (ox !== undefined) j.sp = lerp(j.sp, Math.hypot(j.x - ox, j.y - oy) / dt, .35); }
+    let e = 0, n = 0; for (const i of [0, 11, 12, 13, 14, 15, 16]) { const j = p.joints[i]; if (j.v > .35) { e += Math.min(12, j.sp / p.vb.sw); n++; } } p.energy = lerp(p.energy || 0, n ? e / n : 0, .4);
+    // Arms crossed in an X above the head asks for a pause
+    const l = p.joints[15], r = p.joints[16], top = p.joints[0]; p.cross = l.v > .4 && r.v > .4 && l.x > r.x + p.vb.sw * .12 && Math.max(l.y, r.y) < top.y - p.vb.sw * .15 ? p.cross || T : 0;
+    [[15, 19], [16, 20]].forEach(([w, n], i) => {
+      if (armOff(i)) return;
+      const a = f.q(w), b = f.q(n), known = t - p.hands[i].t < 150; // fast swings blur, so trust a hand we already had
+      if (a[2] < (known ? .2 : .45) || a[0] < -.02 * vw || a[0] > 1.02 * vw || a[1] < -.02 * vh || a[1] > 1.02 * vh) return;
+      moveHand(p, i, ...toWorld(a[0] * .4 + b[0] * .6, a[1] * .4 + b[1] * .6), t);
+    });
+  }
+}
+function moveHand(p, i, rx, ry, t) {
+  const h = p.hands[i], dt = (t - h.t) / 1000; if (dt <= 0) return;
+  if (dt > .2) { // hand was lost: start fresh so it cannot cut across the gap
+    const k = useMouse ? .01 : reach(p).sw / 100; h.fx = new Smooth(k); h.fy = new Smooth(k); h.x = h.fx.next(rx, .03); h.y = h.fy.next(ry, .03); h.vx = h.vy = 0; h.t = t; h.trail = []; return;
+  }
+  const x0 = h.x, y0 = h.y; h.x = h.fx.next(rx, dt); h.y = h.fy.next(ry, dt); h.t = t; h.vx = h.fx.d; h.vy = h.fy.d;
+  const sp = Math.hypot(h.x - x0, h.y - y0) / dt, ok = sp < 16000, fast = ok && sp > sliceSpeed(p);
+  h.trail.push({ x: h.x, y: h.y, t: now(), fast });
+  // Aim slightly ahead to make up for camera delay
+  const lead = useMouse ? 0 : clamp(stats.lag / 1000, 0, .04);
+  if (ok && state === 'play' && !held()) game.hand?.(p, h, x0, y0, h.x + h.vx * lead, h.y + h.vy * lead, fast);
+}
+const sliceSpeed = p => [1.7, 2.5, 3][lvl()] * clamp(useMouse ? 260 : reach(p).sw, 110, 330) * (sitting() || oneHand() ? .8 : 1);
+function reach(p) { // the player's shoulder centre and shoulder width, in world units
+  if (useMouse || !p.vb) return { x: W * (players.length > 1 ? (p.i ? .72 : .28) : .5), y: 560, sw: Math.min(230, W / 7) };
+  const [x, y] = toWorld(p.vb.x, p.vb.y); return { x, y, sw: p.vb.sw * view.s };
+}
+// A spot beside the player's body, kept on screen and on their own side
+function spot(p, dx, dy, edge = 110) {
+  const c = reach(p); let a = edge, b = W - edge;
+  if (sitting()) { dx = clamp(dx, -1.4, 1.4); dy = Math.max(dy, -1.25); } else if (save.way === 2 && dx > .6 || save.way === 3 && dx < -.6) dx = -dx; // keep targets where this player can reach
+  if (players.length > 1) { const mid = clamp((reach(players[0]).x + reach(players[1]).x) / 2, W * .3, W * .7), left = c.x < mid; if (left) b = mid - 20; else a = mid + 20; }
+  return [clamp(c.x + dx * c.sw, a, b), clamp(c.y + dy * c.sw, 210, 890)];
+}
+function joint(p, i) { const j = p.joints?.[i]; if (!j) return null; const [x, y] = j.rx === undefined ? toWorld(j.x, j.y) : toWorld(j.rx, j.ry); return { x, y, v: j.v, z: (j.z || 0) * view.s }; }
+// The camera updates 20 to 30 times a second but the screen draws 60, so carry each movement forward in between
+function glide(dt) {
+  const k = 1 - Math.exp(-dt * 110), T = now(), near = (o, tx, ty, far) => { if (o.rx === undefined || Math.hypot(tx - o.rx, ty - o.ry) > far) { o.rx = tx; o.ry = ty; } else { o.rx += (tx - o.rx) * k; o.ry += (ty - o.ry) * k; } };
+  for (const p of players) {
+    if (!p.vb) continue; const age = clamp((T - (p.at || T)) / 1000, 0, .04);
+    for (const i in p.joints || {}) { const j = p.joints[i]; near(j, j.fx.ahead(age), j.fy.ahead(age), p.vb.sw * 1.5); }
+    for (const h of p.hands) if (h.fx.x !== null) { if (useMouse) { h.rx = h.x; h.ry = h.y; } else near(h, h.fx.ahead(age), h.fy.ahead(age), 400); }
+  }
+}
+
+// ---- Shared effects ----
+let drops = [], pops = [], confetti = [], shake = 0, flash = 0;
+let flashedAt = -1e9; const bigFlash = () => { if (calm || now() - flashedAt < 1500) return; flashedAt = now(); flash = .6; }; // never more than one a second
+function splash(x, y, col, n, power = 1) {
+  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), v = rnd(80, 620) * power; drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, r: rnd(4, 15), col, life: rnd(.4, .95) }); }
+  if (drops.length > 260) drops.splice(0, drops.length - 260);
+}
+function pop(x, y, s, color, size = 60) {
+  g.font = size + 'px Lilita, sans-serif'; const half = g.measureText(s).width / 2 + 24;
+  for (const q of pops) if (q.t < .4 && Math.abs(q.y - y) < 60 && Math.abs(q.x - x) < 220) y -= 64; // stack, do not overlap
+  pops.push({ x: clamp(x, half, Math.max(half, W - half)), y: clamp(y, 170, 900), s, color, size, t: 0 });
+}
+function confettiRain() { for (let i = 0; i < 130; i++) confetti.push({ x: rnd(0, W), y: rnd(-700, -20), v: rnd(230, 480), a: rnd(0, TAU), w: rnd(12, 26), col: pick(['#ffd21f', '#35e0ff', '#ff4f79', '#7be04a', '#fff']) }); }
+function effects(dt) {
+  if (calm) shake = 0; shake = Math.max(0, shake - dt * 2.4); flash = Math.max(0, flash - dt * 3);
+  for (const q of drops) { q.vy += 1300 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; } for (const q of pops) q.t += dt;
+  for (const q of confetti) { q.y += q.v * dt; q.a += dt * 4; q.x += Math.sin(q.a) * 60 * dt; }
+  drops = drops.filter(q => q.life > 0); pops = pops.filter(q => q.t < 1); confetti = confetti.filter(q => q.y < 1040);
+}
+const circle = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+const ring = (x, y, r, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); };
+function drawDrops() { for (const q of drops) { g.globalAlpha = clamp(q.life * 2.5, 0, 1); circle(q.x, q.y, q.r, q.col); } g.globalAlpha = 1; }
+function drawPops() { for (const q of pops) { g.globalAlpha = clamp((1 - q.t) * 3, 0, 1); text(q.s, q.x, q.y - q.t * 90, q.size * Math.min(1, .5 + q.t * 5), q.color); } g.globalAlpha = 1; }
+function drawConfetti() { for (const q of confetti) { g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.scale(1, Math.cos(q.a * 1.7)); g.fillStyle = q.col; g.fillRect(-q.w / 2, -q.w / 3, q.w, q.w * .66); g.restore(); } }
+function text(s, x, y, size, col = '#fff', align = 'center') {
+  g.font = size + 'px Lilita, sans-serif'; g.textAlign = align; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.strokeStyle = INK; g.lineWidth = size * .17; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y);
+}
+function fit(s, y, size, col, x = W / 2, max = W * .92) { g.font = size + 'px Lilita, sans-serif'; text(s, x, y, Math.min(size, size * max / g.measureText(s).width), col); }
+function star(x, y, r, col, line = INK) { g.save(); g.translate(x, y); g.lineJoin = 'round'; g.lineWidth = r * .3; g.strokeStyle = line; starPath(g, r, .5); g.stroke(); g.fillStyle = col; g.fill(); g.restore(); }
+function drawHands(T, bladed) {
+  for (const p of players) for (const h of p.hands) {
+    h.trail = h.trail.filter(q => T - q.t < 190); const n = h.trail.length; g.lineCap = 'round';
+    if (bladed) for (const [col, w] of [[COLORS[p.i], 36], ['#fff', 15]]) { g.strokeStyle = col; for (let i = 1; i < n; i++) if (h.trail[i].fast) { g.lineWidth = w * i / n; g.beginPath(); g.moveTo(h.trail[i - 1].x, h.trail[i - 1].y); g.lineTo(h.trail[i].x, h.trail[i].y); g.stroke(); } }
+    if (T - h.t < 300) { const x = h.rx ?? h.x, y = h.ry ?? h.y; circle(x, y, 30, COLORS[p.i] + '55'); ring(x, y, 30, COLORS[p.i], 6); circle(x, y, 8, '#fff'); }
+  }
+}
+
+// ---- Fruit art, drawn once into sprites ----
+const FRUIT = {
+  melon: { r: 98, pts: 1, skin: '#1f8a3b', stripe: '#0f5a26', rind: '#e9f7c8', flesh: '#ff3b56', juice: '#ff3b56' },
+  orange: { r: 78, pts: 1, skin: '#ff8a00', rind: '#fff0cf', flesh: '#ffa726', juice: '#ff9a1f' },
+  lime: { r: 68, pts: 2, skin: '#6cc51f', rind: '#f2ffd9', flesh: '#b6ea54', juice: '#a4e23a' },
+  plum: { r: 66, pts: 2, skin: '#6b2bb5', rind: '#8e4bd6', flesh: '#ffc44d', juice: '#a855f7' },
+  apple: { r: 76, pts: 1, skin: '#e3192d', rind: '#e3192d', flesh: '#fff6dc', juice: '#fff0b8' },
+  kiwi: { r: 66, pts: 2, skin: '#8a5a2b', rind: '#c9e88a', flesh: '#6cc22b', juice: '#7ed53a' },
+  gold: { r: 74, pts: 5, skin: '#ffd21f', rind: '#fff3a6', flesh: '#ffe45c', juice: '#ffe45c' },
+  bomb: { r: 72, pts: 0, skin: '#1b1a24', juice: '#ffb020' },
+};
+const KINDS = ['melon', 'orange', 'lime', 'plum', 'apple', 'kiwi'], SPR = {};
+function sprite(size, draw) {
+  const c = document.createElement('canvas'), q = 1.5; c.width = c.height = size * 2 * q;
+  const x = c.getContext('2d'); x.scale(q, q); x.translate(size, size); draw(x); c.half = size; return c;
+}
+const disc = (x, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fill(); };
+function starPath(x, r, inner = .62) {
+  x.beginPath(); for (let i = 0; i < 10; i++) { const a = i * TAU / 10 - TAU / 4, q = i % 2 ? r * inner : r; x.lineTo(Math.cos(a) * q, Math.sin(a) * q); } x.closePath();
+}
+function whole(x, k, f) {
+  const r = f.r;
+  if (k === 'gold') {
+    x.lineJoin = 'round'; x.lineWidth = 22; x.strokeStyle = '#f0a500'; starPath(x, r - 6); x.stroke(); x.fillStyle = f.skin; x.fill();
+    x.fillStyle = '#fff8c4'; starPath(x, r * .5); x.fill(); return;
+  }
+  disc(x, r, f.skin); x.save(); x.beginPath(); x.arc(0, 0, r, 0, TAU); x.clip();
+  if (k === 'melon') { x.strokeStyle = f.stripe; x.lineWidth = 13; for (let i = -3; i <= 3; i++) { x.beginPath(); x.ellipse(0, 0, Math.abs(i) * 31 + 1, r * 1.04, 0, i < 0 ? TAU / 4 : -TAU / 4, i < 0 ? TAU * .75 : TAU / 4); x.stroke(); } }
+  if (k === 'orange' || k === 'lime') { x.fillStyle = '#0000001c'; for (let i = 0; i < 40; i++) { const a = i * 2.4, q = Math.sqrt(i / 40) * r; x.beginPath(); x.arc(Math.cos(a) * q, Math.sin(a) * q, 2.4, 0, TAU); x.fill(); } }
+  if (k === 'kiwi') { x.strokeStyle = '#5f3b1880'; x.lineWidth = 2; for (let i = 0; i < 70; i++) { const a = i * 2.4, q = Math.sqrt(i / 70) * r; x.beginPath(); x.moveTo(Math.cos(a) * q, Math.sin(a) * q); x.lineTo(Math.cos(a) * q + 4, Math.sin(a) * q + 9); x.stroke(); } }
+  if (k === 'plum') { x.strokeStyle = '#4a1788'; x.lineWidth = 5; x.beginPath(); x.ellipse(-8, 0, 26, r, 0, -TAU / 4, TAU / 4); x.stroke(); }
+  let s = x.createRadialGradient(-r * .35, -r * .4, r * .2, 0, 0, r); s.addColorStop(0, '#ffffff38'); s.addColorStop(.55, '#ffffff00'); s.addColorStop(1, '#00000048');
+  disc(x, r, s); x.fillStyle = '#ffffff90'; x.beginPath(); x.ellipse(-r * .42, -r * .5, r * .2, r * .1, -.7, 0, TAU); x.fill(); x.restore();
+  if (k === 'bomb') {
+    x.fillStyle = '#4a4860'; x.fillRect(-17, -r - 13, 34, 20); x.strokeStyle = '#d9b382'; x.lineWidth = 7; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(0, -r - 12); x.quadraticCurveTo(6, -r - 38, 30, -r - 34); x.stroke();
+    x.strokeStyle = '#ff3340'; x.lineWidth = 15; x.beginPath(); x.moveTo(-25, -25); x.lineTo(25, 25); x.moveTo(25, -25); x.lineTo(-25, 25); x.stroke();
+  } else if (k === 'apple' || k === 'orange' || k === 'plum') {
+    x.strokeStyle = '#5b3517'; x.lineWidth = 8; x.lineCap = 'round'; x.beginPath(); x.moveTo(0, -r + 9); x.quadraticCurveTo(2, -r - 10, 11, -r - 17); x.stroke();
+    x.fillStyle = '#3faa35'; x.beginPath(); x.ellipse(29, -r - 8, 22, 10, -.35, 0, TAU); x.fill();
+  }
+}
+function inside(x, k, f) {
+  const r = f.r;
+  if (k === 'gold') { x.lineJoin = 'round'; x.lineWidth = 22; x.strokeStyle = '#f0a500'; starPath(x, r - 6); x.stroke(); x.fillStyle = f.flesh; x.fill(); x.fillStyle = '#d98a00'; for (let i = 0; i < 5; i++) { x.rotate(TAU / 5); x.beginPath(); x.ellipse(0, -22, 4, 10, 0, 0, TAU); x.fill(); } return; }
+  disc(x, r, f.skin); disc(x, r * .92, f.rind); disc(x, r * .83, f.flesh);
+  if (k === 'orange' || k === 'lime') { x.strokeStyle = f.rind; x.lineWidth = 5; for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(i * TAU / 9) * r * .84, Math.sin(i * TAU / 9) * r * .84); x.stroke(); } }
+  if (k === 'kiwi') { x.fillStyle = '#1c2a0c'; for (let i = 0; i < 18; i++) { x.save(); x.rotate(i * TAU / 18); x.beginPath(); x.ellipse(0, -r * .47, 2.8, 6, 0, 0, TAU); x.fill(); x.restore(); } x.fillStyle = '#eef7c9'; x.beginPath(); x.ellipse(0, 0, 20, 15, 0, 0, TAU); x.fill(); }
+  if (k === 'melon') { x.fillStyle = '#2a0a10'; for (let i = 0; i < 17; i++) { const n = i < 6 ? 6 : 11, q = i < 6 ? .34 : .64; x.save(); x.rotate((i + (i < 6 ? 0 : .5)) * TAU / n); x.beginPath(); x.ellipse(0, -r * q, 4, 7, 0, 0, TAU); x.fill(); x.restore(); } }
+  if (k === 'plum') { x.fillStyle = '#7a3d16'; x.beginPath(); x.ellipse(0, 0, 14, 23, .3, 0, TAU); x.fill(); }
+  if (k === 'apple') { x.fillStyle = '#5b2c12'; for (let i = 0; i < 5; i++) { x.save(); x.rotate(i * TAU / 5); x.beginPath(); x.ellipse(0, -16, 4, 8, 0, 0, TAU); x.fill(); x.restore(); } }
+}
+for (const [k, f] of Object.entries(FRUIT)) { SPR[k] = sprite(f.r + 52, x => whole(x, k, f)); if (k !== 'bomb') SPR[k + 'In'] = sprite(f.r + 20, x => inside(x, k, f)); }
+const stamp = (s, scale = 1) => g.drawImage(s, -s.half * scale, -s.half * scale, s.half * 2 * scale, s.half * 2 * scale);
+
+
+// ---- 3D players. People are built by tools/people.py from public domain data; this file poses and draws them ----
+const P3 = {
+  ready: false, list: [], people: [], had: false,
+  async load(get) {
+    const el = $('people'), gl = this.gl = el && el.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' }); if (!gl || gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) < 70) return;
+    const buf = await get(), n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), at = ([o, l]) => new Uint8Array(buf, 4 + n + o, l); this.bones = head.bones;
+    const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }, pr = this.pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 p; attribute vec2 mw; attribute vec4 nb; attribute vec4 cb; attribute vec2 uv; uniform vec4 b[51]; uniform float k; uniform vec4 v; uniform vec3 hs; varying vec3 n, c; varying vec2 t; varying float m, y;
+      vec3 go(int i, vec4 q) { return vec3(dot(b[i], q), dot(b[i + 1], q), dot(b[i + 2], q)); }
+      void main() { vec4 q = vec4(p * k, 1.); int i = int(nb.w * 255. + .5) * 3, j = int(cb.w * 255. + .5) * 3; float w = mw.y; vec3 a = go(i, q) * w + go(j, q) * (1. - w); vec4 z = vec4((nb.xyz - step(.502, nb.xyz) * (256. / 255.)) * (255. / 127.), 0.);
+        n = go(i, z) * w + go(j, z) * (1. - w); c = cb.rgb; t = uv; m = mw.x * 255.; y = a.y; gl_Position = vec4(a.x * v.x - 1., a.y * v.y + 1., -a.z * v.z, 1.); }`));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `precision mediump float; varying vec3 n, c; varying vec2 t; varying float m, y; uniform sampler2D face, eye; uniform vec3 shirt; uniform vec4 skin, fade;
+      void main() { vec3 N = normalize(n); if (N.z < 0.) N = -N; vec3 L = normalize(vec3(-.45, .62, .68)), base = c; float gloss = .04, pw = 18., wrap = .32;
+        if (m < .5) { base *= texture2D(face, t).rgb; } else if (m > 2.5 && m < 3.5) { base *= texture2D(eye, t).rgb; gloss = .5; pw = 60.; } else if (m > 1.5 && m < 2.5) { base *= shirt; vec2 q = (t - .5) * 4.; float r = length(q), a = atan(q.x, q.y), e = abs(mod(a + .6283, 1.2566) - .6283), edge = .62 * cos(.94) / cos(.94 - e * .98 + .02) ; if (t.x > .02 && r < edge * .98) base = mix(base, vec3(.97) * dot(c, vec3(.34)), .94); } else if (m > 3.5 && m < 4.5) { gloss = .22; pw = 26.; }
+        bool flesh = m < 1.5; if (flesh) { base = mix(base, skin.rgb * (.35 + dot(base, vec3(.5, .4, .3))), skin.a); gloss = .10 + skin.a * .15; wrap = .45; }
+        float d = clamp((dot(N, L) + wrap) / (1. + wrap), 0., 1.), rim = pow(1. - N.z, 3.); vec3 lit = base * (mix(vec3(.34, .33, .40), vec3(.52, .52, .56), N.y * .5 + .5) + vec3(.80, .76, .70) * d);
+        if (flesh) lit += base * vec3(.16, .04, .02) * (1. - d) * d * 2.; float s = pow(max(dot(N, normalize(L + vec3(0., 0., 1.))), 0.), pw); lit += gloss * s + rim * vec3(.22, .24, .30) * (.4 + .6 * N.y * .5 + .3);
+        lit = mix(lit, fade.rgb, fade.a); gl_FragColor = vec4(lit, 1.); }`));
+    gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); gl.useProgram(pr);
+    this.u = {}; for (const x of ['b', 'k', 'v', 'face', 'eye', 'shirt', 'skin', 'fade']) this.u[x] = gl.getUniformLocation(pr, x); ['p', 'mw', 'nb', 'cb', 'uv'].forEach((x, i) => { this[x] = gl.getAttribLocation(pr, x); gl.enableVertexAttribArray(this[x]); });
+    const tex = (r, unit) => new Promise((ok, no) => { const im = new Image(), url = URL.createObjectURL(new Blob([at(r)], { type: 'image/jpeg' })); im.onload = () => { const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); URL.revokeObjectURL(url); ok(x); }; im.onerror = no; im.src = url; });
+    const put = (kind, d) => { const x = gl.createBuffer(); gl.bindBuffer(kind, x); gl.bufferData(kind, d, gl.STATIC_DRAW); return x; };
+    for (const q of head.people) this.people.push({ ...q, vb: put(gl.ARRAY_BUFFER, at(q.v)), ib: put(gl.ELEMENT_ARRAY_BUFFER, at(q.i)), n: q.i[1] / 2, low: { vb: put(gl.ARRAY_BUFFER, at(q.low.v)), ib: put(gl.ELEMENT_ARRAY_BUFFER, at(q.low.i)), n: q.low.i[1] / 2, scale: q.low.scale }, tex: await tex(q.face, 0) });
+    await tex(head.eye, 1); gl.uniform1i(this.u.face, 0); gl.uniform1i(this.u.eye, 1); gl.enable(gl.DEPTH_TEST); this.gear = Object.fromEntries(Object.entries(GEAR).map(([k, f]) => { const g = solid(f); return [k, { vb: put(gl.ARRAY_BUFFER, g.v), ib: put(gl.ELEMENT_ARRAY_BUFFER, g.i), n: g.i.length }]; }));
+    el.addEventListener('webglcontextlost', () => { this.ready = false; }); this.ready = true; try { snapMenus(); } catch (e) { console.warn(e); }
+  },
+  add(pose, look, shirt, o) { this.list.push({ pose, look, shirt, o }); },
+  flush() {
+    if (!this.ready) return; const gl = this.gl, el = gl.canvas; if (!this.list.length && !this.had) return; this.had = this.list.length > 0;
+    if (!this.fixed && (el.width !== canvas.width || el.height !== canvas.height)) { el.width = canvas.width; el.height = canvas.height; } gl.viewport(0, 0, el.width, el.height);
+    const bg = this.clear || [0, 0, 0, 0]; gl.clearColor(bg[0] * bg[3], bg[1] * bg[3], bg[2] * bg[3], bg[3]); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform4f(this.u.v, 2 / W, 2 / H, 1 / 4000, 0);
+    for (const q of this.list) { gl.clear(gl.DEPTH_BUFFER_BIT); const man = this.people[q.look.who % this.people.length], b = solve(q.pose, man, q.o), sk = q.look.tint || [0, 0, 0, 0], f = q.o.alpha ?? 1; gl.uniform3fv(this.u.shirt, rgb(q.shirt)); gl.uniform4fv(this.u.skin, sk); gl.uniform4f(this.u.fade, ...(this.back || [.2, .1, .3]), 1 - f); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, man.tex); const m0 = !this.fixed && (q.pose.sw * S * dpr < 62 || dpr < .55 || this.list.length > 4) ? man.low : man; this.mesh(m0, b, m0.scale);
+      const w = q.look.gear && this.gear[q.look.gear]; if (w) { const h = b.subarray(4 * 12, 5 * 12), e = man.joints, m = place(h, 0, e.eye[1], e.head[2] + .2), all = new Float32Array(204); for (let i = 0; i < 17; i++) all.set(m, i * 12); this.mesh(w, all, 1 / 8000); } }
+    this.list.length = 0;
+  },
+  // Small pictures of the players for menus
+  photo(w, h, list) {
+    const keep = [this.list, this.clear, W, H], el = this.gl.canvas, c = document.createElement('canvas'), k = 1.5; c.width = w * k; c.height = h * k; el.width = c.width; el.height = c.height; 
+    W = w; H = h; this.clear = null; this.list = list; this.fixed = true; this.flush(); this.fixed = false; c.getContext('2d').drawImage(el, 0, 0); [this.list, this.clear, W, H] = keep; this.had = true; c.w = w; c.h = h; return c;
+  },
+  mesh(m, bones, k) {
+    const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); gl.vertexAttribPointer(this.p, 3, gl.SHORT, false, 20, 0); gl.vertexAttribPointer(this.mw, 2, gl.UNSIGNED_BYTE, true, 20, 6); gl.vertexAttribPointer(this.nb, 4, gl.UNSIGNED_BYTE, true, 20, 8); gl.vertexAttribPointer(this.cb, 4, gl.UNSIGNED_BYTE, true, 20, 12); gl.vertexAttribPointer(this.uv, 2, gl.UNSIGNED_SHORT, true, 20, 16);
+    gl.uniform4fv(this.u.b, bones); gl.uniform1f(this.u.k, k); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0);
+  },
+};
+const rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 1.15);
+// Small vector helpers. A bone is 3 rows of 4: turn and stretch, then move
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), unit = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, half = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+const turn = (R, v) => [dot(R[0], v), dot(R[1], v), dot(R[2], v)], times = (A, B) => A.map(r => [0, 1, 2].map(i => r[0] * B[0][i] + r[1] * B[1][i] + r[2] * B[2][i]));
+const frame = (x, up) => { x = unit(x); const z = unit(cross(x, up)), y = cross(z, x); return [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]]; };
+function swing(a, b) { // smallest turn that takes direction a to direction b
+  const v = cross(a, b), c = dot(a, b); if (c < -.9995) return [[-1, 0, 0], [0, -1, 0], [0, 0, 1]]; const k = 1 / (1 + c); return [[v[0] * v[0] * k + c, v[0] * v[1] * k - v[2], v[0] * v[2] * k + v[1]], [v[0] * v[1] * k + v[2], v[1] * v[1] * k + c, v[1] * v[2] * k - v[0]], [v[0] * v[2] * k - v[1], v[1] * v[2] * k + v[0], v[2] * v[2] * k + c]];
+}
+function bone(out, i, R, s, from, to, along, stretch = 1) { // scale s, stretched along one direction, taking point from to point to
+  const M = R.map(r => { const q = r.map(x => x * s); if (along) { const k = dot(r, along) * s * (stretch - 1); return [q[0] + along[0] * k, q[1] + along[1] * k, q[2] + along[2] * k]; } return q; }), t = sub(to, turn(M, from)); for (let r = 0; r < 3; r++) { out[i * 12 + r * 4] = M[r][0]; out[i * 12 + r * 4 + 1] = M[r][1]; out[i * 12 + r * 4 + 2] = M[r][2]; out[i * 12 + r * 4 + 3] = t[r]; }
+}
+const place = (m, x, y, z) => { const o = new Float32Array(m); for (let r = 0; r < 3; r++) o[r * 4 + 3] += m[r * 4] * x + m[r * 4 + 1] * y + m[r * 4 + 2] * z; return o; };
+function solve({ sw, j }, man, o) {
+  const out = new Float32Array(204), Q = man.joints, side = (n, s) => { const q = Q[n]; return s > 0 ? q : [-q[0], q[1], q[2]]; }, at = i => j[i] && [j[i].x, -j[i].y, -(j[i].z || 0) * .7], S = sw / (2 * Q.shL[0]) * .97;
+  // The picture is a mirror: the player's left side is on the left of the screen
+  const a = at(11), b = at(12), h1 = at(23), h2 = at(24), top = half(a, b), hip = half(h1, h2), up = unit(sub(top, hip)), level = (p, q, most) => { const d = sub(q, p); d[2] = clamp(d[2], -most, most); return d; };
+  const Rc = frame(level(a, b, Math.abs(b[0] - a[0]) * .9), up), Rp = frame(plus(level(h1, h2, Math.abs(h2[0] - h1[0]) * .7), level(a, b, sw * .3), .25), unit(plus([0, 1, 0], up))), c0 = [0, Q.shL[1], Q.shL[2]], p0 = [0, Q.hpL[1], Q.hpL[2]];
+  top[2] = hip[2] = 0; bone(out, 2, Rc, S, c0, top); bone(out, 0, Rp, S, p0, hip); for (let i = 0; i < 12; i++) out[12 + i] = (out[i] + out[24 + i]) / 2;
+  const limb = (from, to, z, L, lean) => { // keep limbs their true length: whatever is missing on screen points toward or away from the viewer
+    const d = [to[0] - from[0], to[1] - from[1], 0], flat = Math.hypot(d[0], d[1]), deep = Math.sqrt(Math.max(0, L * L - flat * flat)); d[2] = deep * clamp(z / (L * .35) + lean, -1, 1); return plus(from, d); };
+  for (const [s, e, w, t, k] of [[-1, 13, 15, 19, 8], [1, 14, 16, 20, 5]]) {
+    const n = side('shL', s), m = side('elL', s), q = side('wrL', s), A = plus(top, turn(Rc, sub(n, c0)), S), sj = at(s < 0 ? 11 : 12); A[0] = lerp(A[0], sj[0], .6); A[1] = lerp(A[1], sj[1], .6);
+    const L1 = len(sub(m, n)) * S, L2 = len(sub(q, m)) * S, r1 = unit(sub(m, n)), r2 = unit(sub(q, m)), E = at(e) || plus(A, turn(Rc, r1), L1), X = limb(A, E, at(e) ? E[2] - sj[2] : 0, L1, .1), wr = at(w) || plus(X, turn(Rc, r2), L2), Y = limb(X, wr, at(w) && at(e) ? wr[2] - E[2] : 0, L2, .45);
+    // hands and arms crossing the body pass in front of it, not through it
+    const over = q => clamp(1.25 - Math.abs(q[0] - (top[0] + hip[0]) / 2) / (sw * .62), 0, 1) * clamp((top[1] + sw * .25 - q[1]) / (sw * .3), 0, 1) * clamp((q[1] - hip[1] + sw * .5) / (sw * .3), 0, 1); Y[2] = Math.max(Y[2], sw * .72 * over(Y)); X[2] = Math.max(X[2], sw * .42 * over(X));
+    const d1 = sub(X, A), d2 = sub(Y, X), R1 = times(swing(unit(turn(Rc, r1)), unit(d1)), Rc), R2 = times(swing(unit(turn(R1, r2)), unit(d2)), R1); bone(out, k, R1, S, n, A, r1, len(d1) / L1); bone(out, k + 1, R2, S, m, X, r2, clamp(len(d2) / L2, .3, 2.6)); bone(out, k + 2, R2, S * 1.08, q, Y);
+  }
+  for (const [s, e, w, k, hh] of [[-1, 25, 27, 14, h1], [1, 26, 28, 11, h2]]) {
+    const n = side('hpL', s), m = side('knL', s), q = side('anL', s), A = plus(hip, turn(Rp, sub(n, p0)), S), L1 = len(sub(m, n)) * S, L2 = len(sub(q, m)) * S, r1 = unit(sub(m, n)), r2 = unit(sub(q, m)), E = at(e) || plus(A, [s * .06, -1, 0], L1), X = limb(A, E, at(e) ? .1 * L1 : 0, L1, .3), F = at(w) || plus(X, [s * .03, -1, 0], L2), Y = limb(X, F, 0, L2, -.3);
+    const d1 = sub(X, A), d2 = sub(Y, X), R1 = times(swing(unit(turn(Rp, r1)), unit(d1)), Rp), R2 = times(swing(unit(turn(R1, r2)), unit(d2)), R1); bone(out, k, R1, S, n, A, r1, clamp(len(d1) / L1, .4, 1.6)); bone(out, k + 1, R2, S, m, X, r2, clamp(len(d2) / L2, .4, 1.6)); bone(out, k + 2, Rp, S, q, Y);
+  }
+  // head: tilt and turn from the ears and nose, sitting on the neck
+  const e1 = at(7), e2 = at(8), nose = at(0), tilt = e1 && e2 && Math.abs(e2[0] - e1[0]) > sw * .12 ? [e2[0] - e1[0], e2[1] - e1[1], 0] : [1, 0, 0]; if (e1 && e2 && nose) tilt[2] = -clamp((nose[0] - (e1[0] + e2[0]) / 2) / Math.max(sw * .2, Math.abs(e2[0] - e1[0]) * .6), -.9, .9) * Math.hypot(tilt[0], tilt[1]);
+  const Rh = frame(tilt, unit(plus(up, [0, 1, 0], .8))), n0 = Q.neck, N = plus(top, turn(Rc, sub(n0, c0)), S), hs = S * 1.05 * (o.head ? o.head * .8 : 1); bone(out, 4, Rh, hs, n0, N); for (let i = 0; i < 12; i++) out[36 + i] = lerp(out[24 + i], out[48 + i], .5);
+  return out;
+}
+// ---- Things to wear, made of simple solids. Sizes are around the eyes, in the same units as the head ----
+const GEAR = {
+  cat: a => { for (const s of [-1, 1]) { a.cone([s * .62, 1.12, 0], [s * .92, 1.95, .02], .36, '#e8893a'); a.cone([s * .64, 1.14, .13], [s * .88, 1.78, .14], .22, '#ffb3c1'); } a.band(1.06, '#3a2a22'); },
+  bunny: a => { for (const s of [-1, 1]) { a.ball([s * .42, 1.95, -.05], [.21, .85, .12], '#f5eef4', s * -.12); a.ball([s * .42, 1.95, .05], [.12, .68, .06], '#ff9fc2', s * -.12); } a.band(1.06, '#f5eef4'); },
+  robot: a => { a.box([0, .06, .92], [1.02, .27, .20], '#1c2836'); a.box([0, .06, 1.10], [.86, .16, .05], '#39e6ff'); for (const s of [-1, 1]) { a.ball([s * 1.06, -.05, 0], [.20, .36, .36], '#8793a6'); } a.cone([0, 1.1, 0], [0, 1.95, 0], .09, '#8793a6'); a.ball([0, 1.98, 0], [.17, .17, .17], '#ff4f5e'); a.band(1.08, '#8793a6'); },
+  dino: a => { for (let i = 0; i < 6; i++) { const t = -.5 + i * .5; a.cone([0, Math.cos(t) * 1.22 + .12, Math.sin(-t) * 1.1], [0, Math.cos(t) * 1.95 + .12, Math.sin(-t) * 1.75], .27, i % 2 ? '#ffd21f' : '#ff9a1f'); } },
+  space: a => { a.shell([0, .18, .05], 1.62, '#f1f4f9'); a.ring([0, .18, .05], 1.36, .13, '#ff8a1f'); for (const s of [-1, 1]) a.ball([s * 1.58, .1, 0], [.2, .36, .36], '#ff8a1f'); },
+  alien: a => { for (const s of [-1, 1]) { a.cone([s * .38, 1.05, .05], [s * .72, 1.95, .1], .08, '#7be04a'); a.ball([s * .73, 2.0, .1], [.2, .2, .2], '#c9ff5c'); } },
+  crown: a => { a.tube([0, 1.0, 0], 1.0, .34, '#ffc928'); for (let i = 0; i < 9; i++) { const t = i * TAU / 9; a.cone([Math.sin(t) * .98, 1.3, Math.cos(t) * .98], [Math.sin(t) * 1.05, 1.78, Math.cos(t) * 1.05], .22, '#ffc928'); a.ball([Math.sin(t) * 1.06, 1.8, Math.cos(t) * 1.06], [.09, .09, .09], i % 2 ? '#ff4f79' : '#35c9ff'); } },
+};
+function solid(make) {
+  const P = [], N = [], C = [], I = [], grid = (nu, nv, f, col) => { const o = P.length, c = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)); for (let i = 0; i <= nu; i++) for (let k = 0; k <= nv; k++) { const [p, n] = f(i / nu, k / nv); P.push(p); N.push(unit(n)); C.push(c); } for (let i = 0; i < nu; i++) for (let k = 0; k < nv; k++) { const a = o + i * (nv + 1) + k; I.push(a, a + nv + 1, a + 1, a + 1, a + nv + 1, a + nv + 2); } };
+  const api = {
+    ball: (c, r, col, lean = 0) => grid(18, 12, (u, v) => { const a = u * TAU, b = v * Math.PI, d = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)], x = d[0] * r[0], y = d[1] * r[1], co = Math.cos(lean), si = Math.sin(lean); return [[c[0] + x * co - y * si, c[1] + x * si + y * co, c[2] + d[2] * r[2]], [d[0] / r[0], d[1] / r[1], d[2] / r[2]]]; }, col),
+    cone: (a, b, r, col) => { const d = unit(sub(b, a)), x = unit(cross(d, Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), y = cross(d, x); grid(14, 4, (u, v) => { const t = u * TAU, n = plus([x[0] * Math.cos(t), x[1] * Math.cos(t), x[2] * Math.cos(t)], y, Math.sin(t)); return [plus(plus(a, sub(b, a), v), n, r * (1 - v * .94)), plus(n, d, .3)]; }, col); },
+    box: (c, s, col) => { for (const [i, k, m] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]]) for (const z of [-1, 1]) grid(1, 1, (u, v) => { const p = [...c], n = [0, 0, 0]; p[i] += (u * 2 - 1) * s[i]; p[k] += (v * 2 - 1) * s[k]; p[m] += z * s[m]; n[m] = z; return [p, n]; }, col); },
+    band: (y, col) => grid(26, 2, (u, v) => { const t = (u - .5) * Math.PI * 1.1; return [[Math.sin(t) * 1.16, Math.cos(t) * 1.24 + .04 + (y - 1.06), -.05 + (v - .5) * .16], [Math.sin(t), Math.cos(t), 0]]; }, col),
+    tube: (c, r, h, col) => grid(30, 1, (u, v) => [[c[0] + Math.sin(u * TAU) * r, c[1] + v * h, c[2] + Math.cos(u * TAU) * r], [Math.sin(u * TAU), .1, Math.cos(u * TAU)]], col),
+    ring: (c, r, w, col) => grid(36, 8, (u, v) => { const a = u * TAU, b = v * TAU, d = [Math.cos(a), Math.sin(a), 0]; return [[c[0] + d[0] * (r + w * Math.cos(b)), c[1] + d[1] * (r + w * Math.cos(b)), c[2] + .86 + w * Math.sin(b)], [d[0] * Math.cos(b), d[1] * Math.cos(b), Math.sin(b)]]; }, col),
+    shell: (c, r, col) => grid(30, 18, (u, v) => { const a = u * TAU, b = 1.0 + v * (Math.PI - 1.0), d = [Math.cos(a) * Math.sin(b), Math.sin(a) * Math.sin(b), Math.cos(b)]; return [plus(c, d, r), d]; }, col),
+  };
+  make(api); const v = new ArrayBuffer(P.length * 20), d = new DataView(v); P.forEach((p, i) => { const o = i * 20; for (let k = 0; k < 3; k++) { d.setInt16(o + k * 2, p[k] * 8000, true); d.setInt8(o + 8 + k, N[i][k] * 127); d.setUint8(o + 12 + k, C[i][k]); } d.setUint8(o + 6, 5); d.setUint8(o + 7, 255); d.setUint8(o + 11, 4); d.setUint8(o + 15, 4); }); return { v, i: new Uint16Array(I) };
+}
+
+// ---- Cartoon players: drawn from body positions, used on the TV, in demos and in Magic Mirror ----
+const eyes = (x, y, r, gap = .33, size = .11) => { circle(x - r * gap, y, r * size, INK); circle(x + r * gap, y, r * size, INK); };
+const smile = (x, y, r, w = .36) => { g.strokeStyle = INK; g.lineWidth = r * .1; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, r * w, .25, Math.PI - .25); g.stroke(); };
+const shape = (col, pts) => { g.fillStyle = col; g.beginPath(); pts.forEach(p => g.lineTo(...p)); g.closePath(); g.fill(); g.strokeStyle = INK; g.lineWidth = 6; g.lineJoin = 'round'; g.stroke(); };
+const hair = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y - r * .05, r * 1.03, Math.PI * 1.05, Math.PI * 1.95); g.fill(); };
+// back() is painted behind the head, face() on top of it
+const LOOKS = [
+  { name: 'Sunny', skin: '#f2bd8f', pants: '#7a2d14', face(x, y, r) { hair(x, y, r, '#6b3a17'); eyes(x, y + r * .05, r); smile(x, y + r * .25, r); } },
+  { name: 'River', skin: '#8d5a3a', pants: '#1f3a7a', face(x, y, r) { hair(x, y, r, '#2b1a12'); eyes(x, y + r * .05, r); smile(x, y + r * .25, r); } },
+  { name: 'Robot', skin: '#c3ccd8', pants: '#5b6678', back(x, y, r) { g.strokeStyle = INK; g.lineWidth = r * .12; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - r * 1.5); g.stroke(); circle(x, y - r * 1.55, r * .2, '#ff4f5e'); }, face(x, y, r, T) { g.fillStyle = '#1d2b3a'; g.beginPath(); g.roundRect(x - r * .72, y - r * .38, r * 1.44, r * .62, r * .2); g.fill(); const c = Math.sin(T / 900) > .96 ? '#1d2b3a' : '#4df3ff'; circle(x - r * .32, y - r * .07, r * .15, c); circle(x + r * .32, y - r * .07, r * .15, c); g.fillStyle = INK; for (let i = -2; i < 3; i++) g.fillRect(x + i * r * .17 - r * .05, y + r * .42, r * .1, r * .24); } },
+  { name: 'Cat', skin: '#f59a3c', pants: '#c06a17', back(x, y, r) { for (const s of [-1, 1]) shape('#f59a3c', [[x + s * r * .25, y - r * .75], [x + s * r * .95, y - r * 1.45], [x + s * r * .98, y - r * .3]]); }, face(x, y, r) { eyes(x, y - r * .05, r, .36, .14); g.strokeStyle = INK; g.lineWidth = r * .06; for (const s of [-1, 1]) for (const k of [-.12, .06, .24]) { g.beginPath(); g.moveTo(x + s * r * .35, y + r * .3); g.lineTo(x + s * r * 1.15, y + r * (.3 + k * 1.4)); g.stroke(); } circle(x, y + r * .24, r * .1, '#ff7a9c'); smile(x - r * .15, y + r * .34, r, .16); smile(x + r * .15, y + r * .34, r, .16); } },
+  { name: 'Dino', skin: '#58b947', pants: '#3b8a30', back(x, y, r) { for (let i = -2; i <= 2; i++) { const a = -Math.PI / 2 + i * .48; shape('#ffd21f', [[x + Math.cos(a - .2) * r * .92, y + Math.sin(a - .2) * r * .92], [x + Math.cos(a) * r * 1.5, y + Math.sin(a) * r * 1.5], [x + Math.cos(a + .2) * r * .92, y + Math.sin(a + .2) * r * .92]]); } }, face(x, y, r) { circle(x - r * .36, y - r * .2, r * .24, '#fff'); circle(x + r * .36, y - r * .2, r * .24, '#fff'); eyes(x, y - r * .18, r, .36, .12); smile(x, y + r * .1, r, .55); g.fillStyle = '#fff'; for (const k of [-.3, 0, .3]) { g.beginPath(); g.moveTo(x + (k - .09) * r, y + r * .6); g.lineTo(x + (k + .09) * r, y + r * .6); g.lineTo(x + k * r, y + r * .8); g.fill(); } } },
+  { name: 'Astronaut', skin: '#eef2f8', pants: '#cfd8e6', face(x, y, r) { circle(x, y + r * .02, r * .76, '#1f2f63'); circle(x, y + r * .08, r * .58, '#d9a077'); eyes(x, y + r * .05, r, .24, .09); smile(x, y + r * .18, r, .24); g.fillStyle = '#ffffff70'; g.beginPath(); g.ellipse(x - r * .38, y - r * .34, r * .2, r * .09, -.7, 0, TAU); g.fill(); } },
+  { name: 'Bunny', skin: '#f7ecf5', pants: '#e3c4dc', back(x, y, r, T) { for (const s of [-1, 1]) { g.save(); g.translate(x + s * r * .42, y - r * .7); g.rotate(s * (.16 + Math.sin(T / 260) * .06)); g.fillStyle = '#f7ecf5'; g.strokeStyle = INK; g.lineWidth = 7; g.beginPath(); g.ellipse(0, -r * .7, r * .27, r * .85, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#ff9fc2'; g.beginPath(); g.ellipse(0, -r * .7, r * .13, r * .6, 0, 0, TAU); g.fill(); g.restore(); } }, face(x, y, r) { eyes(x, y - r * .05, r, .36, .13); circle(x, y + r * .22, r * .1, '#ff7a9c'); circle(x - r * .55, y + r * .3, r * .16, '#ffc4d8'); circle(x + r * .55, y + r * .3, r * .16, '#ffc4d8'); g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = r * .05; g.beginPath(); g.rect(x - r * .14, y + r * .4, r * .28, r * .26); g.fill(); g.stroke(); } },
+  { name: 'Alien', skin: '#a56bff', pants: '#6a35c9', back(x, y, r, T) { for (const s of [-1, 1]) { const ex = x + s * r * .75, ey = y - r * 1.45 + Math.sin(T / 200 + s) * r * .08; g.strokeStyle = INK; g.lineWidth = r * .14; g.beginPath(); g.moveTo(x + s * r * .3, y - r * .7); g.lineTo(ex, ey); g.stroke(); circle(ex, ey, r * .2, '#7be04a'); } }, face(x, y, r) { circle(x, y - r * .1, r * .42, '#fff'); circle(x, y - r * .08, r * .22, INK); circle(x - r * .08, y - r * .17, r * .07, '#fff'); smile(x, y + r * .35, r, .34); } },
+];
+// How each look is dressed in 3D: which person, what they wear, and a skin tint for the non-humans
+[[0], [1], [2, 'robot', [.62, .70, .80, .75]], [3, 'cat'], [0, 'dino', [.36, .80, .30, .55]], [1, 'space'], [3, 'bunny'], [2, 'alien', [.62, .42, 1, .6]]].forEach(([who, gear, tint], i) => Object.assign(LOOKS[i], { who, gear, tint }));
+LOOKS.push({ ...LOOKS[0], name: 'Leo', who: 2 }, { ...LOOKS[1], name: 'Zoe', who: 3 }, { ...LOOKS[0], name: 'Royal', who: 1, gear: 'crown' }, { ...LOOKS[1], name: 'Royal', who: 0, gear: 'crown' });
+// Draws a player in 3D where the device can, or as a flat cartoon where it cannot
+const drawBody = (pose, look, shirt, T, o = {}) => { if (P3.ready) P3.add(pose, look, shirt, o); else drawFigure(pose, look, shirt, T, o); };
+const lookOf = p => LOOKS[(save.looks || [0, 1])[p.i] % LOOKS.length];
+// A pose is { sw, j: { jointNumber: {x, y} } }
+function poseOf(p) {
+  if (!p.joints || !p.vb || now() - p.seen > 700) return null; const j = {}, sw = reach(p).sw; for (const i of USED) { const q = joint(p, i); if (q && q.v > .25) j[i] = q; }
+  const a = j[11], b = j[12], nose = joint(p, 0); if (!a || !b || !nose) return null; const e1 = j[7], e2 = j[8];
+  j[0] = { x: nose.x, y: nose.y, z: nose.z }; j.head = e1 && e2 ? { x: (e1.x + e2.x + nose.x) / 3, y: (e1.y + e2.y + nose.y) / 3 } : { x: nose.x, y: nose.y }; const dx = b.x - a.x, dy = b.y - a.y;
+  j[23] ||= { x: a.x + dx * .15 - dy * 1.5, y: a.y + sw * 1.55 }; j[24] ||= { x: b.x - dx * .15 - dy * 1.5, y: b.y + sw * 1.55 }; return { sw, j };
+}
+const bend = (pose, f, scale = 1) => { const j = {}; for (const i in pose.j) { const [x, y] = f(pose.j[i].x, pose.j[i].y, i); j[i] = { x, y, z: (pose.j[i].z || 0) * scale }; } return { sw: pose.sw * scale, j }; };
+function drawFigure({ sw, j }, look, shirt, T, o = {}) {
+  const line = (pts, c, w) => { if (pts.some(q => !q)) return; g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach(q => g.lineTo(q.x, q.y)); g.stroke(); };
+  const a = j[11], b = j[12], mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, r = sw * .4 * (o.head || 1), hx = j.head.x, hy = j.head.y - sw * .06 - (r - sw * .4) * .7;
+  g.save(); g.globalAlpha *= o.alpha ?? 1; g.lineCap = g.lineJoin = 'round';
+  for (const [c, k] of [[INK, sw * .07], [null, 0]]) { // outline first, then colour
+    line([j[23], j[25], j[27]], c || look.pants, sw * .34 + k); line([j[24], j[26], j[28]], c || look.pants, sw * .34 + k);
+    line([mid, { x: hx, y: hy + sw * .26 }], c || look.skin, sw * .26 + k);
+    g.fillStyle = g.strokeStyle = c || shirt; g.lineWidth = sw * .3 + k; g.beginPath(); for (const q of [a, b, j[24], j[23]]) g.lineTo(q.x, q.y); g.closePath(); g.fill(); g.stroke();
+    if (c && look.back) look.back(hx, hy, r, T); circle(hx, hy, r + k / 2, c || look.skin);
+    for (const [s, e, w] of [[a, j[13], j[15]], [b, j[14], j[16]]]) { line([s, e, w], c || look.skin, sw * .2 + k); if (e) line([s, { x: (s.x + e.x) / 2, y: (s.y + e.y) / 2 }], c || shirt, sw * .27 + k); if (w) circle(w.x, w.y, sw * .15 + k / 2, c || look.skin); }
+  }
+  look.face(hx, hy, r, T); g.restore();
+}
+function drawPerson(p, T) { const q = poseOf(p); if (q) drawBody(q, lookOf(p), COLORS[p.i], T); }
+// A made-up pose for demonstrations. hands are in shoulder widths from the middle of the shoulders
+function madePose(x, y, sw, [L, R], dx = 0, dy = 0) {
+  x += dx * sw; y += dy * sw; const at = (a, b) => ({ x: x + a * sw, y: y + b * sw }), elbow = ([hx, hy], s) => { const mx = (hx + s * .5) / 2, my = hy / 2, d = Math.hypot(hx - s * .5, hy), h = Math.sqrt(Math.max(0, .64 - d * d / 4)); return at(mx + s * h * .75, my + h * .55); };
+  const low = Math.max(0, dy) * .75, foot = 3.75 - Math.max(0, dy);
+  return { sw, j: { 11: at(-.5, 0), 12: at(.5, 0), 13: elbow(L, -1), 14: elbow(R, 1), 15: at(...L), 16: at(...R), 23: at(-.35, 1.45), 24: at(.35, 1.45), 25: at(-.4 - low, 2.6 - low * .7), 26: at(.4 + low, 2.6 - low * .7), 27: at(-.42, foot), 28: at(.42, foot), 0: at(0, -.68), 7: at(-.24, -.72), 8: at(.24, -.72), head: at(0, -.72) } };
+}
+
+// Menu pictures use the 3D people when they are available
+let photos = null;
+function snapMenus() {
+  const one = (hands, look, shirt, sw, y, o = {}) => P3.photo(190, 190, [{ pose: madePose(95, y, sw, hands), look: LOOKS[look], shirt, o }]);
+  photos = { quick: [one([[-.6, -1.55], [.6, -1.55]], 8, '#e0457b', 40, 100), one([[-1.95, 0], [1.95, 0]], 1, '#7c3aed', 40, 72), one([[-1.6, -.9], [1.6, -.9]], 9, '#0ea5b7', 40, 90), one([[-.6, -1.55], [.75, 1.35]], 0, '#e0457b', 40, 100)], mirror: [2, 3, 5, 6, 7, 11].map((l, i) => one([[-1, .5], [1, .5]], l, ['#e0457b', '#7c3aed', '#f97316'][i % 3], 58, 118)) };
+}
+const showPhoto = (list, i) => { const c = list[Math.floor(i) % list.length]; g.drawImage(c, -c.w / 2, -c.h / 2, c.w, c.h); };
+
+const GAMES = [], PARTY_SECONDS = 40;
+let SECONDS = 60; // how long this round lasts
+
+// Juice Storm: slice the fruit, dodge the bombs.
+{
+let items, halves, stains, slow, wait;
+const rule = () => [{ g: 610, bomb: 0, big: 1.2, gap: 1.25, more: 1.4 }, { g: 820, bomb: .13, big: 1, gap: 1, more: 2.6 }, { g: 960, bomb: .2, big: .92, gap: .82, more: 3.4 }][lvl()];
+function launch(p, kind, slot, n) {
+  // Each fruit in a wave gets its own lane, so bombs do not hide behind fruit
+  const R = rule(), lane = ((slot + rnd(.25, .75)) / n - .5) * 3.8, c = reach(p), r = FRUIT[kind].r * R.big;
+  const top = clamp(rnd(c.y - c.sw * 1.35, c.y + c.sw * .2), 190, 640), y = 1000 + r, vy = -Math.sqrt(2 * R.g * (y - top));
+  const [x] = spot(p, lane, 0, 90), [aim] = spot(p, lane * .75 + rnd(-.25, .25), 0, 100);
+  items.push({ p, kind, x, y, vx: (aim - x) / (-vy / R.g) * .7, vy, a: rnd(0, TAU), va: rnd(-2.5, 2.5), r, scale: R.big });
+}
+function hit(p, o, ang) {
+  const i = items.indexOf(o); if (i < 0) return; items.splice(i, 1); const f = FRUIT[o.kind], T = now();
+  if (o.kind === 'bomb') {
+    p.score = Math.max(0, p.score - 10); p.chain = 0; shake = 1; bigFlash(); splash(o.x, o.y, '#ffb020', 30, 1.5); splash(o.x, o.y, '#3a3644', 16);
+    pop(o.x, o.y, '-10', '#ff5a66', 100); sfx.boom(); return;
+  }
+  for (const side of [-1, 1]) halves.push({ kind: o.kind, x: o.x, y: o.y, vx: o.vx - Math.sin(ang) * 210 * side, vy: Math.min(o.vy, 0) * .4 + Math.cos(ang) * 210 * side - 130, a: ang, va: side * rnd(1, 3.2), side, scale: o.scale });
+  splash(o.x, o.y, f.juice, 16); sfx.slice(); mark(p, true);
+  stains.push({ x: o.x, y: o.y, col: f.juice, t: 0, r: f.r * rnd(.8, 1.2), b: Array.from({ length: 9 }, () => [rnd(0, TAU), rnd(.4, 1.5), rnd(.12, .5)]) }); if (stains.length > 14) stains.shift();
+  p.score += f.pts; p.cut = (p.cut || 0) + 1; p.chain = T - p.chainT < 420 ? p.chain + 1 : 1; p.chainT = T; p.best = Math.max(p.best, p.chain);
+  if (o.kind === 'gold') { slow = 4; sfx.gold(); pop(o.x, o.y, 'Slow-mo! +5', '#ffe45c', 84); }
+  else if (p.chain >= 3) { p.score += p.chain; sfx.combo(p.chain); pop(o.x, o.y - 40, p.chain + ' in a row! +' + (p.chain + f.pts), COLORS[p.i], 74); }
+  else pop(o.x, o.y, '+' + f.pts, COLORS[p.i]);
+}
+GAMES.push({
+  id: 'juice', title: 'Juice Storm', line: 'Swipe fast to slice the fruit', tip: () => lvl() ? 'Do not touch the bombs!' : 'Slice them all!', bg: ['#c2185b', '#d42a6b'], tint: '#5b0c3000', stars: [[40, 80, 125], [50, 100, 160], [60, 115, 180]], blades: true,
+  begin() { items = []; halves = []; stains = []; slow = 0; wait = .3; for (const p of players) p.cut = 0; },
+  update(dt) {
+    const R = rule(), done = 1 - timeLeft / SECONDS, rush = timeLeft < 10; music.rate = rush ? 1.18 : 1;
+    slow = Math.max(0, slow - dt); wait -= dt * (slow ? .7 : 1);
+    if (wait <= 0 && timeLeft > .8) {
+      const n = rush ? 3 : 1 + Math.floor(Math.random() * (1.5 + done * R.more));
+      const list = Array.from({ length: n }, () => !rush && timeLeft < SECONDS - 6 && Math.random() < R.bomb ? 'bomb' : Math.random() < .05 ? 'gold' : pick(KINDS));
+      for (const p of players) list.forEach((k, i) => launch(p, k, i, n)); // same fruit for both, so the match is fair
+      wait = (rush ? .75 : rnd(1.15, 1.5) - done * .4) * R.gap / pace();
+    }
+    const d = dt * (slow ? .45 : 1);
+    for (const o of items) { o.vy += R.g * d; o.x += o.vx * d; o.y += o.vy * d; o.a += o.va * d; }
+    for (const h of halves) { h.vy += 1300 * d; h.x += h.vx * d; h.y += h.vy * d; h.a += h.va * d; } for (const s of stains) s.t += dt;
+    items = items.filter(o => { const keep = o.vy < 0 || o.y < 1180; if (!keep && o.kind !== 'bomb') mark(o.p, false); return keep; }); halves = halves.filter(h => h.y < 1200); stains = stains.filter(s => s.t < 1.8);
+  },
+  hand(p, h, x0, y0, x1, y1, fast) {
+    if (!fast) return; const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy || 1;
+    for (const o of items.slice()) { const k = clamp(((o.x - x0) * dx + (o.y - y0) * dy) / L, 0, 1); if (Math.hypot(o.x - x0 - dx * k, o.y - y0 - dy * k) < o.r + (o.kind === 'bomb' ? -8 : 28 + (aid(p) - 1) * 90)) hit(p, o, Math.atan2(dy, dx)); }
+  },
+  draw(T) {
+    for (const s of stains) { g.globalAlpha = .55 * (1 - s.t / 1.8); g.fillStyle = s.col; g.beginPath(); g.arc(s.x, s.y + s.t * 20, s.r * .7, 0, TAU); for (const [a, d, r] of s.b) { const x = s.x + Math.cos(a) * d * s.r, y = s.y + Math.sin(a) * d * s.r + s.t * 20; g.moveTo(x, y); g.arc(x, y, r * s.r * .6, 0, TAU); } g.fill(); } g.globalAlpha = 1;
+    for (const h of halves) { const R = FRUIT[h.kind].r * 1.3 * h.scale; g.save(); g.translate(h.x, h.y); g.rotate(h.a); g.beginPath(); g.rect(-R, h.side > 0 ? 0 : -R, R * 2, R); g.clip(); stamp(SPR[h.kind + 'In'], h.scale); g.restore(); }
+    for (const o of [...items].sort((a, b) => (a.kind === 'bomb') - (b.kind === 'bomb'))) {
+      if (o.kind === 'gold') for (let i = 0; i < 3; i++) circle(o.x, o.y, o.r * (1.2 + i * .22 + Math.sin(T / 120) * .06), '#ffe45c22');
+      if (o.kind === 'bomb') ring(o.x, o.y, o.r + 12 + Math.sin(T / 70) * 5, '#ff3340', 7);
+      g.save(); g.translate(o.x, o.y); g.rotate(o.a); stamp(SPR[o.kind], o.scale);
+      if (o.kind === 'bomb') { g.fillStyle = Math.sin(T / 260) > 0 ? '#ffd21f' : '#ff6a2a'; g.translate(31 * o.scale, -o.r - 34); starPath(g, rnd(16, 26), .45); g.fill(); } g.restore();
+    }
+    if (slow) { g.fillStyle = '#ffe45c1c'; g.fillRect(0, 0, W, H); }
+    if (timeLeft < 10 && timeLeft > 8.2) fit('Juice rush!', 330, 150, '#ffe45c');
+  },
+  summary: p => (p.cut || 0) + ' fruit sliced, best streak ' + p.best,
+  icon(x, y, k, T) { for (const s of [-1, 1]) { g.save(); g.translate(x + s * (16 + Math.sin(T / 400) * 6) * k, y - s * 14 * k); g.rotate(-.7); g.beginPath(); g.rect(-130 * k, s > 0 ? 0 : -130 * k, 260 * k, 130 * k); g.clip(); stamp(SPR.melonIn, k); g.restore(); } },
+  peek: () => items,
+});
+}
+
+// Super Saves: balls fly at you; get a hand (or your head) to the ring before they arrive.
+{
+let balls, wait, net, n;
+const rule = () => [{ fly: 2.1, gap: 1.9, far: [.9, 1.35], big: 1.25 }, { fly: 1.6, gap: 1.35, far: [1.1, 1.75], big: 1 }, { fly: 1.2, gap: 1, far: [1.2, 1.95], big: .9 }][lvl()];
+const home = p => [clamp(reach(p).x, 200, W - 200), 175];
+function ball(x, y, r, a, gold) {
+  circle(x, y, r, gold ? '#ffd21f' : '#fff'); g.save(); g.beginPath(); g.arc(x, y, r, 0, TAU); g.clip(); g.translate(x, y); g.rotate(a);
+  const patch = (px, py, q) => { g.beginPath(); for (let i = 0; i < 5; i++) g.lineTo(px + Math.cos(i * TAU / 5) * q, py + Math.sin(i * TAU / 5) * q); g.closePath(); g.fill(); };
+  g.fillStyle = g.strokeStyle = gold ? '#b36b00' : '#20222e'; g.lineWidth = r * .07; patch(0, 0, r * .36);
+  for (let i = 0; i < 5; i++) { const c = Math.cos(i * TAU / 5), s = Math.sin(i * TAU / 5); g.beginPath(); g.moveTo(c * r * .3, s * r * .3); g.lineTo(c * r * .7, s * r * .7); g.stroke(); patch(c * r * .95, s * r * .95, r * .33); }
+  g.restore(); ring(x, y, r, '#0003', r * .08);
+}
+function seg(px, py, a, b) { const dx = b.x - a.x, dy = b.y - a.y, k = clamp(((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(px - a.x - dx * k, py - a.y - dy * k); }
+function blocked(p, b) {
+  const R = (b.r + 42) * aid(p);
+  for (const h of p.hands) if (fresh(h) && seg(b.tx, b.ty, h, { x: h.x + h.vx * .03, y: h.y + h.vy * .03 }) < R) return true;
+  if (useMouse) return false; const sw = reach(p).sw, head = joint(p, 0);
+  if (head && Math.hypot(head.x - b.tx, head.y - b.ty) < sw * .35 + b.r * .7) return true;
+  return [[13, 15], [14, 16]].some(([i, j]) => { const a = joint(p, i), c = joint(p, j); return a && c && Math.min(a.v, c.v) > .4 && seg(b.tx, b.ty, a, c) < R; });
+}
+GAMES.push({
+  id: 'saves', title: 'Super Saves', line: 'Put a hand on the ring to stop the ball', tip: () => 'Gold balls are worth three!', bg: ['#11713d', '#15834a'], tint: '#07341c55', stars: [[10, 20, 32], [18, 36, 55], [25, 52, 82]],
+  begin() { balls = []; wait = .6; net = 0; n = 0; for (const p of players) { p.saved = 0; p.shots = 0; p.kickT = -9; } },
+  update(dt) {
+    const R = rule(), done = 1 - timeLeft / SECONDS; wait -= dt; net = Math.max(0, net - dt * 2);
+    if (wait <= 0 && timeLeft > R.fly) {
+      n++; const side = Math.random() < .5 ? -1 : 1, a = rnd(-.35, 1.25), d = rnd(...R.far), gold = n % 7 === 0, twice = !oneHand() && lvl() === 2 && done > .4 && Math.random() < .25, curve = rnd(-1, 1) * lvl() * 110;
+      for (const p of players) {
+        for (const s of twice ? [side, -side] : [side]) { const [tx, ty] = spot(p, Math.cos(a) * d * s, -Math.sin(a) * d - .15, 130); balls.push({ p, tx, ty, t: 0, fly: R.fly * (1 - done * .2) * (gold ? .85 : 1) / pace(), curve, r: 74 * R.big, gold, a: 0, from: home(p), done: false }); p.shots++; }
+        p.kickT = stateT;
+      }
+      sfx.kick(); wait = R.gap * (1.1 - done * .35) + (twice ? .4 : 0);
+    }
+    for (const b of balls) {
+      b.t += dt; b.a += dt * 7;
+      if (b.out) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 1500 * dt; continue; }
+      const k = b.t / b.fly; if (k > .94 && blocked(b.p, b)) {
+        const p = b.p, pts = b.gold ? 3 : 1; mark(p, true); p.saved++; p.chain++; p.best = Math.max(p.best, p.chain); const bonus = p.chain % 5 === 0 ? 3 : 0; p.score += pts + bonus;
+        b.out = true; b.x = b.tx; b.y = b.ty; b.vx = (b.tx - reach(p).x) * 3 + rnd(-200, 200); b.vy = -700; sfx.save(); splash(b.tx, b.ty, b.gold ? '#ffd21f' : '#fff', 14);
+        if (bonus) { sfx.combo(p.chain); pop(b.tx, b.ty, p.chain + ' saves in a row! +' + (pts + bonus), COLORS[p.i], 74); } else pop(b.tx, b.ty, b.gold ? 'Golden save! +3' : pick(['Saved!', 'Nice!', 'Blocked!']), b.gold ? '#ffe45c' : COLORS[p.i], 70);
+      } else if (b.t > b.fly + .13) { b.gone = true; mark(b.p, false); b.p.chain = 0; net = 1; sfx.miss(); pop(b.tx, b.ty, 'Goal!', '#ff7a85', 66); }
+    }
+    balls = balls.filter(b => !b.gone && !(b.out && b.y > 1150));
+  },
+  draw(T) {
+    // net, posts and ball machines
+    g.strokeStyle = '#ffffff' + (net > .1 ? '66' : '2e'); g.lineWidth = 3; g.beginPath(); const w = Math.sin(T / 30) * net * 12;
+    for (let x = 30; x < W; x += 64) { g.moveTo(x, 130); g.lineTo(x + w, 1000); } for (let y = 130; y < 1000; y += 64) { g.moveTo(24, y); g.lineTo(W - 24, y + w); } g.stroke();
+    g.strokeStyle = '#fff'; g.lineWidth = 24; g.lineJoin = 'round'; g.beginPath(); g.moveTo(18, 1010); g.lineTo(18, 142); g.lineTo(W - 18, 142); g.lineTo(W - 18, 1010); g.stroke();
+    for (const p of players) { const [x, y] = home(p), k = clamp(1 - (stateT - p.kickT) * 4, 0, 1); g.save(); g.translate(x, y); g.fillStyle = INK; g.fillRect(-62, 14, 124, 26); circle(0, 0, 50 + k * 14, '#e33b3b'); circle(0, 8, 32 + k * 10, INK); circle(-17, -32, 9, '#fff'); circle(17, -32, 9, '#fff'); circle(-17, -31, 4, INK); circle(17, -31, 4, INK); g.restore(); }
+    for (const b of balls) {
+      if (b.out) { ball(b.x, b.y, b.r, b.a, b.gold); continue; }
+      const k = clamp(b.t / b.fly, 0, 1), col = b.gold ? '#ffd21f' : COLORS[b.p.i];
+      g.globalAlpha = clamp(k * 5, 0, 1); circle(b.tx, b.ty, b.r, col + '3a'); ring(b.tx, b.ty, b.r, '#fff', 6); ring(b.tx, b.ty, b.r + (1 - k) * 170, col, 9); g.globalAlpha = 1;
+      const near = 1 / (1 + (1 - k) * 5), q = (near - 1 / 6) / (5 / 6), x = lerp(b.from[0], b.tx, q) + Math.sin(k * Math.PI) * b.curve, y = lerp(b.from[1], b.ty, q) - Math.sin(k * Math.PI) * 40;
+      ball(x, y, b.r * near, b.a, b.gold);
+    }
+  },
+  summary: p => p.saved + ' saves from ' + p.shots + ' shots',
+  icon(x, y, k, T) { ring(x, y, 92 * k, '#fff', 9 * k); ring(x, y, (108 + Math.sin(T / 300) * 12) * k, '#ffd21f', 7 * k); ball(x, y, 72 * k, T / 900); },
+  drop(p) { balls = balls.filter(b => b.p !== p); },
+  peek: () => balls,
+});
+}
+
+// Beat Bop: touch each pad as its ring closes, in time with the music.
+{
+let notes, last;
+const SPOTS = [[-1.45, -.9], [1.45, -.9], [-1.6, -.05], [1.6, -.05], [-.8, -1.6], [.8, -1.6], [-1.25, .65], [1.25, .65]], AHEAD = 2.6;
+const LANE = ['#ff4f79', '#7be04a', '#ff8a1f', '#35c9ff', '#c77dff', '#ffd21f', '#ff6ad5', '#4ae0b8'];
+function chart() {
+  const list = [], beats = Math.floor(SECONDS * SONGS.beat.bpm / 60) - 3, gap = [2, 1, 1][lvl()]; let prev = 0;
+  for (let b = 6; b < beats; b += gap) {
+    if (b % 16 === 15) continue; // a breath at the end of each phrase
+    if (lvl() === 1 && b % 8 === 3) continue;
+    let s; do s = Math.floor(Math.random() * 8); while (s === prev || (gap === 1 && Math.hypot(SPOTS[s][0] - SPOTS[prev][0], SPOTS[s][1] - SPOTS[prev][1]) > 3.1)); prev = s;
+    list.push([b, s]); if (b % 8 === 0 && b > 14 && !oneHand()) list.push([b, s ^ 1]); // both hands together
+    if (lvl() === 2 && b % 4 === 2 && b > 20) list.push([b + .5, s]);
+  }
+  return list;
+}
+GAMES.push({
+  id: 'beat', title: 'Beat Bop', line: 'Touch each pad when its ring closes', tip: () => 'Listen for the beat!', bg: ['#3a1a86', '#4a25a3'], tint: '#1a084466', stars: [[40, 80, 130], [70, 150, 270], [90, 210, 400]],
+  begin() { const c = chart(); notes = []; last = -1; for (const p of players) { p.hits = 0; p.notes = c.length; for (const [beat, s] of c) notes.push({ p, beat, s }); } music.start('beat'); },
+  update() {
+    const B = music.beat(), sec = 60 / SONGS.beat.bpm;
+    for (const o of notes) {
+      if (o.done) continue; const late = (B - o.beat) * sec - (useMouse ? 0 : clamp(stats.lag / 1000 + sceneLag, 0, .16));
+      if (!o.at && B > o.beat - AHEAD) { o.at = spot(o.p, ...SPOTS[o.s], 120); }
+      if (!o.at || late < -.13) continue;
+      if (o.p.hands.some(h => fresh(h) && Math.hypot(h.x + h.vx * .03 - o.at[0], h.y + h.vy * .03 - o.at[1]) < 112 * aid(o.p))) {
+        const p = o.p, perfect = Math.abs(late) < .14; o.done = o.good = true; o.t = stateT; mark(p, true); p.hits++; p.chain++; p.best = Math.max(p.best, p.chain);
+        const mult = Math.min(3, 1 + Math.floor(p.chain / 10)); p.score += (perfect ? 2 : 1) * mult; sfx.pad(o.s); splash(...o.at, LANE[o.s], 10);
+        pop(o.at[0], o.at[1] - 70, p.chain % 10 === 0 ? p.chain + ' in a row!' : perfect ? 'Perfect' : 'Good', perfect ? '#fff' : '#cfc4ff', p.chain % 10 === 0 ? 80 : 50);
+      } else if (late > .3) { o.done = true; mark(o.p, false); o.t = stateT; if (o.p.chain >= 10) pop(...o.at, 'Streak lost', '#ff9aa5', 50); o.p.chain = 0; }
+    }
+  },
+  draw() {
+    const B = music.beat(), pulse = 1 - (B % 1 + 1) % 1; g.globalAlpha = .1 + pulse * .16; if (cartoon) { g.fillStyle = '#c77dff'; g.fillRect(0, H - 60, W, 60); } else { const e = g.createLinearGradient(0, H, 0, H * .55); e.addColorStop(0, '#c77dff'); e.addColorStop(1, '#c77dff00'); g.fillStyle = e; g.fillRect(0, 0, W, H); } g.globalAlpha = 1;
+    for (const o of notes) {
+      if (!o.at) continue; const [x, y] = o.at, col = LANE[o.s];
+      if (o.done) { const k = (stateT - o.t) * 3.5; if (k < 1) { g.globalAlpha = 1 - k; if (o.good) ring(x, y, 78 + k * 90, col, 16 * (1 - k) + 2); else circle(x, y, 70 * (1 - k * .5), '#5a4a78'); g.globalAlpha = 1; } continue; }
+      const k = clamp((o.beat - B) / AHEAD, 0, 1); g.globalAlpha = clamp((1 - k) * 4, 0, 1);
+      circle(x, y, 78, INK + 'aa'); circle(x, y, 66 * (1 - k * .55), col); ring(x, y, 78, '#fff', 8); ring(x, y, 78 + k * 170, players.length > 1 ? COLORS[o.p.i] : col, 10); g.globalAlpha = 1;
+    }
+    for (const p of players) if (p.chain >= 10) { text('x' + Math.min(3, 1 + Math.floor(p.chain / 10)), p.i ? W - 50 : 50, 175, 66 + pulse * 12, COLORS[p.i], p.i ? 'right' : 'left'); }
+  },
+  summary: p => p.hits + ' of ' + p.notes + ' beats, longest streak ' + p.best,
+  icon(x, y, k, T) { const q = (T / 900) % 1; [[-62, 26, 0], [62, 26, 3], [0, -52, 5]].forEach(([dx, dy, c], i) => { circle(x + dx * k, y + dy * k, 40 * k, LANE[c]); ring(x + dx * k, y + dy * k, 40 * k, '#fff', 6 * k); if (i === Math.floor(T / 900) % 3) ring(x + dx * k, y + dy * k, (40 + (1 - q) * 36) * k, '#fff', 5 * k); }); },
+  drop(p) { notes = notes.filter(o => o.p !== p); },
+  peek: () => notes,
+});
+}
+
+// Shape Shifter: strike the pose cut into the wall before it reaches you.
+{
+// Each arm is [upper arm, forearm] in degrees: 0 is straight out to the side, 90 is up, -90 is down.
+const POSES = [
+  ['Airplane', [0, 0], [0, 0], 0], ['Big Y', [50, 55], [50, 55], 0], ['Cactus', [0, 90], [0, 90], 0], ['Reach high', [82, 88], [82, 88], 0],
+  ['Scarecrow', [0, -90], [0, -90], 1], ['Disco', [52, 52], [-50, -50], 0], ['Disco flip', [-50, -50], [52, 52], 0], ['Strong arms', [8, 122], [8, 122], 1],
+  ['Wave hello', [0, 90], [-68, -80], 0], ['Robot', [0, 90], [0, -90], 1], ['Robot flip', [0, -90], [0, 90], 1], ['Archer', [0, 0], [30, 120], 1], ['Rocket', [82, 88], [-68, -80], 0], ['Sleepy', [35, 140], [35, 140], 2], ['Signal', [0, 0], [82, 88], 1], ['Penguin', [-58, -20], [-58, -20], 2],
+];
+let wall, prev, art, gapT;
+const rule = () => [{ t: 5.2, ok: .42 }, { t: 3.8, ok: .5 }, { t: 2.7, ok: .56 }][lvl()];
+const PAINT = ['#ff8a1f', '#e0457b', '#2f9bff', '#7a4fe0', '#13a886'];
+const points = (arms, sw) => [-1, 1].map((s, i) => { const [u, f] = arms[i].map(a => a * TAU / 360), x0 = s * sw * .5, L = sw * .82, x1 = x0 + s * Math.cos(u) * L, y1 = -Math.sin(u) * L; return [[x0, 0], [x1, y1], [x1 + s * Math.cos(f) * L * 1.12, y1 - Math.sin(f) * L * 1.12]]; });
+function figure(x, arms, sw, w) { // traces the person shape, centred between the shoulders
+  x.lineCap = x.lineJoin = 'round'; x.lineWidth = w; for (const a of points(arms, sw)) { x.beginPath(); a.forEach(q => x.lineTo(...q)); x.stroke(); }
+  x.beginPath(); x.arc(0, -sw * .72, sw * .3 + w * .22, 0, TAU); x.fill(); x.beginPath(); x.moveTo(0, -sw * .5); x.lineTo(0, 0); x.stroke();
+  x.lineWidth = w * 1.05; x.beginPath(); x.moveTo(-sw * .4, 0); x.lineTo(sw * .4, 0); x.lineTo(sw * .33, sw * 1.3); x.lineTo(-sw * .33, sw * 1.3); x.closePath(); x.stroke(); x.fill(); x.lineWidth = w * 1.15; x.beginPath(); x.moveTo(-sw * .28, sw * 1.2); x.lineTo(-sw * .4, sw * 4); x.moveTo(sw * .28, sw * 1.2); x.lineTo(sw * .4, sw * 4); x.stroke();
+}
+function paintWall(arms, col) { // sw is 100 in this picture; 640 x 560, shoulders at 320,240
+  const c = document.createElement('canvas'), q = 1.6; c.width = 640 * q; c.height = 560 * q; const x = c.getContext('2d'); x.scale(q, q);
+  x.fillStyle = col; x.beginPath(); x.roundRect(6, 6, 628, 548, 30); x.fill(); x.strokeStyle = '#0000001f'; x.lineWidth = 5; x.beginPath();
+  for (let r = 0; r < 8; r++) { x.moveTo(6, r * 70 + 6); x.lineTo(634, r * 70 + 6); for (let i = 0; i < 6; i++) { const bx = i * 128 + (r % 2) * 64; x.moveTo(bx, r * 70 + 6); x.lineTo(bx, r * 70 + 76); } } x.stroke();
+  x.strokeStyle = '#fff'; x.lineWidth = 9; x.beginPath(); x.roundRect(6, 6, 628, 548, 30); x.stroke();
+  x.save(); x.beginPath(); x.roundRect(10, 10, 620, 540, 26); x.clip(); x.translate(320, 240); x.strokeStyle = x.fillStyle = '#fff'; figure(x, arms, 100, 66); x.globalCompositeOperation = 'destination-out'; figure(x, arms, 100, 52); x.restore(); return c;
+}
+function match(p, arms) { // 0 to 1, from the angles of both upper arms and forearms
+  const part = [];
+  [[11, 13, 15], [12, 14, 16]].forEach((ids, i) => {
+    if (armOff(i)) return; const s = i ? 1 : -1, j = ids.map(k => joint(p, k)); for (const n of [0, 1]) {
+      const a = j[n], b = j[n + 1]; if (!a || !b || b.v < .15) { part.push(0); continue; }
+      const ang = Math.atan2(-(b.y - a.y), (b.x - a.x) * s) * 360 / TAU, diff = Math.abs(((ang - arms[i][n]) % 360 + 540) % 360 - 180); part.push(clamp(1 - (diff - 14) / 42, 0, 1));
+    }
+  });
+  return { part, all: part.reduce((a, b) => a + b, 0) / part.length * .6 + Math.min(...part) * .4 };
+}
+GAMES.push({
+  id: 'shape', title: 'Shape Shifter', line: 'Copy the shape in the wall with your arms', tip: () => 'Hold the pose until the wall hits!', bg: ['#0b6e7d', '#0e8294'], tint: '#04323a55', stars: [[8, 16, 26], [12, 24, 38], [16, 32, 50]], needsBody: true,
+  begin() { wall = null; prev = null; gapT = .3; for (const p of players) { p.passed = 0; p.walls = 0; p.m = null; p.near = []; } },
+  update(dt) {
+    const R = rule();
+    if (!wall) {
+      gapT -= dt; if (gapT > 0 || timeLeft < R.t * .6) return; const early = timeLeft > SECONDS - 14;
+      let q; do q = pick(POSES.filter(o => o[3] <= (early ? 0 : lvl() + (timeLeft < 30 ? 1 : 0)))); while (q === prev); prev = q;
+      wall = { pose: q, arms: [q[1], q[2]], t: 0, total: R.t * (1 - (1 - timeLeft / SECONDS) * .28) / pace(), col: pick(PAINT) }; art = paintWall(wall.arms, wall.col); for (const p of players) p.near = []; if (lvl() < 2) speak(q[0].replace(' flip', '')); return;
+    }
+    wall.t += dt; const left = wall.total - wall.t;
+    for (const p of players) { p.m = match(p, wall.arms); if (left < .45 && left > -.12) p.near.push(p.m.all); }
+    if (left < -.12) {
+      for (const p of players) {
+        const c = reach(p), m = Math.max(0, ...p.near); p.walls++;
+        mark(p, m >= R.ok / aid(p)); if (m >= R.ok / aid(p)) { const great = m > .84; p.passed++; p.chain++; p.best = Math.max(p.best, p.chain); const pts = (great ? 3 : 2) + (p.chain >= 3 ? 1 : 0); p.score += pts; pop(c.x, c.y - c.sw * 1.3, (great ? 'Perfect fit!' : 'Squeezed through!') + ' +' + pts, great ? '#ffe45c' : '#fff', 80); sfx.pass(); if (great) splash(c.x, c.y, '#ffe45c', 24, 1.4); }
+        else { p.chain = 0; shake = Math.max(shake, .7); sfx.boom(); splash(c.x, c.y, wall.col, 34, 1.5); pop(c.x, c.y - c.sw * 1.3, 'Bonk!', '#ff9aa5', 90); } p.m = null;
+      }
+      wall = null; gapT = .75;
+    }
+  },
+  draw() {
+    if (!wall) return; const k = clamp(wall.t / wall.total, 0, 1), near = 1 / (1 + (1 - k) * 3.2), two = players.length > 1;
+    for (const p of players) {
+      const c = reach(p), z = c.sw / 100 * near, x = lerp(two ? W * (p.i ? .74 : .26) : W / 2, c.x, near), y = lerp(330, c.y, near);
+      g.globalAlpha = clamp(k * 6, 0, 1) * lerp(.95, .72, k); g.drawImage(art, x - 320 * z, y - 240 * z, 640 * z, 560 * z); g.globalAlpha = 1;
+      if (p.m) {
+        [[11, 13, 15], [12, 14, 16]].forEach((ids, i) => { const j = ids.map(n => joint(p, n)); if (j.some(q => !q)) return; for (const n of [0, 1]) { if (armOff(i)) continue; const v = p.m.part[(oneHand() ? 0 : i * 2) + n]; for (const [col, w] of [[INK, 30], [v > .7 ? '#7be04a' : v > .3 ? '#ffd21f' : '#ff5a66', 18]]) { g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = w; g.beginPath(); g.moveTo(j[n].x, j[n].y); g.lineTo(j[n + 1].x, j[n + 1].y); g.stroke(); } } });
+        const w = 300, mx = clamp(c.x, w / 2 + 30, W - w / 2 - 30); g.fillStyle = INK; g.beginPath(); g.roundRect(mx - w / 2 - 8, 912, w + 16, 46, 23); g.fill(); g.fillStyle = p.m.all >= rule().ok ? '#7be04a' : '#ffd21f'; g.beginPath(); g.roundRect(mx - w / 2, 920, Math.max(30, w * p.m.all), 30, 15); g.fill();
+      }
+    }
+    fit(wall.pose[0].replace(' flip', ''), 190, 74, '#fff', W / 2, W * .4);
+  },
+  summary: p => p.passed + ' of ' + p.walls + ' walls cleared',
+  icon(x, y, k, T) { const q = POSES[Math.floor(T / 1100) % 4]; g.save(); g.translate(x, y); g.scale(k, k); g.fillStyle = '#ff8a1f'; g.beginPath(); g.roundRect(-115, -92, 230, 184, 18); g.fill(); g.beginPath(); g.roundRect(-109, -86, 218, 172, 14); g.clip(); g.translate(0, -2); g.strokeStyle = g.fillStyle = INK; figure(g, [q[1], q[2]], 44, 25); g.restore(); },
+  peek: () => wall,
+});
+}
+
+// Freeze Dance: move while the music plays, turn into a statue when it stops.
+{
+let phase, t, len, lights;
+const rule = () => [{ still: 1.5, calm: 1.0, hold: 2.6 }, { still: 1.05, calm: .75, hold: 3 }, { still: .75, calm: .55, hold: 3.6 }][lvl()];
+function go(next) {
+  phase = next; t = 0; len = next === 'dance' ? rnd(3.5, 7.5) : rule().hold; music.cut(next === 'freeze');
+  if (next === 'freeze') { speak('Freeze!'); noise(.3, 5000, 900, .5); for (const p of players) p.moved = 0; } else { sfx.go(); for (const p of players) p.grooved = 0; }
+}
+GAMES.push({
+  id: 'dance', title: 'Freeze Dance', line: 'Dance! Then freeze when the music stops', tip: () => 'Bigger moves score more', bg: ['#a3167f', '#b82491'], tint: '#3a083055', stars: [[60, 105, 150], [60, 105, 150], [60, 105, 150]], needsBody: true,
+  begin() { lights = 0; for (const p of players) { p.froze = 0; p.stops = 0; p.fuel = 0; } go('dance'); },
+  update(dt) {
+    t += dt; lights += dt;
+    for (const p of players) {
+      const e = p.energy || 0;
+      if (phase === 'dance') { if (e > 1.1) p.grooved += dt; p.fuel += clamp((e - .5) / 2.2, 0, 1) * dt * 4; const n = Math.floor(p.fuel); if (n) { p.score += n; p.fuel -= n; } }
+      else if (t > rule().calm && !p.moved && e > rule().still) { p.moved = 1; p.chain = 0; p.score = Math.max(0, p.score - 5); const c = reach(p); mark(p, false); shake = .5; sfx.miss(); pop(c.x, c.y - c.sw * 1.4, 'You moved! -5', '#ff9aa5', 80); }
+    }
+    if (t < len) return;
+    if (phase === 'freeze') for (const p of players) { p.stops++; if (p.grooved < 1.2) { const c = reach(p); p.chain = 0; pop(c.x, c.y - c.sw * 1.4, 'Dance first!', '#ffe45c', 80); } else if (!p.moved) { p.froze++; p.chain++; p.best = Math.max(p.best, p.chain); const n = 10 + Math.min(10, (p.chain - 1) * 2), c = reach(p); p.score += n; sfx.pass(); pop(c.x, c.y - c.sw * 1.4, pick(['Solid ice!', 'Perfect statue!', 'Nice freeze!']) + ' +' + n, '#bdf4ff', 80); splash(c.x, c.y, '#bdf4ff', 22, 1.3); } }
+    go(phase === 'dance' ? 'freeze' : 'dance');
+  },
+  draw(T) {
+    if (phase === 'dance') {
+      const beat = 1 - (music.beat() % 1 + 1) % 1; for (let i = 0; i < 6; i++) { g.globalAlpha = .1 + (i % 2 ? beat : 1 - beat) * .13; g.fillStyle = ['#ffd21f', '#35e0ff', '#7be04a'][i % 3]; const x = W * (i + .5) / 6, s = Math.sin(lights * 1.6 + i) * 260; g.beginPath(); g.moveTo(x - 20, 0); g.lineTo(x + 20, 0); g.lineTo(x + s + 170, H); g.lineTo(x + s - 170, H); g.fill(); } g.globalAlpha = 1;
+      fit('Dance!', 210, 100 + beat * 16, '#fff');
+      for (const p of players) { const c = reach(p), w = 300, k = clamp((p.energy - .5) / 2.2, 0, 1) || 0, x = clamp(c.x, w / 2 + 30, W - w / 2 - 30); g.fillStyle = INK; g.beginPath(); g.roundRect(x - w / 2 - 8, 912, w + 16, 46, 23); g.fill(); g.fillStyle = k > .7 ? '#7be04a' : COLORS[p.i]; g.beginPath(); g.roundRect(x - w / 2, 920, Math.max(30, w * k), 30, 15); g.fill(); }
+    } else {
+      g.fillStyle = '#7fe3ff'; g.globalAlpha = .3; g.fillRect(0, 0, W, H); g.globalAlpha = 1; g.fillStyle = '#e8fbff'; const drop = Math.min(1, t * 5);
+      g.beginPath(); g.moveTo(0, 0); for (let i = 0; i <= 24; i++) { g.lineTo(W * i / 24, (i % 2 ? 40 + (i * 37 % 60) : 12) * drop); } g.lineTo(W, 0); g.fill(); fit('Freeze!', 230, 170, '#fff');
+    }
+  },
+  summary: p => p.froze + ' of ' + p.stops + ' perfect freezes',
+  icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 92, '#35c9ff'); g.rotate(T / 2600); g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = 11; for (let i = 0; i < 6; i++) { g.rotate(TAU / 6); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -70); g.moveTo(0, -42); g.lineTo(17, -58); g.moveTo(0, -42); g.lineTo(-17, -58); g.stroke(); } g.restore(); },
+  peek: () => ({ phase, t }),
+});
+}
+
+// Quick Fire: a rush of tiny challenges. Do what it says before time runs out.
+{
+const both = p => [joint(p, 15), joint(p, 16)], wr = p => both(p).filter((_, i) => !armOff(i)), head = p => joint(p, 0), D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const up = (p, w, n) => w.y < n.y - reach(p).sw * .25, down = (p, w) => w.y > reach(p).y + reach(p).sw * .35;
+const hang = [[-.75, 1.35], [.75, 1.35]], beat = t => Math.sin(t * 9);
+// test() gets the player, their starting spot and seconds so far. demo() gives hand positions, then body shift
+const LIST = [
+  { say: 'Hands up!', test: (p, b) => wr(p).every(w => up(p, w, head(p))), demo: () => [[[-.6, -1.55], [.6, -1.55]]] },
+  { say: 'Clap!', two: 1, test: p => { const [l, r] = both(p); return D(l, r) < reach(p).sw * .5; }, demo: t => { const k = .12 + Math.abs(beat(t / 2)) * .9; return [[[-k, .25], [k, .25]]]; } },
+  { say: 'Arms out wide!', test: p => { const c = reach(p); return both(p).every((w, i) => armOff(i) || (w.x - c.x) * (i ? 1 : -1) > c.sw * 1.25 && Math.abs(w.y - c.y) < c.sw * .65); }, demo: () => [[[-1.95, 0], [1.95, 0]]] },
+  { say: 'Touch your head!', test: p => wr(p).every(w => D(w, head(p)) < reach(p).sw * .85 && w.y < reach(p).y - reach(p).sw * .3), demo: () => [[[-.42, -.95], [.42, -.95]]] },
+  { say: 'Left hand up!', arm: 0, test: p => { const [l, r] = both(p); return up(p, l, head(p)) && (oneHand() || down(p, r)); }, demo: () => [[[-.6, -1.55], hang[1]]] },
+  { say: 'Right hand up!', arm: 1, test: p => { const [l, r] = both(p); return up(p, r, head(p)) && (oneHand() || down(p, l)); }, demo: () => [[hang[0], [.6, -1.55]]] },
+  { say: 'Jump!', legs: 1, test: (p, b) => reach(p).y < b.y - b.sw * .26, demo: t => [hang, 0, -Math.max(0, Math.sin(t * 7)) * .55] },
+  { say: 'Duck down!', legs: 1, test: (p, b) => reach(p).y > b.y + b.sw * .5, demo: t => [hang, 0, (.5 - .5 * Math.cos(Math.min(t * 4, Math.PI))) * 1] },
+  { say: 'Step left!', legs: 1, side: 1, test: (p, b) => reach(p).x < b.x - b.sw * .5, demo: t => [hang, -Math.min(1, t * 2) * .95, 0] },
+  { say: 'Step right!', legs: 1, side: 1, test: (p, b) => reach(p).x > b.x + b.sw * .5, demo: t => [hang, Math.min(1, t * 2) * .95, 0] },
+  { say: 'Wiggle!', add: p => Math.max(0, (p.energy || 0) - 1.2) * .55, demo: t => [[[-1.1, .2 + beat(t) * .7], [1.1, .2 - beat(t) * .7]], beat(t / 2) * .12, 0] },
+  { say: 'Flap your wings!', flap: 1, demo: t => [[[-1.6, beat(t) * .9], [1.6, beat(t) * .9]]] },
+  { say: 'Hug yourself!', two: 1, test: p => { const [l, r] = both(p), c = reach(p); return l.x > r.x + c.sw * .1 && [l, r].every(w => w.y > c.y - c.sw * .25 && w.y < c.y + c.sw * 1.2); }, demo: () => [[[.42, .35], [-.42, .35]]] },
+  { say: 'Statue! Do not move', still: 1, demo: () => [[[-1.1, -.9], [1.1, .7]]] },
+  { say: 'Do NOT clap!', two: 1, trap: 1, demo: t => { const k = .4 + Math.abs(beat(t / 2)) * .7; return [[[-k, .25], [k, .25]]]; } },
+];
+LIST.splice(3, 0, { say: 'Touch your nose!', test: p => wr(p).some(w => D(w, head(p)) < reach(p).sw * .62), demo: () => [[[-.12, -.62], hang[1]]] });
+const apart = () => Math.abs(reach(players[0]).x - reach(players[1]).x) / Math.max(reach(players[0]).sw, reach(players[1]).sw);
+const fits = c => !(c.legs && sitting()) && !(c.side && players.length > 1 && apart() < 5) && !(c.two && oneHand()) && !(c.arm !== undefined && armOff(c.arm)); // only ask for moves this player can make
+let now_, last, t, len, rest, round;
+function next() {
+  let c; do c = pick(LIST.filter(fits)); while (c === last || (c.trap && (lvl() === 0 || round < 4))); last = now_ = c; t = 0; round++;
+  len = Math.max([2.6, 1.9, 1.5][lvl()], [4.6, 3.7, 3][lvl()] * (1 - round * .018) / pace()) + (c.still ? .3 : 0) - (c.trap ? .8 : 0);
+  for (const p of players) { p.done = p.out = false; p.fill = 0; p.flaps = 0; p.wing = 0; p.from = { ...reach(p) }; } speak(c.say.replace('NOT', 'not')); sfx.go();
+}
+function win(p) {
+  p.done = true; mark(p, true); const first = !players.some(q => q !== p && q.done), pts = now_.still || now_.trap ? 2 : players.length > 1 ? (first ? 3 : 2) : t < len * .4 ? 3 : 2; p.wins++; p.chain++; p.best = Math.max(p.best, p.chain); const bonus = p.chain % 5 === 0 ? 5 : 0; p.score += pts + bonus;
+  const c = reach(p); splash(c.x, c.y, COLORS[p.i], 16, 1.2); bonus ? sfx.combo(p.chain) : sfx.pass(); pop(c.x, c.y - c.sw * 1.5, bonus ? p.chain + ' in a row! +' + (pts + bonus) : (first && players.length > 1 && !now_.still && !now_.trap ? 'First! +' : pick(['Yes! +', 'Nice! +', 'Got it! +'])) + pts, COLORS[p.i], 80);
+}
+GAMES.push({
+  id: 'quick', title: 'Quick Fire', line: 'Do what it says, fast!', tip: () => 'It gets quicker and quicker', bg: ['#b45309', '#c9640f'], tint: '#3a1a0355', stars: [[24, 44, 68], [28, 52, 84], [32, 60, 98]], needsBody: true,
+  begin() { last = null; round = 0; rest = .1; now_ = null; for (const p of players) p.wins = 0; },
+  update(dt) {
+    if (!now_) { rest -= dt; if (rest <= 0 && timeLeft > 1.6) next(); return; }
+    t += dt; const c = now_;
+    for (const p of players) {
+      if (p.done || p.out || !p.vb || !joint(p, 0)) continue; const [l, r] = both(p), n = reach(p);
+      if (c.still) { if (t > .9 && (p.energy || 0) > [1.7, 1.2, .9][lvl()]) { p.out = true; pop(n.x, n.y - n.sw * 1.5, 'You moved!', '#ff9aa5', 70); } }
+      else if (c.trap) { if (t > .35 && D(l, r) < n.sw * .5) { p.out = true; pop(n.x, n.y - n.sw * 1.5, 'Tricked you!', '#ff9aa5', 80); } }
+      else if (c.flap) { const h = wr(p).reduce((a, w) => a + w.y, 0) / wr(p).length, side = h < n.y - n.sw * .3 ? 1 : h > n.y + n.sw * .3 ? -1 : 0; if (side && side !== p.wing) { p.wing = side; p.flaps++; } p.fill = p.flaps / 4; if (p.flaps >= 4) win(p); }
+      else if (c.add) { p.fill += c.add(p) * dt; if (p.fill >= 1) win(p); }
+      else if (t > .25 && c.test(p, p.from)) { p.fill += dt / .1; if (p.fill >= 1) win(p); } else p.fill = 0;
+    }
+    if (t >= len || players.every(p => p.done || p.out)) {
+      for (const p of players) if (!p.done) { if ((c.still || c.trap) && !p.out) win(p); else { mark(p, false); p.chain = 0; if (!p.out) { const n = reach(p); pop(n.x, n.y - n.sw * 1.5, 'Too slow!', '#ff9aa5', 70); } } }
+      if (players.every(p => !p.done)) sfx.miss(); now_ = null; rest = .55;
+    }
+  },
+  draw(T) {
+    if (!now_) return; const c = now_, k = clamp(1 - t / len, 0, 1), z = 1 + Math.max(0, .25 - t) * 2; fit(c.say, 205, 118 * z, c.trap ? '#ff9aa5' : '#fff');
+    g.fillStyle = INK; g.beginPath(); g.roundRect(W / 2 - 310, 278, 620, 34, 17); g.fill(); g.fillStyle = k < .3 ? '#ff5a66' : '#ffd21f'; g.beginPath(); g.roundRect(W / 2 - 304, 284, Math.max(22, 608 * k), 22, 11); g.fill();
+    // show the move, so nobody needs to read
+    const x = players.length > 1 ? W / 2 : 190, y = players.length > 1 ? 480 : 560, d = c.demo(t); g.globalAlpha = .92; if (P3.ready) P3.add(madePose(x, y - 10, 66, ...d), LOOKS[8], '#4fae2f', {}); else { circle(x, y + 55, 165, INK + 'b0'); g.save(); g.beginPath(); g.arc(x, y + 55, 165, 0, TAU); g.clip(); drawFigure(madePose(x, y + (d[2] < 0 ? 25 : -5), 62, ...d), LOOKS[7], '#7be04a', T); g.restore(); } if (c.trap) { g.strokeStyle = '#ff3340'; g.lineWidth = 18; g.beginPath(); g.moveTo(x - 110, y - 55); g.lineTo(x + 110, y + 165); g.stroke(); } if (!P3.ready) ring(x, y + 55, 165, '#fff', 8); g.globalAlpha = 1;
+  },
+  summary: p => p.wins + ' of ' + round + ' done, best streak ' + p.best,
+  icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 90, '#ffd21f'); g.save(); g.beginPath(); g.arc(0, 0, 90, 0, TAU); g.clip(); if (photos) showPhoto(photos.quick, T / 1100); else drawFigure(madePose(0, -8, 38, ...LIST[[0, 2, 11, 6][Math.floor(T / 1100) % 4]].demo(T / 1000 % 1.1)), LOOKS[7], '#e0457b', T); g.restore(); ring(0, 0, 90, '#fff', 8); g.restore(); },
+  asks: () => LIST.filter(fits).map(c => c.say),
+  peek: () => now_ && { c: now_, t },
+});
+}
+
+// Magic Mirror: no score to chase, just funny versions of you. Clap to change.
+{
+let fx, since, apart, tried;
+const mid = q => ({ x: (q.j[11].x + q.j[12].x) / 2, y: (q.j[11].y + q.j[12].y) / 2 }), copy = (q, x, y, s, flip = 1) => { const m = mid(q); return bend(q, (a, b) => [x + (a - m.x) * s * flip, y + (b - m.y) * s], s); };
+const FX = [
+  ['Giant head', (q, p, T, D) => D(q, { head: 2.2 + Math.sin(T / 250) * .12 })],
+  ['Echo', (q, p, T, D) => { const h = p.past || []; for (let i = h.length - 1; i > 1; i -= 2) D(h[i], { alpha: .75 - i / h.length * .65 }); D(q); }],
+  ['Noodle arms', (q, p, T, D) => D(bend(q, (x, y, i) => { if (![13, 14, 15, 16].includes(+i)) return [x, y]; const s = q.j[+i % 2 ? 11 : 12], k = +i > 14 ? 1.9 : 1.5; return [s.x + (x - s.x) * k + Math.sin(T / 110 + +i) * 26, s.y + (y - s.y) * k + Math.cos(T / 130 + +i) * 26]; }))],
+  ['Tiny twins', (q, p, T, D) => { const m = mid(q), s = q.sw; for (const k of [-1, 1]) D(copy(q, m.x + k * s * 1.9, m.y + s * .9 + Math.abs(Math.sin(T / 200 + k)) * -40, .42, k), { look: LOOKS[(save.looks[p.i] + 2 + (k + 1) / 2) % LOOKS.length] }); D(q); }],
+  ['Upside down', (q, p, T, D) => { const m = mid(q); D(bend(q, (x, y) => [m.x * 2 - x, m.y * 2 + q.sw * .5 - y])); }],
+  ['Jelly', (q, p, T, D) => D(bend(q, (x, y) => [x + Math.sin(y / 70 + T / 140) * q.sw * .28, y + Math.sin(T / 170) * 14]))],
+  ['Dance crew', (q, p, T, D) => { const m = mid(q); for (const [dx, dy, s, l] of [[-2.4, -.5, .55, 3], [2.4, -.5, .55, 4], [-1.3, -.2, .7, 5], [1.3, -.2, .7, 6]]) D(copy(p.past && p.past[Math.floor(Math.abs(dx) * 2)] || q, m.x + dx * q.sw, m.y + dy * q.sw, s), { look: LOOKS[(save.looks[p.i] + l) % LOOKS.length] }); D(q); }],
+  ['Magic hands', (q, p, T, D) => { D(q); for (const i of [15, 16]) if (q.j[i] && Math.random() < .8) { const a = rnd(0, TAU), v = rnd(40, 240); drops.push({ x: q.j[i].x, y: q.j[i].y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 260, r: rnd(6, 17), col: `hsl(${T / 6 % 360},95%,65%)`, life: rnd(.4, 1) }); } if (drops.length > 240) drops.splice(0, 20); }],
+  ['Super stretch', (q, p, T, D) => { const m = mid(q), k = 1 + (Math.sin(T / 420) * .5 + .5) * .9; D(bend(q, (x, y) => [m.x + (x - m.x) / Math.sqrt(k), m.y + q.sw + (y - m.y - q.sw) * k])); }],
+];
+function change() { fx = (fx + 1 + Math.floor(Math.random() * (FX.length - 1))) % FX.length; since = 0; tried++; for (const p of players) { save.looks[p.i] = (save.looks[p.i] + 1 + Math.floor(Math.random() * (LOOKS.length - 2))) % LOOKS.length; p.score = tried; const c = reach(p); splash(c.x, c.y, '#fff', 26, 1.5); } if (players[1] && save.looks[0] === save.looks[1]) save.looks[1] = (save.looks[1] + 1) % LOOKS.length; sfx.gold(); }
+GAMES.push({
+  id: 'mirror', title: 'Magic Mirror', line: 'Clap to change what you look like', tip: () => 'Your last look stays with you', bg: ['#0f766e', '#138a80'], tint: '#0f766ee8', stars: [[2, 4, 7], [2, 4, 7], [2, 4, 7]], needsBody: true, noParty: true, seconds: 90, ownPeople: true,
+  begin() { fx = Math.floor(Math.random() * FX.length); since = 0; tried = 1; apart = {}; for (const p of players) { p.score = 1; p.past = []; p.pastT = 0; } },
+  update(dt) {
+    since += dt;
+    for (const p of players) {
+      const q = poseOf(p); if (!q) continue; if (stateT - p.pastT > .05) { p.pastT = stateT; p.past.unshift(q); if (p.past.length > 16) p.past.pop(); }
+      const l = q.j[15], r = q.j[16]; if (!l || !r) continue; const d = Math.hypot(l.x - r.x, l.y - r.y) / q.sw; if (d > .9) apart[p.i] = true; else if (d < .5 && apart[p.i] && since > .7) { apart[p.i] = false; change(); break; }
+    }
+    if (since > (oneHand() ? 6 : 14)) change();
+  },
+  draw(T) { for (const p of players) { const q = poseOf(p); if (q) FX[fx][1](q, p, T, (pose, o = {}) => drawBody(pose, o.look || lookOf(p), COLORS[p.i], T, o)); } fit(FX[fx][0], 190, 90, '#fff'); if (since > 5) fit('Clap to change', 930, 54, '#ffe45c'); },
+  summary: () => tried + ' magic looks',
+  icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); g.fillStyle = '#ffd21f'; g.beginPath(); g.ellipse(0, 0, 80, 98, 0, 0, TAU); g.fill(); g.fillStyle = '#bff3ee'; g.beginPath(); g.ellipse(0, 0, 65, 83, 0, 0, TAU); g.fill(); g.save(); g.clip(); if (photos) showPhoto(photos.mirror, T / 1300); else drawFigure(madePose(0, 22, 44, [[-.9, .3], [.9, .3]]), LOOKS[2 + Math.floor(T / 1300) % 6], '#e0457b', T, { head: 1.5 }); g.restore(); g.restore(); },
+  peek: () => ({ fx: FX[fx][0], tried }),
+});
+}
+
+// ---- Screens: hub, setup, join, play, over ----
+// The TV version has no camera picture, so it draws cartoon players instead (see link/tv.js)
+let cartoon = false, drawPeople = () => {}, linkTip = () => '', soundTip = () => '';
+let state = 'home', stateT = 0, game = null, tiles = [], timeLeft = 0, paused = false, lost = false, lastCount = 0, wantPlayers = 1, result = null, party = null, focus = -1, uiT = 0, switchT = 0, behind = [], lostT = 0, session = 0;
+const held = () => paused || lost, missing = () => !useMouse && players.some(p => now() - p.seen > 1500), PEOPLE = ['Auto', '1 player', '2 players'];
+const playable = () => GAMES.filter(q => !(q.needsBody && useMouse)), here = () => useMouse ? 1 : save.people || players.filter(p => now() - p.seen < 1500).length || 1;
+function set(s) { state = s; stateT = uiT = 0; tiles = []; focus = -1; settled = s !== 'play'; for (const p of players) for (const h of p.hands) h.trail = []; }
+const tile = (x, y, w, h, act, face, o = {}) => ({ x, y, w, h, act, face, hold: 0, in: false, ...o });
+const label = (s, size, w, col) => () => fit(typeof s === 'string' ? s : s(), 2, size, col, 0, w - 26);
+function hub() {
+  set('hub'); game = null; party = null; lostT = 0; wantPlayers = useMouse ? 1 : 2; players.length = 1; music.start('menu'); music.rate = 1; confetti = [];
+  const w = Math.min(228, W * .225), h = 236, at = i => [W / 2 + (i % 4 - 1.5) * (w + 18), 322 + Math.floor(i / 4) * (h + 20)]; // kept close to the middle so everyone can reach
+  GAMES.forEach((q, i) => { const off = q.needsBody && useMouse; tiles.push(tile(...at(i), w, h, () => join(q), T => {
+    g.globalAlpha = off ? .45 : 1; q.icon(0, -22, .74, T); g.globalAlpha = 1; fit(q.title, 90, 38, '#fff', 0, w - 22); if (off) fit('Needs the camera', 46, 28, '#ffe45c', 0, w - 24);
+    const st = save.stars[q.id] || 0; if (st) for (let s = 0; s < 3; s++) star(-w / 2 + 28 + s * 28, -h / 2 + 28, 11, s < st ? '#ffd21f' : '#ffffff40');
+  }, { col: q.bg[0], off })); });
+  tiles.push(tile(...at(GAMES.length), w, h, () => { party = { order: playable().filter(q => !q.noParty).map(q => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1]), i: 0, wins: [0, 0], stars: 0 }; join(party.order[0]); }, T => { for (let i = 0; i < 5; i++) star(Math.cos(i * TAU / 5 + T / 1500) * 58, -26 + Math.sin(i * TAU / 5 + T / 1500) * 58, 21, COLORS.concat('#ff4f79', '#7be04a', '#fff')[i]); fit('Party mix', 90, 38, '#fff', 0, w - 22); }, { col: '#c2410c' }));
+  // settings row
+  const row = [[() => 'Level: ' + LEVELS[save.level], () => { save.level = (save.level + 1) % 4; }]]; if (!useMouse) row.unshift([() => 'Players: ' + (save.people || 'Auto'), () => { save.people = (save.people + 1) % 3; }], [() => WAYS[save.way], () => { save.way = (save.way + 1) % 4; }]);
+  const all = w * 4 + 54, bw = (all - (row.length - 1) * 18) / row.length; row.forEach(([s, f], i) => tiles.push(tile(W / 2 - all / 2 + bw / 2 + i * (bw + 18), 764, bw, 104, () => { f(); keep(); }, label(s, 38, bw), { col: '#4a1f5c', stay: true })));
+}
+function lineUp(n) { // decide who is who, left to right
+  wantPlayers = useMouse ? 1 : save.people || 2; const first = players[0], same = players.length === n && players.every(p => p.vb && now() - p.seen < 1500); if (!same) { players = [first]; first.i = 0; if (n > 1) players.push(player(1)); }
+  for (const p of players) Object.assign(p, { score: 0, form: .8, best: 0, chain: 0, chainT: -1e9 }); if (n > 1 && !same) players.forEach(p => { p.vb = p.joints = null; p.seen = -1e9; }); switchT = 0;
+}
+function addPlayer(f) { // whoever stands on the left is Yellow
+  const p = player(1); p.vb = { x: f.x, y: f.y, sw: f.sw }; p.seen = now(); players.push(p); players.sort((a, b) => a.vb.x - b.vb.x).forEach((q, i) => { q.i = i; }); raisedAt = 0; raiser = null; sfx.choose(); speak('Player two is in!'); stateT = Math.min(stateT, 1.8);
+}
+function join(q) { if (q) game = q; set('join'); lastCount = 9; SECONDS = party ? PARTY_SECONDS : game.seconds || 60; lineUp(here()); music.stop(); speak(game.line); confetti = []; }
+function start() { set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; music.start(game.id); game.begin(); sfx.go(); speak('Go!'); }
+// Active minutes, kept only on this device
+let active = 0; const dayKey = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'); };
+function logTime() { const k = dayKey(); save.days[k] = (save.days[k] || 0) + active; active = 0; const ks = Object.keys(save.days); if (ks.length > 60) delete save.days[ks[0]]; }
+function activity() { const m = Math.round(((save.days[dayKey()] || 0) + active) / 60); let run = 0; while (save.days[dayKey(run)] > 30) run++; return m < 1 ? '' : `${m} active ${m === 1 ? 'minute' : 'minutes'} today` + (run > 1 ? `, ${run} days in a row` : ''); }
+function finish() {
+  logTime();
+  set('over'); music.stop(); sfx.end(); const top = Math.max(...players.map(p => p.score)), goals = game.stars[lvl()].map(n => n * (SECONDS / 60) ** 1.1), stars = goals.filter(n => top >= n).length;
+  const key = [game.id, save.level, players.length].join('-'), old = party ? Infinity : save.best[key] || 0; result = { best: Math.max(old, top), fresh: top > old, stars, shown: 0 };
+  if (auto() && !game.noParty) save.skill[game.id] = clamp((save.skill[game.id] ?? .4) + [-.5, -.15, .25, .6][stars], 0, 2);
+  const before = session; session += SECONDS; result.rest = Math.floor(before / 1200) !== Math.floor(session / 1200);
+  if (!party) save.best[key] = result.best; save.stars[game.id] = Math.max(save.stars[game.id] || 0, stars); keep();
+  const [a, b] = players; if (party) { party.stars += stars; if (b && a.score !== b.score) party.wins[a.score > b.score ? 0 : 1]++; party.i++; }
+  if (result.fresh || stars === 3 || party && party.i === party.order.length) partyTime();
+  if (game.noParty) speak('Looking good!'); else if (b) speak(a.score === b.score ? "It's a tie!" : NAMES[a.score > b.score ? 0 : 1] + ' wins!'); else speak(top + (top === 1 ? ' point!' : ' points!'));
+}
+const partyTime = () => confettiRain();
+function useTiles(dt) { // hold a hand over a tile to choose it
+  uiT += dt;
+  for (const t of tiles.slice()) {
+    if (t.off) continue; const inside = players.flatMap(p => p.hands).some(h => fresh(h) && Math.abs(h.x - t.x) < t.w / 2 && Math.abs(h.y - t.y) < t.h / 2) && !useMouse && uiT > .8;
+    if (inside && !t.in) sfx.hover(); t.in = inside; t.hold = inside ? t.hold + dt / .75 : Math.max(0, t.hold - dt * 3);
+    if (t.hold >= 1) { sfx.choose(); t.hold = 0; t.act(); if (t.stay) t.hold = -.5; return; }
+  }
+}
+function update(dt) {
+  effects(dt); const gone = missing(); lost = state === 'play' && gone;
+  if (lost) { // someone walked off: offer a way on without needing the remote
+    lostT += dt; const stay = players.filter(p => now() - p.seen < 1500);
+    if (lostT > 4 && !tiles.length && stay.length) { const w = Math.min(380, W * .42); tiles = [tile(W / 2 - w / 2 - 14, 700, w, 200, () => { for (const p of players) if (!stay.includes(p)) game.drop?.(p); players = stay; stay[0].i = 0; wantPlayers = 1; tiles = []; lostT = 0; }, label('Play on alone', 50, w), { col: '#1c7a45' }), tile(W / 2 + w / 2 + 14, 700, w, 200, hub, label('All games', 50, w), { col: '#4a1f5c' })]; uiT = 0; }
+    if (tiles.length) useTiles(dt); if (lostT > 120) hub(); return;
+  }
+  if (lostT && state === 'play') { lostT = 0; tiles = []; }
+  if (state !== 'hub' && state !== 'play' && gone) { lostT += dt; if (lostT > 90) { hub(); return; } } else lostT = 0; // everyone left: back to the menu
+  stateT += dt;
+  if (state === 'hub' && raiser && now() - raisedAt > 700 && !players[0].hands.some(h => fresh(h) && h.y < reach(players[0]).y + 60)) { const f = raiser; players = [player(0)]; players[0].vb = { x: f.x, y: f.y, sw: f.sw }; players[0].seen = now(); raisedAt = 0; raiser = null; sfx.hover(); }
+  if (tiles.length) useTiles(dt);
+  if (state === 'join') {
+    // A second player joins by raising a hand, any time before the countdown ends
+    if (!useMouse && !save.people && players.length === 1 && raiser && now() - raisedAt > 350) addPlayer(raiser);
+    if (!save.people && players.length > 1 && gone && stateT < 2.6) { switchT += dt; if (switchT > 4) { players = players.filter(p => now() - p.seen < 1500); if (!players.length) players = [player(0)]; players[0].i = 0; switchT = 0; } } else switchT = 0;
+    if (missing()) stateT = Math.min(stateT, 1.6); const n = 3 - Math.floor(stateT - 2.6); if (stateT > 2.6 && n !== lastCount && n > 0) { lastCount = n; sfx.tick(); } if (stateT > 5.6) start();
+  } else if (state === 'play') {
+    if (players.some(p => p.cross && now() - p.cross > 1000)) { togglePause(); return; }
+    timeLeft -= dt; active += dt; const c = Math.ceil(timeLeft); if (c <= 5 && c > 0 && c !== lastCount) { lastCount = c; sfx.tick(); }
+    if (timeLeft <= 0) finish(); else game.update(dt);
+  } else if (state === 'over') {
+    if (result.shown < result.stars && stateT > .6 + result.shown * .45) sfx.star(result.shown++);
+    const more = party && party.i < party.order.length; if (more && stateT > 9) { join(party.order[party.i]); return; }
+    if (stateT > 2.2 && !tiles.length) { const w = Math.min(330, W * .4); for (const [i, s, f, col] of [[-1, more ? () => 'Next game: ' + Math.ceil(9 - stateT) : 'Play again', more ? () => join(party.order[party.i]) : () => { if (party) { party.i = 0; party.wins = [0, 0]; party.stars = 0; join(party.order[0]); } else join(); }, game.bg[0]], [1, 'All games', hub, '#4a1f5c']]) tiles.push(tile(W / 2 + i * (w / 2 + 14), 810, w, 160, f, label(s, 46, w), { col })); uiT = 0; }
+  }
+}
+function togglePause() {
+  if (state === 'home') return; paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; for (const p of players) p.cross = 0;
+  if (paused) { behind = tiles; const w = Math.min(360, W * .42); tiles = [tile(W / 2 - w / 2 - 14, 640, w, 220, togglePause, label('Keep playing', 52, w), { col: '#1c7a45' }), tile(W / 2 + w / 2 + 14, 640, w, 220, () => { togglePause(); hub(); }, label('All games', 52, w), { col: '#4a1f5c' })]; } else { tiles = behind; behind = []; }
+  uiT = 0; focus = -1;
+}
+
+// ---- Drawing ----
+function scenery(t, [a, b]) { // backdrop when there is no camera picture
+  g.fillStyle = a; g.fillRect(0, 0, W, H); g.save(); g.translate(W / 2, H * .5); g.rotate(t * .03); g.fillStyle = b;
+  for (let i = 0; i < 12; i++) { g.rotate(TAU / 12); g.beginPath(); g.moveTo(0, 0); g.lineTo(2400, -300); g.lineTo(2400, 300); g.fill(); } g.restore();
+}
+function drawTiles(T, only) {
+  for (const t of tiles) {
+    if (only ? !only(t) : t.still) continue;
+    const k = Math.min(1, uiT * 4 + .25), z = (t.in || tiles[focus] === t ? 1.05 : 1) * (.8 + k * .2); g.save(); g.translate(t.x, t.y); g.scale(z, z); g.globalAlpha = k;
+    g.fillStyle = t.col + 'e8'; g.beginPath(); g.roundRect(-t.w / 2, -t.h / 2, t.w, t.h, 34); g.fill(); g.save(); g.clip();
+    if (t.hold > 0) { g.fillStyle = '#ffffff55'; g.fillRect(-t.w / 2, -t.h / 2, t.w * Math.min(1, t.hold), t.h); } g.restore();
+    g.strokeStyle = '#fff'; g.lineWidth = t.in || tiles[focus] === t ? 12 : 6; g.stroke();
+    t.face(T);
+    g.restore();
+  }
+}
+function advice() { // the most useful thing to fix about the room, if anything
+  if (useMouse) return ''; if (linkTip()) return linkTip(); const p = players[0], [vw] = vid(); if (now() - p.seen > 1500) return 'Step into view of the camera';
+  if (light < 42) return 'It is dark. Turn on a light to help the camera'; if (p.vb.sw / vw > .34) return 'Move back a little so your arms fit'; if (p.vb.sw / vw < .035) return 'Come a little closer'; return '';
+}
+function draw(T) {
+  g.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
+  if (state === 'home' || useMouse || cartoon) { scenery(T / 1000, game ? game.bg : ['#5b1a8c', '#6a23a0']); if (cartoon && state !== 'home') drawPeople(T); } else { g.clearRect(0, 0, W, H); if (!(P3.ready && game && game.ownPeople && state === 'play')) { g.fillStyle = game ? game.tint : '#2a0a4455'; g.fillRect(0, 0, W, H); } }
+  if (state === 'home') {
+    const s = Math.min(1.2, W / 1400); GAMES.forEach((q, i) => { g.save(); g.translate(W * [.1, .9, .12, .88][i], 1000 * [.2, .2, .8, .8][i] + Math.sin(T / 700 + i) * 14); g.rotate(Math.sin(T / 1100 + i * 2) * .12); q.icon(0, 0, s, T); g.restore(); }); return;
+  }
+  const two = players.length > 1, tip = advice(); g.save(); if (shake) g.translate(rnd(-22, 22) * shake, rnd(-22, 22) * shake);
+  if (state === 'play') { game.draw(T); drawDrops(); if (!game.ownPeople) drawHands(T, game.blades); drawPops(); } g.restore();
+  if (flash) { g.fillStyle = `rgba(255,255,255,${flash * .75})`; g.fillRect(0, 0, W, H); }
+  if (state === 'hub') { fit('Wave Arcade', 78, 92); fit(tip || (useMouse ? 'Click a game' : 'Hold your hand over a game'), 162, 42, '#ffe45c'); if (activity()) fit(activity(), 862, 38); if (soundTip()) fit(soundTip(), 925, 38, '#ffe45c'); }
+  if (state === 'join') {
+    if (missing()) { fit(two ? 'Both players, step into view' : 'Step into view of the camera', 430, 84); if (two) fit(players.filter(p => now() - p.seen < 1500).length + ' of 2 found. Stand side by side', 540, 56, '#ffe45c'); }
+    else if (stateT > 2.6) text(clamp(3 - Math.floor(stateT - 2.6), 1, 3), W / 2, 480, 300); else { if (party) fit('Game ' + (party.i + 1) + ' of ' + party.order.length, 70, 50, '#ffe45c'); game.icon(W / 2, 290, 1.5, T); fit(game.title, 520, 110); fit(game.line, 630, 66); fit(game.tip(), 715, 50, '#ffe45c'); if (!useMouse) fit(two ? '2 players' : save.people ? '1 player' : others.length ? 'Second player: raise a hand to join' : '1 player. A friend can raise a hand to join', 830, 50, !two && others.length ? '#7be04a' : '#fff'); }
+    if (two && !missing()) { tags(); const [a, b] = players.map(reach); if (Math.abs(a.x - b.x) < Math.max(a.sw, b.sw) * 2.6) fit('Spread out a little so you do not bump', 910, 46, '#ff9aa5'); }
+  }
+  if (state === 'play') {
+    text(players[0].score, 50, 75, 110, COLORS[0], 'left'); if (two) text(players[1].score, W - 50, 75, 110, COLORS[1], 'right');
+    const c = Math.max(0, Math.ceil(timeLeft)); text(c, W / 2, 68, 84, c <= 10 ? '#ff7a85' : '#fff'); if (two && stateT < 4) tags();
+    if (lost) { g.fillStyle = INK + 'b0'; g.fillRect(0, 0, W, H); fit(two ? 'Waiting for both players to be in view' : 'Paused: step back into view', 430, 80); }
+  }
+  if (state === 'over') {
+    g.fillStyle = INK + 'a0'; g.fillRect(0, 0, W, H);
+    if (two) { const [a, b] = players, ended = party && party.i === party.order.length, sa = ended ? party.wins[0] : a.score, sb = ended ? party.wins[1] : b.score, tie = sa === sb, w = sa > sb ? a : b; fit(game.noParty ? 'Looking good!' : tie ? (ended ? 'The party is a tie!' : "It's a tie!") : NAMES[w.i] + (ended ? ' wins the party!' : ' wins!'), 120, 130, tie ? '#fff' : COLORS[w.i]); players.forEach((p, i) => { const x = W / 2 + (i ? 1 : -1) * Math.min(330, W * .25); text(p.score, x, 290, 190, COLORS[i]); fit(game.summary(p), 415, 38, '#fff', x, W * .42); }); }
+    else { fit(game.noParty ? 'Looking good!' : "Time's up!", 95, 90); text(players[0].score, W / 2, 255, 210, COLORS[0]); fit(game.summary(players[0]), 410, 50); }
+    for (let i = 0; i < 3; i++) { const on = i < result.shown, k = on ? 1 + .3 * Math.max(0, 1 - (stateT - .6 - i * .45) * 4) : 1; star(W / 2 + (i - 1) * 140, 530, 56 * k, on ? '#ffd21f' : '#6a5575'); }
+    fit(party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? `Rounds won: Yellow ${party.wins[0]}, Blue ${party.wins[1]}` : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 650, 48, '#ffe45c'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 708, 38, '#bdf4ff');
+  }
+  if (paused) { g.fillStyle = INK + 'c0'; g.fillRect(0, 0, W, H); fit('Paused', 300, 180); if (!useMouse) fit('Tip: cross your arms above your head to pause', 460, 44, '#ffe45c'); }
+  drawTiles(T); if (state !== 'play' || paused || lost) drawHands(T); drawConfetti();
+  if (showStats) text(`Tracking ${stats.fps.toFixed(0)} per second, ${stats.ms.toFixed(0)} ms, ${stats.mode}, delay ${stats.lag.toFixed(0)} ms, light ${light.toFixed(0)}`, 30, 975, 26, '#fff', 'left');
+}
+function tags() { for (const p of players) if (p.vb) { const c = reach(p); text(NAMES[p.i], c.x, clamp(c.y - c.sw * 1.75, 210, 900), 46, COLORS[p.i]); } }
+let prev = now(), showStats = false;
+function show3D() { const own = game && game.ownPeople && state === 'play', c = game ? rgb(game.bg[0]) : [.2, .1, .3]; P3.back = c; P3.clear = own && !cartoon ? [...c, .94] : null; P3.flush(); }
+function loop() {
+  requestAnimationFrame(loop); // first, so one bad frame can never stop the game
+  const T = now(), dt = Math.min(.05, (T - prev) / 1000); prev = T; if (tracking && !useMouse) frameView(dt);
+  glide(dt); if (!paused) update(dt); else useTiles(dt); music.sync(held()); draw(T); show3D();
+}
+
+// ---- Camera and body tracking, shared by the game page and the phone page ----
+const clamp01 = x => Math.min(1, Math.max(0, x));
+const Tracker = {
+  light: 255, busy: false, sent: 0, frames: 0, last: -1, engine: null, files: null, loading: null, first: null, restarts: 0, pumping: false, stream: null, where: '',
+  side: 640, small: 0, pace: () => 10, want: () => 1,
+  // Fetch a file and save it for offline play
+  async keep(url) { const c = self.caches ? await caches.open(ASSETS.STORE).catch(() => null) : null, hit = c && await c.match(url); if (hit) return hit.arrayBuffer(); const b = await (await fetch(url)).arrayBuffer(); if (c) c.put(url, new Response(b.slice(0))).catch(() => {}); return b; },
+  active: () => true, onPose() {}, onProgress() {},
+  saved() { try { return JSON.parse(localStorage.waveTrack || '{}'); } catch { return {}; } },
+  remember(o) { try { localStorage.waveTrack = JSON.stringify(o); } catch {} },
+  // Can start before the player taps anything, so the wait is shorter
+  load() {
+    return this.loading ||= (async () => {
+      const f = {}, names = ['BUNDLE', 'LOADER', 'WASM', 'MODEL']; let got = 0;
+      if (self.ASSETS) {
+        const zip = !!self.DecompressionStream, list = names.map(k => k === 'WASM' && zip ? ASSETS.WASMZ : ASSETS[k]), total = list.reduce((a, x) => a + x[1], 0);
+        await Promise.all(list.map(async ([url], i) => {
+          const r = await fetch(url); if (!r.ok) throw new Error('part of the game did not download'); let b;
+          if (r.body && r.body.getReader) { const rd = r.body.getReader(), parts = []; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; this.onProgress(Math.min(1, got / total)); } b = await new Blob(parts).arrayBuffer(); } else b = await r.arrayBuffer();
+          if (self.caches) caches.open(ASSETS.STORE).then(async c => { if (!await c.match(url)) await c.put(url, new Response(b)); }).catch(() => {}); // for offline play
+          f[names[i]] = names[i] === 'WASM' && zip ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b;
+        }));
+        f.FULL_URL = new URL(ASSETS.FULL[0], location.href).href;
+      } else for (const k of [...names, 'FULL']) {
+        const s = atob($('d-' + k).textContent.trim()), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+        f[k] = await new Response(new Blob([a]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      }
+      this.files = f;
+    })().catch(e => { this.loading = null; throw e; });
+  },
+  async boot(where) {
+    await this.load(); this.shut(); this.where = where; const src = $('worker').textContent, me = {}; let ready; const up = new Promise((ok, no) => { ready = { ok, no }; });
+    const hear = m => {
+      if (this.engine !== me) return;
+      if (m.ready) ready.ok(); else if (m.free) { this.busy = false; this.next(); } else if (m.wait) this.sent = now() + 15000;
+      else if (m.error) { ready.no(new Error(m.error)); this.failed(new Error(m.error)); }
+      else { this.restarts = 0; if (this.first) { this.first.ok(); this.first = null; this.remember({ where, delegate: m.mode.slice(0, 3) }); } if (this.active()) this.onPose(m); this.sharpen(m); }
+    };
+    if (where === 'worker') { const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); w.onmessage = e => hear(e.data); w.onerror = e => ready.no(new Error(e.message || 'the tracking engine could not start')); me.send = (m, t) => w.postMessage(m, t); me.stop = () => w.terminate(); }
+    else { const h = new Function(src + ';return createTracker')()(m => setTimeout(hear, 0, m), u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error('the tracking engine could not load')); document.head.append(s); })); me.send = m => h(m); me.stop = () => {}; }
+    this.engine = me; const was = this.saved(); me.send({ files: this.files, prefer: was.where === where ? was.delegate : '' }); await up; this.busy = false; this.up = true;
+  },
+  // Players far from the camera are only a few pixels tall, so send a bigger picture if there is time for it
+  sharpen({ poses, ms, mode }) {
+    if (!poses.length) return; const p = poses[0], far = Math.hypot(p[11][0] - p[23][0], p[11][1] - p[23][1]) < .24; this.slow = (this.slow || ms) * .95 + ms * .05;
+    this.small = clamp01(this.small + (far && mode.startsWith('GPU') && this.slow < 16 ? .02 : -.02)); if (this.small === 1) this.side = 1120; else if (this.small === 0) this.side = 640;
+  },
+  shut() { this.engine?.stop(); this.engine = null; this.up = false; this.busy = false; },
+  async start() { // resolves once a camera picture has really been tracked
+    const go = async where => { const p = new Promise((ok, no) => { this.first = { ok, no }; }); p.catch(() => {}); await this.boot(where); this.pump(); const slow = setTimeout(() => this.first && this.first.no(Object.assign(new Error(this.frames ? 'body tracking took too long. Close other apps, then try again.' : 'the camera is on but sends no picture. Unplug it or close other apps, then try again.'), { final: !this.frames })), 45000); try { await p; } finally { clearTimeout(slow); } }, tryFirst = this.saved().where === 'page' ? 'page' : 'worker';
+    try { await go(tryFirst); } catch (e) { if (!this.files || e.final) throw e; console.warn('Tracking in the ' + tryFirst + ' failed, trying the other way', e); this.remember({}); await go(tryFirst === 'worker' ? 'page' : 'worker'); }
+  },
+  failed(e) { this.busy = false; if (this.first) { this.first.no(e); this.first = null; return; } console.error(e); if (this.restarts++ < 4) { this.up = false; setTimeout(() => this.boot(this.where).catch(x => this.failed(x)), 400); } },
+  async camera(o = {}) {
+    this.stream?.getTracks().forEach(t => { t.onended = null; t.stop(); });
+    const ask = v => navigator.mediaDevices.getUserMedia({ audio: false, video: v });
+    const s = this.stream = await ask({ width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 }, ...o }).catch(e => { if (e.name === 'NotAllowedError') throw e; return ask(true); }); // take any camera if the preferred settings are refused
+    video.srcObject = s; video.muted = true; await video.play(); return s.getVideoTracks()[0];
+  },
+  async grab() {
+    const vw = video.videoWidth, vh = video.videoHeight, k = Math.min(1, this.side / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
+    if (!this.plain) try { return await createImageBitmap(video, { resizeWidth: w, resizeHeight: h }); } catch { this.plain = true; } // some browsers cannot shrink video directly
+    const c = this.pad ||= document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } c.getContext('2d').drawImage(video, 0, 0, w, h); return createImageBitmap(c);
+  },
+  measure(img) {
+    if (!this.tiny) { this.tiny = document.createElement('canvas'); this.tiny.width = 16; this.tiny.height = 9; this.tg = this.tiny.getContext('2d', { willReadFrequently: true }); }
+    this.tg.drawImage(img, 0, 0, 16, 9); const d = this.tg.getImageData(0, 0, 16, 9).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; this.light = s / 144;
+  },
+  // A new picture is used the moment both it and the engine are ready, whichever comes last
+  pump() {
+    if (this.pumping) return; this.pumping = true;
+    const onFrame = (T, meta) => { this.signal = now(); const c = meta && meta.captureTime; this.frameAt = c && now() - c >= 0 && now() - c < 250 ? c : now(); this.fresh = true; this.next(); video.requestVideoFrameCallback(onFrame); };
+    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame);
+    // Some browsers never send that signal, so keep checking as well. This also notices an engine that has frozen
+    const check = () => { const quiet = now() - (this.signal || -1e9) > 700; if (quiet && video.currentTime !== this.last) this.frameAt = now(); this.next(); setTimeout(check, quiet ? 10 : 60); }; check();
+  },
+  async next() {
+    if (!this.up || !(this.first || this.active())) return;
+    if (this.busy && !this.first && now() - this.sent > 6000) { this.failed(new Error('Tracking stopped responding')); return; }
+    if (this.busy || now() - this.sent < this.pace() || video.readyState < 2 || !video.videoWidth || !(now() - (this.signal || -1e9) < 700 ? this.fresh : video.currentTime !== this.last)) return;
+    this.busy = true; this.fresh = false; this.last = video.currentTime; this.sent = now(); const t = Math.min(this.sent, this.frameAt || this.sent);
+    try { const bmp = await this.grab(); if (this.frames++ % 30 === 0) this.measure(bmp); if (this.engine) this.engine.send({ bmp, t, n: this.want() }, [bmp]); } catch (e) { this.busy = false; }
+  },
+};
+// ---- Startup for the page with its own camera ----
+const say = t => { $('msg').textContent = t; };
+Object.assign(Tracker, { want: () => wantPlayers, active: () => tracking, onPose: m => { light = Tracker.light; onPoses(m); }, onProgress: k => { if ($('go').disabled && k < 1) say('Getting ready: ' + Math.round(k * 100) + '%'); } });
+if (self.ASSETS) Tracker.load().catch(() => {});
+P3.load(async () => self.ASSETS ? Tracker.keep(ASSETS.PEOPLE[0]) : new Response(new Blob([Uint8Array.from(atob($('d-PEOPLE').textContent.trim()), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).catch(e => console.warn('Flat players instead', e));
+async function openCamera(id) {
+  const track = await Tracker.camera(id ? { deviceId: { exact: id } } : { facingMode: 'user' }), cur = track.getSettings().deviceId;
+  track.onended = () => { tracking = false; video.style.display = 'none'; $('home').hidden = false; $('bar').classList.remove('on'); $('go').disabled = false; music.stop(); if (paused) togglePause(); set('home'); say('The camera was disconnected. Plug it back in, then start again.'); };
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  $('cams').replaceChildren(...cams.map((c, i) => new Option(c.label || 'Camera ' + (i + 1), c.deviceId, false, c.deviceId === cur))); $('cams').hidden = cams.length < 2;
+}
+function enter() { $('home').hidden = true; say(''); wakeBar(); hub(); navigator.wakeLock?.request('screen').catch(() => {}); }
+$('go').onclick = async () => {
+  audioOn(); $('go').disabled = true;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: 'NoCamera' });
+    say('Allow the camera when your browser asks.'); await openCamera(); say('Warming up body tracking.'); await Tracker.start();
+    useMouse = false; tracking = true; video.style.display = 'block'; enter();
+  } catch (e) {
+    console.error(e); Tracker.shut(); Tracker.stream?.getTracks().forEach(t => t.stop());
+    say({ NotAllowedError: 'The camera is blocked. Allow it from the icon by the address bar, then try again. If you are seeing this inside another app, download the file and open it in Chrome or Edge.', NotFoundError: 'No camera found. Plug it in, then try again.', NotReadableError: 'Another program is using the camera. Close it, then try again.', NoCamera: 'This window cannot use a camera. Download the file and open it in Chrome or Edge.' }[e.name] || 'Tracking did not start: ' + e.message);
+    $('go').disabled = false;
+  }
+};
+$('mouse').onclick = () => { audioOn(); useMouse = true; enter(); };
+$('cams').onchange = () => openCamera($('cams').value).catch(() => openCamera());
+
+canvas.addEventListener('pointermove', e => { if (useMouse) moveHand(players[0], 0, e.clientX / S, e.clientY / S, now()); });
+canvas.addEventListener('pointerdown', e => { const x = e.clientX / S, y = e.clientY / S, t = tiles.find(t => !t.off && Math.abs(t.x - x) < t.w / 2 && Math.abs(t.y - y) < t.h / 2); if (t) { sfx.choose(); t.act(); } });
+let barTimer; function wakeBar() { if (state === 'home' && !$('home').hidden) return; $('bar').classList.add('on'); clearTimeout(barTimer); barTimer = setTimeout(() => { if (!$('bar').matches(':focus-within')) $('bar').classList.remove('on'); }, 3500); }
+addEventListener('mousemove', wakeBar); $('bar').addEventListener('focusin', wakeBar);
+const labels = () => { $('music').textContent = save.music ? 'Music off' : 'Music on'; $('mute').textContent = save.sound ? 'Sounds off' : 'Sounds on'; if (bus) bus.gain.value = save.music ? .3 : 0; };
+const toggle = k => { save[k] = !save[k]; keep(); labels(); }; labels();
+const toggleFull = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+const goHub = () => { if (state !== 'home') { if (paused) togglePause(); hub(); } };
+$('hub').onclick = goHub; $('pause').onclick = togglePause; $('music').onclick = () => toggle('music'); $('mute').onclick = () => toggle('sound'); $('full').onclick = toggleFull;
+for (const b of document.querySelectorAll('#bar button')) b.addEventListener('click', () => b.blur());
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (e.ctrlKey || e.metaKey || e.target.tagName === 'SELECT') return; if (k === 'p') togglePause(); if (k === 'g') goHub(); if (k === 'm') toggle('music'); if (k === 'f') toggleFull(); if (k === 't') showStats = !showStats; const t = tiles[+k - 1]; if (t && !t.off) { t.act(); return; }
+  // TV remotes send arrow keys, OK and Back
+  const way = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k], cur = tiles[focus];
+  if (way && tiles.length) { e.preventDefault(); let best = -1, score = 1e9; tiles.forEach((t, i) => { if (t.off || i === focus) return; const dx = t.x - (cur ? cur.x : W / 2), dy = t.y - (cur ? cur.y : 200), on = dx * way[0] + dy * way[1], off = Math.abs(dx * way[1]) + Math.abs(dy * way[0]); if (on > 5 && on + off * 2.5 < score) { score = on + off * 2.5; best = i; } }); focus = best >= 0 ? best : cur ? focus : tiles.findIndex(t => !t.off); }
+  if (k === 'enter' && cur && !cur.off) { sfx.choose(); cur.act(); } if (k === 'escape' || k === 'xf86back' || e.keyCode === 10009 || e.keyCode === 461) { if (state !== 'home') e.preventDefault(); if (state === 'play' && !paused) togglePause(); else goHub(); }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && !paused) togglePause(); if (!document.hidden) ac?.resume?.(); });
+try { self.speechSynthesis?.getVoices(); } catch {} // browsers load the voice list only after it is first asked for
+document.fonts.load('40px Lilita'); loop();
+
+</script></body></html>

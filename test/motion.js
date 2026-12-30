@@ -1,0 +1,16 @@
+// Measures how closely the drawn hand follows the real hand, for different smoothing settings: node motion.js
+const TAU=Math.PI*2,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));let seed=1;const R=()=>(seed=(seed*16807)%2147483647)/2147483647,G=()=>Math.sqrt(-2*Math.log(R()+1e-9))*Math.cos(TAU*R());
+class Smooth{constructor(s,q,dc){this.x=null;this.d=0;this.s=s;this.q=q;this.dc=dc}next(x,dt){if(this.x===null){this.x=x;return x}const a=c=>{const r=TAU*c*dt;return r/(r+1)};this.d+=a(this.dc)*((x-this.x)/dt-this.d);this.x+=a(this.s+this.q*Math.abs(this.d))*(x-this.x);return this.x}}
+// raw-difference derivative variant: speed from raw samples, not from the lagging filtered value
+class Smooth2 extends Smooth{next(x,dt){if(this.x===null){this.x=this.p=x;return x}const a=c=>{const r=TAU*c*dt;return r/(r+1)};this.d+=a(this.dc)*((x-this.p)/dt-this.d);this.p=x;this.x+=a(this.s+this.q*Math.abs(this.d))*(x-this.x);return this.x}}
+const mj=u=>{u=clamp(u,0,1);return u*u*u*(10-15*u+6*u*u)};
+const moves={still:()=>0,wave:t=>100*Math.sin(TAU*1.1*t),fast:t=>110*Math.sin(TAU*2*t),swipe:t=>{const k=t%1.6;return k<.8?260*mj(k/.26):260*(1-mj((k-.8)/.26))}};
+function run(o,move,fps=28,jit=9){seed=7;const f=new o.F(o.s,o.q,o.dc),net=[];for(let t=0;t<14;t+=1/fps)net.push({at:t+.045+(-Math.log(R()+1e-9)*jit+(R()<.03?60:0))/1000,t,x:move(t)+G()*1.4});net.sort((a,b)=>a.at-b.at);
+let i=0,last=-1,r=null,e=0,n=0,j=0,pr=0,over=0;for(let T=.5;T<13.5;T+=1/60){while(i<net.length&&net[i].at<=T){const s=net[i++];if(o.drop&&s.t<=last)continue;f.next(s.x,clamp(s.t-last,.005,.1));last=Math.max(last,s.t);f.t=s.t;f.at=s.at}
+if(f.x===null)continue;const ahead=o.old?clamp(T-f.at,0,.05)+.024:clamp(T-f.t-o.keep,0,o.max)+o.add;const g=o.gate?clamp((Math.abs(f.d)-o.gate*.5)/o.gate,0,1):1,tx=f.x+f.d*ahead*g;r=r===null||Math.abs(tx-r)>150?tx:r+(tx-r)*(1-Math.exp(-o.k/60));if(T>1.5){e+=(r-move(T))**2;n++;j+=Math.abs(r-pr);over=Math.max(over,r-260)}pr=r}return{e:Math.sqrt(e/n),j:j/n,over}}
+const show=(name,o)=>{const m=Object.fromEntries(Object.entries(moves).map(([k,v])=>[k,run(o,v)]));const score=m.wave.e+m.fast.e+m.swipe.e+m.still.e*6+Math.max(0,m.swipe.over)*.5;return{name,score,txt:`error px: wave ${m.wave.e.toFixed(1)} fast ${m.fast.e.toFixed(1)} swipe ${m.swipe.e.toFixed(1)} | shake when still ${m.still.e.toFixed(2)} | overshoot ${m.swipe.over.toFixed(0)}`,o}};
+const now=show('current',{F:Smooth,s:3,q:.02,dc:2,k:38,old:1});console.log('current  ',now.score.toFixed(0),now.txt);const none=show('none',{F:Smooth,s:1e6,q:0,dc:1e-6,k:1e6,old:0,keep:0,max:0,add:0,drop:1});console.log('raw      ',none.score.toFixed(0),none.txt);
+let best=[];const F=Smooth2;for(const s of[1,2,3])for(const q of[.02,.04,.08,.2])for(const dc of[6,9,13,20])for(const k of[45,70,110])for(const max of[.04,.06,.08])for(const add of[0,.01])for(const gate of[0,60,120,200])best.push(show('new',{F,s,q,dc,k,keep:0,max,add,gate,drop:1}));
+best.sort((a,b)=>a.score-b.score);for(const b of best.slice(0,3))console.log('best     ',b.score.toFixed(0),b.txt,JSON.stringify({...b.o,F:0}));
+const calm=best.filter(b=>{const r=run(b.o,moves.still);const w=run(b.o,moves.swipe);return r.j<.75&&w.over<32});for(const b of calm.slice(0,4))console.log('calm+low overshoot',b.score.toFixed(0),b.txt,JSON.stringify({...b.o,F:0}));
+module.exports={run,moves,Smooth2,show};

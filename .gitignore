@@ -1,0 +1,10 @@
+vendor/
+dist/
+server/web/*.gz
+wave-arcade*.html
+juice-storm*.html
+*.png
+!src/site/icon.png
+!docs/icon.png
+node_modules/
+*.mp4

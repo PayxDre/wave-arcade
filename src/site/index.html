@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wave Arcade</title>
+<meta name="description" content="Free motion games for any TV. Your phone is the camera."><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<script>
+// One address for everyone: send each device to the right page
+(function () {
+  if (/[?&]pick/.test(location.search)) return; var u = navigator.userAgent;
+  if (/Tizen|SMART-?TV|SmartTV|Web0S|WebOS|NetCast|HbbTV|BRAVIA|GoogleTV|Android TV|\bAFT|Silk.*TV|Xbox|PlayStation|CrKey/i.test(u)) location.replace('tv.html');
+  else if (location.hash.length > 1) location.replace('phone.html' + location.hash); // scanned the code on a TV
+  else if (/iPhone|iPod|iPad|Android/i.test(u)) location.replace('play.html'); // the phone runs everything
+})();
+</script>
+<style>@font-face{font-family:Lilita;src:url(data:font/woff2;base64,@@FONT@@)}*{box-sizing:border-box}body{margin:0;background:#5b1a8c;color:#fff;font:19px/1.5 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:7vh 24px}h1{font:400 clamp(52px,11vw,96px)/1 Lilita,sans-serif;margin:0 0 14px;text-shadow:0 .06em 0 #2b0a4a}p{margin:0 0 26px;max-width:36em}a.b{display:block;border-radius:18px;padding:18px 22px;margin-bottom:14px;background:#fff;color:#2b0a4a;text-decoration:none}a.b:first-of-type{background:#ffd21f;color:#3a1200}a.b b{display:block;font:400 28px/1.2 Lilita,sans-serif}a.b:focus{outline:5px solid #fff;outline-offset:4px}</style></head><body><main>
+<h1>Wave Arcade</h1><p>Free motion games for your TV. Your phone is the camera, so there is nothing to buy or install. Open this same address on your TV and on your phone.</p>
+<a class="b" href="tv.html"><b>This is the TV</b>Show the game on this screen and pair a phone.</a><a class="b" href="phone.html"><b>This is the phone</b>Be the camera for a TV.</a><a class="b" href="play.html"><b>Play on this device</b>Use this device's own camera and screen.</a></main></body></html>

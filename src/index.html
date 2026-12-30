@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob: data:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src blob: mediastream:">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Wave Arcade</title>
+<style>
+@font-face{font-family:Lilita;src:url(data:font/woff2;base64,@@FONT@@)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#5b1a8c;color:#fff;font:18px/1.45 system-ui,sans-serif}
+video{position:fixed;left:0;top:0;transform-origin:0 0;max-width:none;display:none;filter:brightness(.62) saturate(.8)}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#home{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:20px;gap:14px}
+h1{font:400 clamp(48px,min(9.4vw,17vh),140px)/.9 Lilita,sans-serif;margin:0;color:#fff;text-shadow:0 .06em 0 #2b0a4a}
+#home p{margin:0;max-width:34em;text-wrap:balance}
+#msg{min-height:1.5em;font-weight:600}
+button,select{font:400 22px Lilita,sans-serif;min-height:52px;border:0;border-radius:14px;padding:10px 26px;background:#fff;color:#4a1f5c;cursor:pointer}
+button.main{font-size:32px;padding:16px 44px;background:#ffd21f;color:#3a1200;box-shadow:0 6px 0 #b98a00}
+button.main:active{transform:translateY(4px);box-shadow:0 2px 0 #b98a00}button:disabled{opacity:.6;cursor:wait}
+button.plain{background:none;color:#fff;text-decoration:underline;font-size:20px}
+:focus-visible{outline:4px solid #fff;outline-offset:3px}
+#bar{position:fixed;right:12px;bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;opacity:0;pointer-events:none;transition:opacity .2s}#bar.on,#bar:focus-within{opacity:1;pointer-events:auto}
+#bar button,#bar select{font:600 14px system-ui;min-height:40px;padding:6px 14px;border-radius:10px;background:#260a2ecc;color:#fff;max-width:210px}
+[hidden]{display:none!important}
+#turn,.touch{display:none}@media(pointer:coarse){.touch{display:block}#mouse{display:none}}@media(max-height:480px){#home{gap:8px}#home p{font-size:15px}button.main{font-size:24px;padding:10px 32px}button{min-height:44px}}@media(orientation:portrait) and (pointer:coarse){#turn{display:block;font-weight:700}}</style></head><body>
+<video id="v" playsinline muted></video><canvas id="people"></canvas><canvas id="c"></canvas>
+<main id="home"><h1>Wave Arcade</h1>
+<p>Four games you play by moving. No controller, one or two players.</p>
+<button class="main" id="go">Start camera</button>
+<button class="plain" id="mouse">Play with the mouse instead</button>
+<p id="turn">Turn your phone sideways for the best view.</p><p class="touch">Playing on a TV? Use Screen Mirroring or an HDMI cable, then stand the phone sideways under the TV.</p><p id="msg" role="status"></p>
+<p style="font-size:15px">Clear some space around you first. Your video stays on this device.</p></main>
+<div id="bar"><select id="cams" aria-label="Camera" hidden></select><button id="hub">All games</button><button id="pause">Pause</button><button id="music">Music off</button><button id="mute">Sounds off</button><button id="full">Full screen</button></div>
+<script type="text/plain" id="worker">@@WORKER@@</script>
+<script type="text/plain" id="d-BUNDLE">@@BUNDLE@@</script><script type="text/plain" id="d-LOADER">@@LOADER@@</script>
+<script type="text/plain" id="d-WASM">@@WASM@@</script><script type="text/plain" id="d-MODEL">@@MODEL@@</script><script type="text/plain" id="d-FULL">@@FULL@@</script><script type="text/plain" id="d-PEOPLE">@@PEOPLE@@</script>
+<script>
+@@GAME@@
+</script></body></html>

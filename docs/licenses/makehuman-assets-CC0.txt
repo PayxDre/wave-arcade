@@ -1,0 +1,2 @@
+MakeHuman base mesh, targets and rig weights: CC0 1.0 Universal (public domain).
+https://github.com/makehumancommunity/makehuman (LICENSE.ASSETS.md)

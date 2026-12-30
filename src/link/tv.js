@@ -1,0 +1,82 @@
+// ---- TV side: body positions arrive from the phone; nothing here needs a camera ----
+cartoon = true;
+/*LINK*/
+let size = [1280, 720], phones = 0, offset = null, told = 0, lastPose = 0;
+vid = () => size;
+const KEYS = [0, 7, 8, 11, 12, 13, 14, 15, 16, 19, 20, 23, 24, 25, 26, 27, 28];
+linkTip = () => !phones ? 'Waiting for the phone to connect' : now() - lastPose > 2500 ? 'Phone connected. Check that its page is open' : '';
+// Asking the phone for its clock gives a true delay, not a guess
+let clock = null, pings = [];
+const ping = () => ({ ping: now() });
+function heard(m) {
+  if (m.phones !== undefined) { phones = m.phones; offset = clock = null; pings = []; if (phones) told = 0; showLink(); return; }
+  const T = now(); if (num(m.pong) && num(m.at)) { pings.push({ rtt: T - m.pong, off: (T + m.pong) / 2 - m.at }); if (pings.length > 12) pings.shift(); const best = pings.reduce((a, b) => b.rtt < a.rtt ? b : a); clock = best.rtt < 40 ? best.off : null; return; } // a slow reply says little about the clock
+  if (!usable(m)) return;
+  // Until the clock is known, line the two up using the fastest messages seen
+  const gap = T - m.t; offset = offset === null || gap < offset || Math.abs(gap - offset) > 3000 ? gap : offset + .02; lastPose = T;
+  size = m.size; light = +m.light || 0; tracking = true; if (!phones) { phones = 1; showLink(); }
+  const t = Math.min(T, m.t + (clock !== null && Math.abs(clock - offset) < 1500 ? clock : offset - 45));
+  onPoses({ poses: m.poses.map(p => { const a = []; for (let i = 0; i < 33; i++) a.push([.5, .5, 0]); KEYS.forEach((k, i) => { a[k] = [p[i * 4], p[i * 4 + 1], p[i * 4 + 2], p[i * 4 + 3]]; }); return a; }), t, ms: +m.ms || 0, mode: String(m.mode).slice(0, 20) + ' on phone' });
+  if (state === 'home' && !entering) { entering = true; setTimeout(enterGame, 1200); }
+}
+// Compact form of a position update, about a quarter of the size of text. Must match pack() on the phone
+function unpackPose(buf) {
+  const v = new DataView(buf); if (buf.byteLength < 16 || v.getUint8(0) !== 1) return null; const n = v.getUint8(1), poses = [];
+  if (n > 4 || buf.byteLength !== 16 + n * KEYS.length * 8) return null;
+  for (let i = 0, o = 16; i < n; i++) { const p = []; for (let k = 0; k < KEYS.length; k++, o += 8) p.push(v.getInt16(o) / 8000, v.getInt16(o + 2) / 8000, v.getInt16(o + 4) / 1000, v.getInt16(o + 6) / 8000); poses.push(p); }
+  return { t: v.getFloat64(2), size: [v.getUint16(10), v.getUint16(12)], light: v.getUint8(14), ms: v.getUint8(15) & 127, mode: v.getUint8(15) & 128 ? 'GPU' : 'CPU', poses };
+}
+// Anything could be on the other end, so accept only well-formed positions
+const num = x => typeof x === 'number' && isFinite(x);
+const usable = m => num(m.t) && Array.isArray(m.size) && m.size.length === 2 && m.size.every(x => num(x) && x > 15 && x < 9000) && Array.isArray(m.poses) && m.poses.length < 5 && m.poses.every(p => Array.isArray(p) && p.length === KEYS.length * 4 && p.every(num));
+setInterval(() => { if (told !== wantPlayers && link.send({ n: wantPlayers, ...ping() })) told = wantPlayers; }, 100);
+const health = () => ({ fps: Math.round(stats.draw || 0), lag: Math.round(stats.lag), quality: Math.round(quality * 100) });
+setInterval(() => { if (phones && pings.length < 8) link.send(ping()); }, 250); setInterval(() => link.send({ n: wantPlayers, ...ping() }), 2000);
+let entering = false;
+function enterGame() { if (state === 'home') { $('home').hidden = true; hub(); } }
+function showLink() { $('state').textContent = phones ? 'Phone connected!' : 'Waiting for your phone'; }
+// The game starts by itself; TVs only allow sound after a button press
+const wake = () => { if (!ac) { audioOn(); if (state === 'hub') { music.song = null; music.start('menu'); } } };
+addEventListener('keydown', wake); addEventListener('mousedown', wake); $('go').onclick = wake; $('go').focus();
+soundTip = () => ac ? '' : 'Press OK on the remote for sound';
+function showCode(address, label) {
+  const q = qrcode(0, 'M'); q.addData(address); q.make(); const n = q.getModuleCount(), c = $('qr'), x = c.getContext('2d'), z = Math.floor(480 / (n + 8)); c.width = c.height = z * (n + 8);
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#1c0826'; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (q.isDark(a, b)) x.fillRect((b + 4) * z, (a + 4) * z, z, z);
+  $('url').textContent = label;
+}
+link.start(); showLink();
+
+// Redrawing a full screen background every frame is heavy for a TV, so it sits on its own layer and is painted once
+let backKey = ''; const back = $('back'), liveScenery = scenery; sceneLag = .05;
+scenery = (t, bg) => {
+  g.clearRect(0, 0, W, H);
+  // In menus the tiles are painted here too, except one that is being chosen
+  const menu = (state === 'hub' || state === 'over') && !paused && uiT > .3, hot = i => tiles[i].in || tiles[i].hold > 0 || focus === i || state === 'over'; let sign = '';
+  tiles.forEach((q, i) => { q.still = menu && !hot(i); if (q.still) sign += i + ','; });
+  const key = [bg, innerWidth, innerHeight, quality, state, sign, sign && [save.level, save.people, save.way, JSON.stringify(save.stars)]].join(); if (key === backKey) return; backKey = key;
+  const k = sign ? dpr : .5; back.width = innerWidth * k; back.height = innerHeight * k; const main = g; g = back.getContext('2d'); g.setTransform(S * k, 0, 0, S * k, 0, 0); liveScenery(4, bg); if (sign) drawTiles(now(), q => q.still); g = main;
+};
+// If the TV struggles, draw at a lower resolution instead of stuttering
+// (declared early because the background needs it)
+let quality = 1, ceiling = 1, slowFor = 0, fineFor = 0, count = 0, since = now(), calmUntil = now() + 3500; try { quality = clamp(+localStorage.waveQuality || .7, .4, 1); } catch { quality = .7; } // start light, sharpen once the TV proves fast enough
+const fullResize = resize;
+resize = () => { fullResize(); dpr = Math.min(devicePixelRatio || 1, 1.5) * quality; canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr; };
+addEventListener('resize', () => resize());
+(function watch() {
+  count++; const T = now();
+  if (T - since > 1000) {
+    const fps = count / (T - since) * 1000, change = q => { quality = q; slowFor = fineFor = 0; calmUntil = T + 2500; resize(); try { localStorage.waveQuality = quality; } catch {} }; stats.draw = fps; count = 0; since = T;
+    if (T > calmUntil && !document.hidden) { // ignore the stutter while things load
+      slowFor = fps < 45 ? slowFor + 1 : 0; fineFor = fps > 56 ? fineFor + 1 : 0;
+      if (slowFor >= 2 && quality > .42) { ceiling = quality * .97; change(Math.max(.42, quality * clamp(Math.sqrt(fps / 50), .6, .9))); }
+      else if (slowFor >= 4 && fps < 26 && P3.ready) { P3.ready = false; $('people').style.display = 'none'; calmUntil = T + 2500; slowFor = 0; } // too slow for 3D: use flat players
+      else if (fineFor > (ceiling === 1 ? 5 : 25) && quality < ceiling) change(Math.min(ceiling, quality * 1.15)); // recover after a passing slowdown
+    }
+  }
+  requestAnimationFrame(watch);
+})();
+
+resize();
+
+P3.load(() => fetch(PEOPLE_URL).then(r => r.arrayBuffer())).catch(e => console.warn('Flat players instead', e));
+drawPeople = T => { $('people').style.opacity = state === 'hub' ? .5 : 1; g.globalAlpha = state === 'hub' ? .45 : 1; if (!(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); g.globalAlpha = 1; };

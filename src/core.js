@@ -1,0 +1,263 @@
+'use strict';
+const $ = id => document.getElementById(id), video = $('v'), canvas = $('c');
+let g = canvas.getContext('2d');
+const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const pick = a => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a + (b - a) * k, now = () => performance.now();
+const COLORS = ['#ffd21f', '#35e0ff'], NAMES = ['Yellow', 'Blue'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
+
+// ---- Saved settings and best scores ----
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [0, 1], days: {}, music: true, sound: true, best: {}, stars: {} };
+try { save = { ...save, ...JSON.parse(localStorage.waveArcade || '{}') }; } catch {}
+const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } catch {} };
+
+// ---- Fitting the game to the player ----
+// Auto starts gently, follows how each round goes, and quietly helps whoever is behind
+const auto = () => save.level === 3, lvl = () => auto() ? clamp(Math.round(save.skill[game && game.id] ?? .4), 0, 2) : save.level;
+const mark = (p, ok) => { p.form = lerp(p.form ?? .8, ok ? 1 : 0, .12); };
+const pace = () => auto() ? clamp(1 + (players.reduce((a, p) => a + (p.form ?? .8), 0) / players.length - .8) * 1.1, .78, 1.25) : 1;
+const aid = p => auto() ? 1 + clamp((.72 - (p.form ?? .8)) * 1.1, 0, .5) : 1;
+const sitting = () => save.way === 1, oneHand = () => save.way > 1, armOff = i => save.way === 2 ? i === 1 : save.way === 3 ? i === 0 : false;
+// Fewer big flashes and no shaking for people who ask their device for less motion
+const calm = self.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---- Screen. The world is always 1000 units tall. ----
+let W = 1600, H = 1000, S = 1, dpr = 1;
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 1.5);
+  canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr; S = innerHeight / 1000; W = innerWidth / S;
+}
+addEventListener('resize', resize); resize();
+
+// ---- Sound effects ----
+let ac, out, bus, noiseBuf;
+function audioOn() {
+  if (ac) { ac.resume(); return; }
+  try {
+    ac = new AudioContext(); const lim = ac.createDynamicsCompressor(); lim.connect(ac.destination);
+    out = ac.createGain(); out.gain.value = .5; out.connect(lim);
+    bus = ac.createGain(); bus.gain.value = save.music ? .3 : 0; bus.connect(lim);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch { ac = null; }
+}
+function voice(dest, t, f, len, type, vol, slide = 1) {
+  const o = ac.createOscillator(), a = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide !== 1) o.frequency.exponentialRampToValueAtTime(f * slide, t + len);
+  a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(a).connect(dest); o.start(t); o.stop(t + len);
+}
+function hiss(dest, t, len, f0, f1, vol, type) {
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain();
+  s.buffer = noiseBuf; f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len);
+  a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(.001, t + len);
+  s.connect(f).connect(a).connect(dest); s.start(t, Math.random() * .4, len);
+}
+const tone = (f, len, type = 'triangle', vol = .3, slide = 1, delay = 0) => { if (ac && save.sound) voice(out, ac.currentTime + delay, f, len, type, vol, slide); };
+const noise = (len, f0, f1, vol, type = 'bandpass') => { if (ac && save.sound) hiss(out, ac.currentTime, len, f0, f1, vol, type); };
+const run = (root, ns, gap, type = 'triangle', vol = .3) => ns.forEach((n, i) => tone(root * 2 ** (n / 12), .28, type, vol, 1, i * gap));
+const sfx = {
+  slice() { noise(.16, 2600, 500, .7); tone(rnd(170, 230), .14, 'sine', .4, .5); },
+  boom() { noise(.6, 900, 60, 1.2, 'lowpass'); tone(110, .5, 'sawtooth', .35, .3); },
+  combo(n) { run(440 * 2 ** (Math.min(n, 12) / 12), [0, 4, 8], .06); }, gold() { run(660, [0, 4, 7, 12], .07, 'sine'); },
+  tick() { tone(520, .12, 'square', .12); }, go() { tone(780, .4, 'square', .16); }, hover() { tone(620, .06, 'sine', .12); },
+  choose() { run(523, [0, 7], .07); }, end() { run(392, [0, 4, 7, 12, 7, 12], .12, 'triangle', .35); }, star(i) { run(523 * 2 ** (i * 4 / 12), [0, 12], .06, 'sine', .35); },
+  kick() { noise(.12, 500, 90, .8, 'lowpass'); tone(150, .16, 'sine', .5, .4); }, save() { noise(.12, 1600, 500, .7); tone(260, .15, 'sine', .5, 1.6); },
+  miss() { tone(210, .3, 'sawtooth', .13, .6); }, pad(n) { tone(523 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][n % 8] / 12), .22, 'sine', .4); }, pass() { run(523, [0, 4, 7], .05, 'triangle', .3); },
+};
+// Spoken prompts help players who cannot read yet. Only voices stored on this computer are used.
+function speak(s) {
+  try {
+    if (!save.sound || !self.speechSynthesis) return;
+    const v = speechSynthesis.getVoices().filter(v => v.localService && v.lang.startsWith('en')); if (!v.length) return;
+    const u = new SpeechSynthesisUtterance(s); u.voice = v[0]; u.rate = 1.1; u.pitch = 1.2; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch {}
+}
+
+// ---- Music: small songs played live by a step sequencer ----
+const SONGS = { // chords are semitones above the root; melody has one entry per eighth note, '.' is a rest
+  menu: { bpm: 96, root: 48, chords: [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], tune: '0.4.7.4.9.7.4...5.9.7.5.7.b.e...', soft: 1 },
+  juice: { bpm: 124, root: 50, chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], tune: '4.2.0.24.7.b...9.7.4.79.5...45.7' },
+  saves: { bpm: 112, root: 45, chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], tune: '0..0..3.5.3.0...7..7..5.3.5.7.a.' },
+  beat: { bpm: 116, root: 53, chords: [[0, 4, 7], [9, 12, 16], [2, 5, 9], [7, 11, 14]], tune: '7.4.7.9.c.9.7.4.5.9.e.c.b.7.b.e.' },
+  dance: { bpm: 126, root: 48, chords: [[0, 4, 7], [5, 9, 12], [9, 12, 16], [7, 11, 14]], tune: 'c.c.9.7.9.c...5.9.9.7.5.7.b.e.b.' },
+  shape: { bpm: 104, root: 48, chords: [[0, 3, 7], [5, 8, 12], [10, 14, 17], [7, 11, 14]], tune: '0.3.7...5.8.7...a.8.5...7.b.e...' },
+};
+const music = {
+  song: null, step: 0, next: 0, rate: 1, soft: 0, last: now(), off: null, held: false,
+  // A steady clock that stops while the game is paused
+  time() { return this.soft + (this.held ? 0 : Math.min(1, (now() - this.last) / 1000)); },
+  sync(held) { const t = this.time(); this.soft = t; this.last = now(); this.held = held; },
+  start(k) { const s = SONGS[k]; if (this.song === s && k === 'menu') return; this.song = s; this.step = 0; this.rate = 1; this.next = this.time() + .12; },
+  stop() { this.song = null; this.cut(false); },
+  cut(off) { if (bus) bus.gain.setTargetAtTime(off || !save.music ? 0 : .3, ac.currentTime, .015); }, // instant silence for Freeze Dance
+  get dur() { return 60 / (this.song.bpm * this.rate) / 4; },
+  beat() { return this.song ? (this.step - (this.next - this.time()) / this.dur) / 4 : 0; },
+  tick() {
+    if (!this.song || this.held) return;
+    const t = this.time(); if (ac) { const o = ac.currentTime - t; this.off = this.off === null || Math.abs(o - this.off) > .06 ? o : lerp(this.off, o, .05); }
+    while (this.next < t + .14) { if (ac && this.next > t - .02) this.play(this.step, Math.max(ac.currentTime, this.next + this.off)); this.next += this.dur; this.step++; }
+  },
+  play(n, t) {
+    if (!save.music) return;
+    const s = this.song, q = n % 16, bar = Math.floor(n / 16), ch = s.chords[bar % 4], hz = m => 440 * 2 ** ((m - 69) / 12), full = bar >= 2 || s !== SONGS.juice;
+    if (!s.soft) {
+      if (q % 4 === 0) voice(bus, t, 140, .2, 'sine', 1, .3);
+      if (q === 4 || q === 12) hiss(bus, t, .14, 1900, 900, .6, 'bandpass');
+      if (q % 4 === 2) hiss(bus, t, .05, 8000, 7000, .3, 'highpass');
+    }
+    if ([0, 3, 6, 8, 11, 14].includes(q)) voice(bus, t, hz(s.root - 12 + ch[0] % 12), .2, s.soft ? 'sine' : 'triangle', .75);
+    if (q % 4 === 2) for (const c of ch) voice(bus, t, hz(s.root + 12 + c), .16, 'triangle', .13);
+    if (full && q % 2 === 0) { const m = s.tune[(n / 2) % 32]; if (m !== '.') voice(bus, t, hz(s.root + 24 + parseInt(m, 16)), .24, s.soft ? 'sine' : 'square', s.soft ? .3 : .1); }
+  },
+};
+setInterval(() => music.tick(), 25);
+
+// ---- Players and body tracking ----
+// Smoothing settings come from test/motion.js, which measures how closely the drawn hand follows a real one
+class Smooth { // One Euro filter: steady when still, quick when moving. scale is the size of a shoulder width / 100
+  constructor(scale = 1) { this.x = null; this.p = 0; this.d = 0; this.scale = scale; }
+  next(x, dt) {
+    if (this.x === null) { this.x = this.p = x; return x; }
+    const a = c => { const r = TAU * c * dt; return r / (r + 1); };
+    this.d += a(20) * ((x - this.p) / dt - this.d); this.p = x; this.x += a(1 + .02 * Math.abs(this.d) / this.scale) * (x - this.x); return this.x;
+  }
+  // where it should be drawn now: carried forward while moving, left alone while still
+  ahead(sec) { return this.x + this.d * sec * clamp((Math.abs(this.d) / this.scale - 100) / 200, 0, 1); }
+}
+const hand = () => ({ fx: new Smooth(), fy: new Smooth(), x: 0, y: 0, vx: 0, vy: 0, t: -1e9, trail: [] });
+const player = i => ({ i, hands: [hand(), hand()], vb: null, joints: null, seen: -1e9, score: 0, chain: 0, best: 0, vx: 0 });
+let players = [player(0)], useMouse = false, tracking = false, view = { x: 0, y: 0, s: 0 }, vid = () => [video.videoWidth, video.videoHeight];
+let others = [], raisedAt = 0, raiser = null, sceneLag = .02;
+let stats = { ms: 0, fps: 0, lag: 0, mode: '', last: 0 }, light = 255, settled = true;
+const fresh = h => now() - h.t < 260;
+
+// Zooms the camera picture in on the players, so distant players can still reach everything.
+function frameView(dt) {
+  const [vw, vh] = vid(); if (!vw) return;
+  const base = Math.max(W / vw, H / vh), live = players.filter(p => p.vb && now() - p.seen < 3000);
+  let s = base, cx = vw / 2, cy = vh / 2;
+  if (live.length === players.length) {
+    const x0 = Math.min(...live.map(p => p.vb.x - p.vb.sw * 2.7)), x1 = Math.max(...live.map(p => p.vb.x + p.vb.sw * 2.7));
+    const y0 = Math.min(...live.map(p => p.vb.y - p.vb.sw * 2.5)), y1 = Math.max(...live.map(p => p.vb.y + p.vb.sw * 1.7));
+    s = clamp(Math.min(W / (x1 - x0), H / (y1 - y0)), base, base * 2.6); cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
+  }
+  const k = 1 - Math.exp(-dt * (settled ? 2.5 : .5));
+  view.s = Math.max(base, view.s + (s - view.s) * k);
+  const mx = Math.max(0, vw - W / view.s), my = Math.max(0, vh - H / view.s);
+  view.x = clamp(lerp(view.x, clamp(cx - W / view.s / 2, 0, mx), k), 0, mx); view.y = clamp(lerp(view.y, clamp(cy - H / view.s / 2, 0, my), k), 0, my);
+  const z = view.s * S; video.style.width = vw + 'px'; video.style.height = vh + 'px';
+  video.style.transform = `matrix(${-z},0,0,${z},${(vw - view.x) * z},${-view.y * z})`; // mirrored
+}
+const toWorld = (x, y) => [(x - view.x) * view.s, (y - view.y) * view.s];
+const USED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+
+function onPoses({ poses, t, ms, mode }) {
+  const T = now(), [vw, vh] = vid(); if (!vw || !view.s) return;
+  stats.fps += ((1000 / Math.max(1, T - stats.last)) - stats.fps) * .1; stats.last = T; stats.ms = ms; stats.mode = mode; stats.lag += (T - t - stats.lag) * .1;
+  const found = poses.map(p => {
+    const q = i => [(1 - p[i][0]) * vw, p[i][1] * vh, p[i][2], (p[i][3] || 0) * vw], a = q(11), b = q(12), h1 = q(23), h2 = q(24), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
+    const torso = Math.min(h1[2], h2[2]) > .6 ? Math.hypot((h1[0] + h2[0]) / 2 - x, (h1[1] + h2[1]) / 2 - y) * .62 : 0;
+    return { x, y, sw: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]), torso), q };
+  });
+  // Drop doubles of the same person
+  const uniq = found.filter((f, i) => !found.slice(0, i).some(o => Math.hypot(o.x - f.x, o.y - f.y) < Math.min(o.sw, f.sw) * .6));
+  // Keep each player attached to the same body: match by closest expected position
+  const free = new Set(uniq), pairs = [], got = new Map();
+  for (const p of players) if (p.vb && T - p.seen < 2500) for (const f of uniq) pairs.push([Math.hypot(p.vb.x + p.vx - f.x, p.vb.y - f.y) / f.sw, p, f]);
+  for (const [d, p, f] of pairs.sort((a, b) => a[0] - b[0])) if (d < 4 && f.sw < p.vb.sw * 1.9 && f.sw > p.vb.sw * .5 && !got.has(p) && free.has(f)) { got.set(p, f); free.delete(f); }
+  const waiting = players.filter(p => !got.has(p)), rest = [...free].sort((a, b) => b.sw - a.sw).slice(0, waiting.length);
+  if (players.length === 2 && waiting.length === 2) rest.sort((a, b) => a.x - b.x);
+  rest.forEach((f, i) => { if (!waiting[i].vb || T - waiting[i].seen > 600) got.set(waiting[i], f); });
+  // Someone else in view can join, or take over the menu, by raising a hand. People just watching are ignored
+  others = [...free].filter(f => ![...got.values()].includes(f)); const up = others.find(f => { const n = f.q(0), h = [f.q(15), f.q(16)]; return h.some(w => w[2] > .5 && w[1] < n[1] - f.sw * .15); });
+  raisedAt = up ? raisedAt || T : 0; raiser = up || null;
+  for (const [p, f] of got) {
+    if (t <= (p.at || -1e9) && t > p.at - 3000) continue; // an old position that arrived late
+    const recent = T - p.seen < 600, old = recent && p.vb, dt = clamp((t - (p.at || 0)) / 1000, .005, .1); p.at = t;
+    p.vx = old ? (f.x - old.x) * .5 : 0;
+    p.vb = { x: old ? lerp(old.x, f.x, .5) : f.x, y: old ? lerp(old.y, f.y, .5) : f.y, sw: old ? lerp(old.sw, f.sw, .08) : f.sw }; p.seen = T;
+    if (!recent || !p.joints) p.joints = {};
+    for (const i of USED) { const j = p.joints[i] ||= { fx: new Smooth(p.vb.sw / 100), fy: new Smooth(p.vb.sw / 100), sp: 0 }, [x, y, v, z] = f.q(i), ox = j.x, oy = j.y; j.x = j.fx.next(x, dt); j.y = j.fy.next(y, dt); j.v = v; j.z = lerp(j.z || 0, z, .3); if (ox !== undefined) j.sp = lerp(j.sp, Math.hypot(j.x - ox, j.y - oy) / dt, .35); }
+    let e = 0, n = 0; for (const i of [0, 11, 12, 13, 14, 15, 16]) { const j = p.joints[i]; if (j.v > .35) { e += Math.min(12, j.sp / p.vb.sw); n++; } } p.energy = lerp(p.energy || 0, n ? e / n : 0, .4);
+    // Arms crossed in an X above the head asks for a pause
+    const l = p.joints[15], r = p.joints[16], top = p.joints[0]; p.cross = l.v > .4 && r.v > .4 && l.x > r.x + p.vb.sw * .12 && Math.max(l.y, r.y) < top.y - p.vb.sw * .15 ? p.cross || T : 0;
+    [[15, 19], [16, 20]].forEach(([w, n], i) => {
+      if (armOff(i)) return;
+      const a = f.q(w), b = f.q(n), known = t - p.hands[i].t < 150; // fast swings blur, so trust a hand we already had
+      if (a[2] < (known ? .2 : .45) || a[0] < -.02 * vw || a[0] > 1.02 * vw || a[1] < -.02 * vh || a[1] > 1.02 * vh) return;
+      moveHand(p, i, ...toWorld(a[0] * .4 + b[0] * .6, a[1] * .4 + b[1] * .6), t);
+    });
+  }
+}
+function moveHand(p, i, rx, ry, t) {
+  const h = p.hands[i], dt = (t - h.t) / 1000; if (dt <= 0) return;
+  if (dt > .2) { // hand was lost: start fresh so it cannot cut across the gap
+    const k = useMouse ? .01 : reach(p).sw / 100; h.fx = new Smooth(k); h.fy = new Smooth(k); h.x = h.fx.next(rx, .03); h.y = h.fy.next(ry, .03); h.vx = h.vy = 0; h.t = t; h.trail = []; return;
+  }
+  const x0 = h.x, y0 = h.y; h.x = h.fx.next(rx, dt); h.y = h.fy.next(ry, dt); h.t = t; h.vx = h.fx.d; h.vy = h.fy.d;
+  const sp = Math.hypot(h.x - x0, h.y - y0) / dt, ok = sp < 16000, fast = ok && sp > sliceSpeed(p);
+  h.trail.push({ x: h.x, y: h.y, t: now(), fast });
+  // Aim slightly ahead to make up for camera delay
+  const lead = useMouse ? 0 : clamp(stats.lag / 1000, 0, .04);
+  if (ok && state === 'play' && !held()) game.hand?.(p, h, x0, y0, h.x + h.vx * lead, h.y + h.vy * lead, fast);
+}
+const sliceSpeed = p => [1.7, 2.5, 3][lvl()] * clamp(useMouse ? 260 : reach(p).sw, 110, 330) * (sitting() || oneHand() ? .8 : 1);
+function reach(p) { // the player's shoulder centre and shoulder width, in world units
+  if (useMouse || !p.vb) return { x: W * (players.length > 1 ? (p.i ? .72 : .28) : .5), y: 560, sw: Math.min(230, W / 7) };
+  const [x, y] = toWorld(p.vb.x, p.vb.y); return { x, y, sw: p.vb.sw * view.s };
+}
+// A spot beside the player's body, kept on screen and on their own side
+function spot(p, dx, dy, edge = 110) {
+  const c = reach(p); let a = edge, b = W - edge;
+  if (sitting()) { dx = clamp(dx, -1.4, 1.4); dy = Math.max(dy, -1.25); } else if (save.way === 2 && dx > .6 || save.way === 3 && dx < -.6) dx = -dx; // keep targets where this player can reach
+  if (players.length > 1) { const mid = clamp((reach(players[0]).x + reach(players[1]).x) / 2, W * .3, W * .7), left = c.x < mid; if (left) b = mid - 20; else a = mid + 20; }
+  return [clamp(c.x + dx * c.sw, a, b), clamp(c.y + dy * c.sw, 210, 890)];
+}
+function joint(p, i) { const j = p.joints?.[i]; if (!j) return null; const [x, y] = j.rx === undefined ? toWorld(j.x, j.y) : toWorld(j.rx, j.ry); return { x, y, v: j.v, z: (j.z || 0) * view.s }; }
+// The camera updates 20 to 30 times a second but the screen draws 60, so carry each movement forward in between
+function glide(dt) {
+  const k = 1 - Math.exp(-dt * 110), T = now(), near = (o, tx, ty, far) => { if (o.rx === undefined || Math.hypot(tx - o.rx, ty - o.ry) > far) { o.rx = tx; o.ry = ty; } else { o.rx += (tx - o.rx) * k; o.ry += (ty - o.ry) * k; } };
+  for (const p of players) {
+    if (!p.vb) continue; const age = clamp((T - (p.at || T)) / 1000, 0, .04);
+    for (const i in p.joints || {}) { const j = p.joints[i]; near(j, j.fx.ahead(age), j.fy.ahead(age), p.vb.sw * 1.5); }
+    for (const h of p.hands) if (h.fx.x !== null) { if (useMouse) { h.rx = h.x; h.ry = h.y; } else near(h, h.fx.ahead(age), h.fy.ahead(age), 400); }
+  }
+}
+
+// ---- Shared effects ----
+let drops = [], pops = [], confetti = [], shake = 0, flash = 0;
+let flashedAt = -1e9; const bigFlash = () => { if (calm || now() - flashedAt < 1500) return; flashedAt = now(); flash = .6; }; // never more than one a second
+function splash(x, y, col, n, power = 1) {
+  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), v = rnd(80, 620) * power; drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, r: rnd(4, 15), col, life: rnd(.4, .95) }); }
+  if (drops.length > 260) drops.splice(0, drops.length - 260);
+}
+function pop(x, y, s, color, size = 60) {
+  g.font = size + 'px Lilita, sans-serif'; const half = g.measureText(s).width / 2 + 24;
+  for (const q of pops) if (q.t < .4 && Math.abs(q.y - y) < 60 && Math.abs(q.x - x) < 220) y -= 64; // stack, do not overlap
+  pops.push({ x: clamp(x, half, Math.max(half, W - half)), y: clamp(y, 170, 900), s, color, size, t: 0 });
+}
+function confettiRain() { for (let i = 0; i < 130; i++) confetti.push({ x: rnd(0, W), y: rnd(-700, -20), v: rnd(230, 480), a: rnd(0, TAU), w: rnd(12, 26), col: pick(['#ffd21f', '#35e0ff', '#ff4f79', '#7be04a', '#fff']) }); }
+function effects(dt) {
+  if (calm) shake = 0; shake = Math.max(0, shake - dt * 2.4); flash = Math.max(0, flash - dt * 3);
+  for (const q of drops) { q.vy += 1300 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; } for (const q of pops) q.t += dt;
+  for (const q of confetti) { q.y += q.v * dt; q.a += dt * 4; q.x += Math.sin(q.a) * 60 * dt; }
+  drops = drops.filter(q => q.life > 0); pops = pops.filter(q => q.t < 1); confetti = confetti.filter(q => q.y < 1040);
+}
+const circle = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+const ring = (x, y, r, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); };
+function drawDrops() { for (const q of drops) { g.globalAlpha = clamp(q.life * 2.5, 0, 1); circle(q.x, q.y, q.r, q.col); } g.globalAlpha = 1; }
+function drawPops() { for (const q of pops) { g.globalAlpha = clamp((1 - q.t) * 3, 0, 1); text(q.s, q.x, q.y - q.t * 90, q.size * Math.min(1, .5 + q.t * 5), q.color); } g.globalAlpha = 1; }
+function drawConfetti() { for (const q of confetti) { g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.scale(1, Math.cos(q.a * 1.7)); g.fillStyle = q.col; g.fillRect(-q.w / 2, -q.w / 3, q.w, q.w * .66); g.restore(); } }
+function text(s, x, y, size, col = '#fff', align = 'center') {
+  g.font = size + 'px Lilita, sans-serif'; g.textAlign = align; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.strokeStyle = INK; g.lineWidth = size * .17; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y);
+}
+function fit(s, y, size, col, x = W / 2, max = W * .92) { g.font = size + 'px Lilita, sans-serif'; text(s, x, y, Math.min(size, size * max / g.measureText(s).width), col); }
+function star(x, y, r, col, line = INK) { g.save(); g.translate(x, y); g.lineJoin = 'round'; g.lineWidth = r * .3; g.strokeStyle = line; starPath(g, r, .5); g.stroke(); g.fillStyle = col; g.fill(); g.restore(); }
+function drawHands(T, bladed) {
+  for (const p of players) for (const h of p.hands) {
+    h.trail = h.trail.filter(q => T - q.t < 190); const n = h.trail.length; g.lineCap = 'round';
+    if (bladed) for (const [col, w] of [[COLORS[p.i], 36], ['#fff', 15]]) { g.strokeStyle = col; for (let i = 1; i < n; i++) if (h.trail[i].fast) { g.lineWidth = w * i / n; g.beginPath(); g.moveTo(h.trail[i - 1].x, h.trail[i - 1].y); g.lineTo(h.trail[i].x, h.trail[i].y); g.stroke(); } }
+    if (T - h.t < 300) { const x = h.rx ?? h.x, y = h.ry ?? h.y; circle(x, y, 30, COLORS[p.i] + '55'); ring(x, y, 30, COLORS[p.i], 6); circle(x, y, 8, '#fff'); }
+  }
+}

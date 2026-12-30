@@ -1,0 +1,37 @@
+# Wave Arcade
+
+Free motion games for your TV. **Your phone is the camera, so there is nothing to buy or install.**
+
+## Play
+1. Open the web address on your phone and tap **Start camera**.
+2. Put the phone's screen on your TV with Screen Mirroring (AirPlay, Smart View) or an HDMI cable. A cable has less delay.
+3. Stand the phone sideways under the TV, step back and play.
+
+A laptop or desktop with a webcam works too: open the same address in Chrome or Edge.
+
+**Without mirroring:** open the address in your TV's own web browser instead. It shows a code. Scan it with the phone, tap **Be the TV's camera**, and the TV draws the game while the phone only watches you move.
+
+A second player joins by raising a hand; people just watching are ignored.
+
+**Games:** Juice Storm, Super Saves, Beat Bop, Shape Shifter, Freeze Dance, Quick Fire (tiny challenges against the clock), Magic Mirror (clap to change your costume) and a Party mix.
+
+**No controller:** hold a hand over a button to choose it. Cross your arms above your head to pause. A TV remote's arrows, OK and Back also work.
+
+**For everyone:** the Auto level follows how each player is doing. Set the game to Standing, Sitting, Left hand or Right hand, and it only asks for moves and targets that fit. Big flashes are limited, and devices set to reduce motion get no shaking or flashing.
+
+## Privacy
+The phone finds your body position itself and sends only joint positions to the TV. Video is never sent or saved. The tracking library's usage reports are blocked. Pairing uses the public [PeerJS](https://peerjs.com) service, which sees the four-letter code and network addresses, not video or movement. You can run your own: see `src/site/config.js`.
+
+## Older TVs
+Some TVs, many from before 2022, cannot connect straight to a phone. `relay/` is a small optional backup that runs on Cloudflare's free plan and passes joint positions along. Deploy it with `npx wrangler deploy`, then put its address in `src/site/config.js`. Without it, those TVs can use HDMI or the desktop program.
+
+## Make it your own
+- `docs/` is the finished website. Put it on any https host, such as GitHub Pages.
+- `src/games/` has one file per game. Copy one to start a new game, then add it to the list in `build.py`.
+- `src/track.js` camera and tracking engine. `src/core.js` players, sound and music. `src/main.js` menus. `src/people3d.js` 3D players. `src/site/` pairing over the internet.
+- `server/` is an optional desktop program that does the same on a home network without a website.
+- Build: `./get-vendor.sh` once, then `python3 build.py`.
+- Test: `test/bot.js` (a simulated player), `test/site.js` (phone and TV together), `test/ux.js` (menus, joining, pausing, party), `test/webkit.js` (Safari's engine), `test/slow.js` (slow TVs), `test/motion.js` (smoothness measurements), `test/soak.js` (long sessions), `test/oldtv.js` (old TV browsers). `test/serve.sh` runs the site and pairing locally.
+
+## Licence
+MIT. It includes MediaPipe (Apache 2.0), PeerJS (MIT), qrcode-generator (MIT) and Lilita One (Open Font License); see `licenses/`. The 3D players are built by `tools/people.py` from [MakeHuman](https://www.makehumancommunity.org) assets, which are public domain (CC0). They are adults, and skin under clothing is never included.
