@@ -19,12 +19,12 @@ function tell(s) { if (settled || s === spoke && now() - spokeAt < 7000 || now()
 let linked = false, tvs = 0, problem = '';
 /*LINK*/
 let tv = null;
-const heard = m => { if (m.n) want = m.n; if (m.tv) tv = m.tv; if (m.ping !== undefined) send({ pong: m.ping, at: now() }); if (m.tvs !== undefined) tvs = m.tvs; };
-function result({ poses, t, ms, mode }) {
+const heard = m => { if (m.reset && Tracker.up) Tracker.boot(Tracker.where).catch(e => Tracker.failed(e)); if (m.n) want = m.n; if (m.tv) tv = m.tv; if (m.ping !== undefined) send({ pong: m.ping, at: now() }); if (m.tvs !== undefined) tvs = m.tvs; };
+function result({ poses, tops, t, ms, mode }) {
   if (!live) return; const T = now(), r = x => Math.round(x * 1e4) / 1e4; fps += (1000 / Math.max(1, T - lastDone) - fps) * .1; lastDone = T; if (poses.length) { seen = T; const p = poses[0]; box = Math.abs(p[11][0] - p[12][0]); }
-  send({ t: Math.round(t * 10) / 10, size: [video.videoWidth, video.videoHeight], light: Math.round(light), ms: Math.round(ms), mode, poses: poses.map(p => KEYS.flatMap(k => p[k].map(r))) });
+  send({ t: Math.round(t * 10) / 10, size: [video.videoWidth, video.videoHeight], light: Math.round(light), ms: Math.round(ms), mode, tops, poses: poses.map(p => KEYS.flatMap(k => p[k].map(r))) });
   if (!$('rest').hidden) return; const w = over.width = video.videoWidth, h = over.height = video.videoHeight; pen.lineCap = 'round';
-  poses.forEach((p, i) => { pen.strokeStyle = ['#ffd21f', '#35e0ff'][i % 2]; pen.lineWidth = h / 70; for (const [a, b] of BONES) if (p[a][2] > .4 && p[b][2] > .4) { pen.beginPath(); pen.moveTo(p[a][0] * w, p[a][1] * h); pen.lineTo(p[b][0] * w, p[b][1] * h); pen.stroke(); } });
+  poses.forEach((p, i) => { pen.strokeStyle = ['#ffd21f', '#35e0ff', '#ff6fae', '#7be04a', '#ff8f2e'][i % 5]; pen.lineWidth = h / 70; for (const [a, b] of BONES) if (p[a][2] > .4 && p[b][2] > .4) { pen.beginPath(); pen.moveTo(p[a][0] * w, p[a][1] * h); pen.lineTo(p[b][0] * w, p[b][1] * h); pen.stroke(); } });
 }
 function advice() {
   if (!linked) return [problem || 'Connecting to the TV...', '']; if (!tvs) return ['Open the game on the TV', ''];

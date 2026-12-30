@@ -7,9 +7,9 @@ field.oninput = () => { field.value = clean(field.value); key = ''; };
 const remember = () => { try { localStorage.waveTV = code + (key ? '-' + key : ''); } catch {} };
 // Compact position update. Must match unpackPose() on the TV
 function pack(m) {
-  const b = new ArrayBuffer(16 + m.poses.length * KEYS.length * 8), v = new DataView(b), c = (x, k) => Math.max(-32768, Math.min(32767, Math.round(x * k)));
-  v.setUint8(0, 1); v.setUint8(1, m.poses.length); v.setFloat64(2, m.t); v.setUint16(10, m.size[0]); v.setUint16(12, m.size[1]); v.setUint8(14, Math.min(255, m.light)); v.setUint8(15, Math.min(127, m.ms) | (m.mode.startsWith('GPU') ? 128 : 0));
-  let o = 16; for (const p of m.poses) for (let i = 0; i < p.length; i += 4, o += 8) { v.setInt16(o, c(p[i], 8000)); v.setInt16(o + 2, c(p[i + 1], 8000)); v.setInt16(o + 4, c(p[i + 2], 1000)); v.setInt16(o + 6, c(p[i + 3], 8000)); } return b;
+  const b = new ArrayBuffer(16 + m.poses.length * (KEYS.length * 8 + 3)), v = new DataView(b), c = (x, k) => Math.max(-32768, Math.min(32767, Math.round(x * k)));
+  v.setUint8(0, 2); v.setUint8(1, m.poses.length); v.setFloat64(2, m.t); v.setUint16(10, m.size[0]); v.setUint16(12, m.size[1]); v.setUint8(14, Math.min(255, m.light)); v.setUint8(15, Math.min(127, m.ms) | (m.mode.startsWith('GPU') ? 128 : 0));
+  let o = 16; for (const p of m.poses) for (let i = 0; i < p.length; i += 4, o += 8) { v.setInt16(o, c(p[i], 8000)); v.setInt16(o + 2, c(p[i + 1], 8000)); v.setInt16(o + 4, c(p[i + 2], 1000)); v.setInt16(o + 6, c(p[i + 3], 8000)); } m.poses.forEach((p, i) => { for (let k = 0; k < 3; k++) v.setUint8(o++, m.tops && m.tops[i] ? m.tops[i][k] : 128); }); return b;
 }
 function linkReset() { code = clean(field.value); if (code.length !== 4) throw new Error('type the four letters shown on the TV.'); problem = ''; }
 function unlink() { attempt++; conn = fast = null; const s = sock; sock = null; s?.close(); const p = peer; peer = null; p?.destroy(); }

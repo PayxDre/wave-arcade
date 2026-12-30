@@ -11,8 +11,8 @@ function path(b) { // where the ball is now. It bounces once on the way to the p
   else y = lerp(b.a[1], b.b[1], k) + Math.sin(Math.min(1, k) * Math.PI) * b.h; return [x, Math.max(.12, y), z];
 }
 function toPlayer(from) { // the rival sends the ball to a spot this player can reach
-  turnI = players.length > 1 ? 1 - turnI : 0; const p = players[turnI] || players[0], R = rule(), s = oneHand() ? (save.way === 2 ? -1 : 1) : pick([-1, 1]), high = Math.random() < .22, [sx, sy] = spot(p, s * rnd(.8, 1.65), high ? -1.35 : rnd(-.45, .5), 150);
-  ball = { to: 'you', p, sx, sy, high, a: from, b: World.from(sx, sy, 2.3), t: 0, fly: R.fly * (1 - Math.min(.28, rally * .018)) / pace(), h: 1.5 + rnd(0, .7), bounce: true }; foe.swing = 0; sfx.pong();
+  turnI = (turnI + 1) % players.length; const p = players[turnI] || players[0], R = rule(), s = oneHand() ? (save.way === 2 ? -1 : 1) : pick([-1, 1]), high = Math.random() < .22, [sx, sy] = spot(p, s * rnd(.8, 1.65), high ? -1.35 : rnd(-.45, .5), 150);
+  ball = { to: 'you', p, sx, sy, high, a: from, b: World.from(sx, sy, 2.3), t: 0, fly: R.fly * (many() ? .68 : players.length > 1 ? .8 : 1) * (1 - Math.min(.28, rally * .018)) / pace(), h: 1.5 + rnd(0, .7), bounce: true }; foe.swing = 0; sfx.pong();
 }
 function toFoe(p, vx, power, smash) {
   const from = path(ball), tx = clamp(vx, -3.6, 3.6); ball = { to: 'foe', p, a: from, b: [tx, 1.1, FAR], t: 0, fly: smash ? .62 : lerp(1.25, .8, clamp(power, 0, 1)), h: smash ? .1 : 1.3 - clamp(power, 0, 1) * .7, bounce: false, smash }; foe.aim = tx + rnd(-.25, .25); foe.late = smash ? .2 : .08;
@@ -28,7 +28,7 @@ GAMES.push({
     const dx = x1 - x0, dy = y1 - y0, k = clamp(((ball.sx - x0) * dx + (ball.sy - y0) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (Math.hypot(ball.sx - x0 - dx * k, ball.sy - y0 - dy * k) > R.r * aid(p)) return;
     const power = clamp((sp - 2.5) / 6, 0, 1), smash = ball.high && h.vy > Math.abs(h.vx) * .5 || power > .92, sweet = Math.abs(late) < W2 * .4; rally++; longest = Math.max(longest, rally); p.hits++; p.chain++; p.best = Math.max(p.best, p.chain); p.sw2[i] = 0; mark(p, true);
     const pts = 1 + (sweet ? 1 : 0) + (smash ? 2 : 0) + Math.min(3, Math.floor(rally / 5)); p.score += pts; sfx.pong(); if (smash) { sfx.punch(1); shake = Math.max(shake, .35); } splash(ball.sx, ball.sy, smash ? '#ff8a1f' : '#d9ff4a', smash ? 24 : 10, 1.1);
-    pop(ball.sx, ball.sy - 90, (smash ? 'Smash!' : sweet ? 'Sweet hit!' : late < 0 ? 'Early' : 'Late') + ' +' + pts, smash ? '#ff8a1f' : sweet ? '#ffe45c' : COLORS[p.i], smash ? 100 : 66); toFoe(p, clamp(h.vx / sw * .55, -3.2, 3.2) + (sweet ? 0 : late * 4), power, smash);
+    pop(ball.sx, ball.sy - 90, (smash ? 'Smash!' : sweet ? 'Sweet hit!' : late < 0 ? 'Early' : 'Late') + ' +' + pts, smash ? '#ff8a1f' : sweet ? '#ffe45c' : COLORS[p.i], (smash ? 100 : 66) * (many() ? .7 : 1)); toFoe(p, clamp(h.vx / sw * .55, -3.2, 3.2) + (sweet ? 0 : late * 4), power, smash);
   },
   update(dt) {
     const R = rule(); foe.swing += dt; foe.sad = Math.max(0, foe.sad - dt); for (const p of players) p.sw2 = (p.sw2 || [9, 9]).map(v => v + dt);
@@ -45,11 +45,11 @@ GAMES.push({
     if (fitWin[1] > 0) fitWin[1] -= dt;
   },
   scene() {
-    const c = World.cam, m = players.length > 1 ? 0 : clamp(players[0].mv?.steer || 0, -1, 1); Object.assign(c, { x: lerp(c.x, m * .35, .12), y: 2.15, z: 2.3, pitch: -.075, yaw: 0, roll: 0, fov: 56 });
+    const c = World.cam, m = players.length > 1 ? 0 : clamp(players[0].mv?.steer || 0, -1, 1); Object.assign(c, { x: ease(c.x, m * .35, .12), y: 2.15, z: 2.3, pitch: -.075, yaw: 0, roll: 0, fov: 56 });
     World.sky = { top: '#2a7be6', low: '#cfeaff', sun: [-.4, .6, .5], glow: '#fff2c0' }; World.fog = [45, 120]; World.look();
     World.put('box', 0, -.13, -10, { s: [60, .1, 50], col: '#2f9e64', alt: '#2b945d', mode: 2, every: 6 }); World.put('box', 0, -.1, -5.6, { s: [5.6, .1, 9], col: '#2b62d9' }); for (const x of [-4.4, 4.4, -3.3, 3.3]) World.put('box', x, .012, -5.6, { s: [.05, .01, 7.9], col: '#ffffff', glow: .4 }); for (const z of [-13.5, -9.6, -1.6, 2.3]) World.put('box', 0, .012, z, { s: [z === -9.6 || z === -1.6 ? 3.3 : 4.4, .01, .05], col: '#ffffff', glow: .4 }); World.put('box', 0, .012, -5.6, { s: [.05, .01, 4], col: '#ffffff', glow: .4 });
     for (const x of [-2.4, 2.4]) World.put('net', x, 0, NETZ, { s: [1.2, 1, 1] }); for (const s of [-1, 1]) World.put('post', s * 4.85, 0, NETZ, { s: [.07, 1.1, .07], col: '#1f2937' });
-    const yay = foe.sad > 0 ? .3 : .05; for (let i = -2; i < 3; i++) World.put('crowd', i * 6.4, .5 + Math.abs(Math.sin(stateT * 5 + i)) * yay, -18.5, { s: 1.25 }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) World.put('crowd', s * 11, .5 + Math.abs(Math.sin(stateT * 5.5 + i)) * yay, -3 - i * 6, { s: 1.25, ry: -s * Math.PI / 2 }); World.put('box', 0, .35, -17.2, { s: [16, .5, .1], col: '#1e3a8a' }); for (const s of [-1, 1]) World.put('box', s * 9.6, .35, -9, { s: [.1, .5, 14], col: '#1e3a8a' });
+    const yay = foe.sad > 0 ? .3 : .05; for (let i = -2; i < 3; i++) World.put('crowd', i * 6.4, .5 + Math.abs(Math.sin(stateT * 5 + i)) * yay, -18.5, { s: 1.25, col: '#aeb4cc' }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) World.put('crowd', s * 11, .5 + Math.abs(Math.sin(stateT * 5.5 + i)) * yay, -3 - i * 6, { s: 1.25, ry: -s * Math.PI / 2, col: '#aeb4cc' }); World.put('box', 0, .35, -17.2, { s: [16, .5, .1], col: '#1e3a8a' }); for (const s of [-1, 1]) World.put('box', s * 9.6, .35, -9, { s: [.1, .5, 14], col: '#1e3a8a' });
     for (let i = 0; i < 4; i++) World.put('cloud', (i - 1.5) * 30, 19 + hash(i) * 6, -85, { s: 5, glow: .5 });
     // rival
     const f = FOES[foe.i], sw = foe.swing, k = sw < .4 ? sw / .4 : 1, L = foe.sad ? [-.5, -.75] : [-.75, .55], R = foe.sad ? [.5, -.75] : k < 1 ? [lerp(1.7, -.4, k), lerp(.2, -.5, k)] : [1.05, .35]; { const body = madePose(0, 0, 100, [L, R]); drawBody(inWorld(body, foe.x, 0, FAR, { back: false, phase: foe.sad ? null : foe.legs, tall: 1.12 }), LOOKS[f.look], f.shirt, 0, { racket: k < 1 ? 1.2 - k * 2.2 : -.5 }); World.shadow(foe.x, FAR, .6); }
@@ -57,10 +57,10 @@ GAMES.push({
       const b = path(ball), front = b[2] > -10; trail.forEach((q, i) => World.put('dot', ...q, { s: .05 + i * .008, col: ball.smash ? '#ff8a1f' : '#eaff8a', a: i / trail.length * .4, glow: 1, front: true })); World.put('ball', ...b, { s: ball.to === 'you' ? .15 : .17, col: '#d9ff4a', glow: .3, front }); World.shadow(b[0], b[2], .22, .03);
     }
     // each player's rackets follow their hands
-    for (const p of players) p.hands.forEach((h, i) => { if (armOff(i) || !fresh(h)) return; const e = joint(p, 13 + i), x = h.rx ?? h.x, y = h.ry ?? h.y, a = e ? Math.atan2(x - e.x, e.y - y) : 0, v = World.from(x, y, 1.9); World.put('racket', ...v, { s: .62, rz: -clamp(a, -1.25, 1.25), rx: -.25, ry: clamp(h.vx / 3000, -.7, .7), col: COLORS[p.i], front: true }); });
+    for (const p of players) p.hands.forEach((h, i) => { if (armOff(i) || !fresh(h)) return; const e = joint(p, 13 + i), x = h.rx ?? h.x, y = h.ry ?? h.y, a = e ? Math.atan2(x - e.x, e.y - y) : 0, v = World.from(x, y, 1.9); World.put('racket', ...v, { s: many() ? (ball && ball.p === p ? .46 : .2) : .62, rz: -clamp(a, -1.25, 1.25), rx: -.25, ry: clamp(h.vx / 3000, -.7, .7), col: COLORS[p.i], front: true }); });
   },
   draw() {
-    this.scene(); if (ball && ball.to === 'you' && !ball.gone) { const k = clamp(ball.t / ball.fly, 0, 1), col = COLORS[ball.p.i], ready = Math.abs(ball.t - ball.fly) < rule().win * .6; g.globalAlpha = clamp(k * 4, 0, 1); circle(ball.sx, ball.sy, 74, ready ? '#7be04a66' : col + '30'); ring(ball.sx, ball.sy, 74, ready ? '#7be04a' : '#fff', 8); ring(ball.sx, ball.sy, 74 + (1 - k) * 200, col, 10); g.globalAlpha = 1; if (ready) text(ball.high ? 'Smash!' : 'Swing!', ball.sx, ball.sy + 120, 56, '#7be04a'); }
+    this.scene(); if (ball && ball.to === 'you' && !ball.gone) { const k = clamp(ball.t / ball.fly, 0, 1), col = COLORS[ball.p.i], ready = Math.abs(ball.t - ball.fly) < rule().win * .6; g.globalAlpha = clamp(k * 4, 0, 1); circle(ball.sx, ball.sy, 74, ready ? '#7be04a66' : col + '30'); ring(ball.sx, ball.sy, 74, ready ? '#7be04a' : '#fff', 8); ring(ball.sx, ball.sy, 74 + (1 - k) * 200, col, 10); g.globalAlpha = 1; if (players.length > 1 && !ready) text(NAMES[ball.p.i] + '!', ball.sx, ball.sy - 125, 62, col); if (ready) text(ball.high ? 'Smash!' : 'Swing!', ball.sx, ball.sy + 120, 56, '#7be04a'); }
     if (fitWin[1] > 0) fit(fitWin[0], 230, 140, fitWin[2]); else if (rally >= 3) fit('Rally ' + rally, 200, 76 + Math.min(40, rally * 2), '#ffe45c'); else if (!ball && timeLeft > 3) fit('Get ready. ' + FOES[foe.i].name + ' to serve', 220, 70);
   },
   summary: p => `${p.hits} hits, ${p.wins} winners, longest rally ${longest}`,

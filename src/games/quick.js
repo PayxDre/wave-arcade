@@ -22,7 +22,7 @@ const LIST = [
   { say: 'Do NOT clap!', two: 1, trap: 1, demo: t => { const k = .4 + Math.abs(beat(t / 2)) * .7; return [[[-k, .25], [k, .25]]]; } },
 ];
 LIST.splice(3, 0, { say: 'Touch your nose!', test: p => wr(p).some(w => D(w, head(p)) < reach(p).sw * .62), demo: () => [[[-.12, -.62], hang[1]]] });
-const apart = () => Math.abs(reach(players[0]).x - reach(players[1]).x) / Math.max(reach(players[0]).sw, reach(players[1]).sw);
+const apart = () => { const c = players.map(reach).sort((a, b) => a.x - b.x); return Math.min(...c.slice(1).map((q, i) => (q.x - c[i].x) / Math.max(q.sw, c[i].sw))); };
 const fits = c => !(c.legs && sitting()) && !(c.side && players.length > 1 && apart() < 5) && !(c.two && oneHand()) && !(c.arm !== undefined && armOff(c.arm)); // only ask for moves this player can make
 let now_, last, t, len, rest, round;
 function next() {
@@ -57,7 +57,7 @@ GAMES.push({
     if (!now_) return; const c = now_, k = clamp(1 - t / len, 0, 1), z = 1 + Math.max(0, .25 - t) * 2; fit(c.say, 205, 118 * z, c.trap ? '#ff9aa5' : '#fff');
     g.fillStyle = INK; g.beginPath(); g.roundRect(W / 2 - 310, 278, 620, 34, 17); g.fill(); g.fillStyle = k < .3 ? '#ff5a66' : '#ffd21f'; g.beginPath(); g.roundRect(W / 2 - 304, 284, Math.max(22, 608 * k), 22, 11); g.fill();
     // show the move, so nobody needs to read
-    const x = players.length > 1 ? W / 2 : 190, y = players.length > 1 ? 480 : 560, d = c.demo(t); g.globalAlpha = .92; if (P3.ready) P3.add(madePose(x, y - 10, 66, ...d), LOOKS[8], '#4fae2f', {}); else { circle(x, y + 55, 165, INK + 'b0'); g.save(); g.beginPath(); g.arc(x, y + 55, 165, 0, TAU); g.clip(); drawFigure(madePose(x, y + (d[2] < 0 ? 25 : -5), 62, ...d), LOOKS[7], '#7be04a', T); g.restore(); } if (c.trap) { g.strokeStyle = '#ff3340'; g.lineWidth = 18; g.beginPath(); g.moveTo(x - 110, y - 55); g.lineTo(x + 110, y + 165); g.stroke(); } if (!P3.ready) ring(x, y + 55, 165, '#fff', 8); g.globalAlpha = 1;
+    const x = many() ? W * .09 : players.length > 1 ? W / 2 : 190, y = many() ? 300 : players.length > 1 ? 480 : 560, d = c.demo(t); g.globalAlpha = .92; if (P3.ready) P3.add(madePose(x, y - 10, 66, ...d), LOOKS[8], '#4fae2f', {}); else { circle(x, y + 55, 165, INK + 'b0'); g.save(); g.beginPath(); g.arc(x, y + 55, 165, 0, TAU); g.clip(); drawFigure(madePose(x, y + (d[2] < 0 ? 25 : -5), 62, ...d), LOOKS[7], '#7be04a', T); g.restore(); } if (c.trap) { g.strokeStyle = '#ff3340'; g.lineWidth = 18; g.beginPath(); g.moveTo(x - 110, y - 55); g.lineTo(x + 110, y + 165); g.stroke(); } if (!P3.ready) ring(x, y + 55, 165, '#fff', 8); g.globalAlpha = 1;
   },
   summary: p => p.wins + ' of ' + round + ' done, best streak ' + p.best,
   icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 90, '#ffd21f'); g.save(); g.beginPath(); g.arc(0, 0, 90, 0, TAU); g.clip(); if (photos) showPhoto(photos.quick, T / 1100); else drawFigure(madePose(0, -8, 38, ...LIST[[0, 2, 11, 6][Math.floor(T / 1100) % 4]].demo(T / 1000 % 1.1)), LOOKS[7], '#e0457b', T); g.restore(); ring(0, 0, 90, '#fff', 8); g.restore(); },

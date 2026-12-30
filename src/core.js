@@ -3,11 +3,12 @@ const $ = id => document.getElementById(id), video = $('v'), canvas = $('c');
 let g = canvas.getContext('2d');
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const pick = a => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a + (b - a) * k, now = () => performance.now();
-const COLORS = ['#ffd21f', '#35e0ff'], NAMES = ['Yellow', 'Blue'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
+const MOST = 5, COLORS = ['#ffd21f', '#35e0ff', '#ff6fae', '#7be04a', '#ff8f2e'], NAMES = ['Yellow', 'Blue', 'Pink', 'Green', 'Orange'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
 
 // ---- Saved settings and best scores ----
-let save = { level: 3, way: 0, skill: {}, people: 0, looks: [0, 1], days: {}, music: true, sound: true, best: {}, stars: {} };
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [0, 1, 8, 9, 10], days: {}, music: true, sound: true, best: {}, stars: {} };
 try { save = { ...save, ...JSON.parse(localStorage.waveArcade || '{}') }; } catch {}
+while (save.looks.length < MOST) save.looks.push([0, 1, 8, 9, 10][save.looks.length]);
 const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } catch {} };
 
 // ---- Fitting the game to the player ----
@@ -136,13 +137,22 @@ let players = [player(0)], useMouse = false, tracking = false, view = { x: 0, y:
 let others = [], raisedAt = 0, raiser = null, sceneLag = .02;
 let stats = { ms: 0, fps: 0, lag: 0, mode: '', last: 0 }, light = 255, settled = true;
 const fresh = h => now() - h.t < 260;
+let notice = ['', 0]; const say2 = (s, ms = 3500) => { notice = [s, now() + ms]; }; // a short message along the bottom
+// A hand hanging at the player's side is resting, not choosing
+const resting = (p, i, h) => { const s = joint(p, 11 + i), w = reach(p).sw; return !useMouse && s && h.y > s.y + w && Math.abs(h.x - s.x) < w * .32; };
+// What would help the camera see this player better, and which way to move (-1 left, 1 right)
+function placing(p) {
+  if (useMouse || !p.vb) return null; const [vw, vh] = vid(), b = p.vb, room = players.length > 1 ? .75 : 1.25;
+  if (b.x - b.sw * room < 0) return ['Move right, toward the center', 1]; if (b.x + b.sw * room > vw) return ['Move left, toward the center', -1];
+  if (players.length < 3 && b.sw / vw > .3 || b.y - b.sw * .95 < 0) return ['Step back a little', 0]; if (b.y + b.sw * .9 > vh) return ['Step back, or tilt the camera down', 0]; return null;
+}
 
 // Zooms the camera picture in on the players, so distant players can still reach everything.
 function frameView(dt) {
   const [vw, vh] = vid(); if (!vw) return;
   const base = Math.max(W / vw, H / vh), live = players.filter(p => p.vb && now() - p.seen < 3000);
   let s = base, cx = vw / 2, cy = vh / 2;
-  if (live.length === players.length) {
+  if (live.length === players.length || players.length > 2 && live.length) {
     const x0 = Math.min(...live.map(p => p.vb.x - p.vb.sw * 2.7)), x1 = Math.max(...live.map(p => p.vb.x + p.vb.sw * 2.7));
     const y0 = Math.min(...live.map(p => p.vb.y - p.vb.sw * 2.5)), y1 = Math.max(...live.map(p => p.vb.y + p.vb.sw * 1.7));
     s = clamp(Math.min(W / (x1 - x0), H / (y1 - y0)), base, base * 2.6); cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
@@ -157,31 +167,37 @@ function frameView(dt) {
 const toWorld = (x, y) => [(x - view.x) * view.s, (y - view.y) * view.s];
 const USED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 
-function onPoses({ poses, t, ms, mode }) {
+function onPoses({ poses, tops, t, ms, mode }) {
   const T = now(), [vw, vh] = vid(); if (!vw || !view.s) return;
   stats.fps += ((1000 / Math.max(1, T - stats.last)) - stats.fps) * .1; stats.last = T; stats.ms = ms; stats.mode = mode; stats.lag += (T - t - stats.lag) * .1;
-  const found = poses.map(p => {
+  const found = poses.map((p, n) => {
     const q = i => [(1 - p[i][0]) * vw, p[i][1] * vh, p[i][2], (p[i][3] || 0) * vw], a = q(11), b = q(12), h1 = q(23), h2 = q(24), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
     const torso = Math.min(h1[2], h2[2]) > .6 ? Math.hypot((h1[0] + h2[0]) / 2 - x, (h1[1] + h2[1]) / 2 - y) * .62 : 0;
-    return { x, y, sw: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]), torso), q };
+    return { x, y, sw: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]), torso), q, top: tops && tops[n] || null };
   });
   // Drop doubles of the same person
   const uniq = found.filter((f, i) => !found.slice(0, i).some(o => Math.hypot(o.x - f.x, o.y - f.y) < Math.min(o.sw, f.sw) * .6));
-  // Keep each player attached to the same body: match by closest expected position
-  const free = new Set(uniq), pairs = [], got = new Map();
-  for (const p of players) if (p.vb && T - p.seen < 2500) for (const f of uniq) pairs.push([Math.hypot(p.vb.x + p.vx - f.x, p.vb.y - f.y) / f.sw, p, f]);
-  for (const [d, p, f] of pairs.sort((a, b) => a[0] - b[0])) if (d < 4 && f.sw < p.vb.sw * 1.9 && f.sw > p.vb.sw * .5 && !got.has(p) && free.has(f)) { got.set(p, f); free.delete(f); }
-  const waiting = players.filter(p => !got.has(p)), rest = [...free].sort((a, b) => b.sw - a.sw).slice(0, waiting.length);
-  if (players.length === 2 && waiting.length === 2) rest.sort((a, b) => a.x - b.x);
-  rest.forEach((f, i) => { if (!waiting[i].vb || T - waiting[i].seen > 600) got.set(waiting[i], f); });
+  // Keep each player attached to the same body. Where they should be by now, their size and the colour of their top all count,
+  // and the best fit for everyone together wins, so players keep their identity when they cross or hide behind each other
+  const free = new Set(uniq), got = new Map(), known = players.filter(p => p.vb), fits = known.map(p => {
+    const gap = Math.min(4, Math.max(0, (t - (p.at || t)) / 1000)), k = Math.min(gap, .35), X = (p.rawX ?? p.vb.x) + (p.sx || 0) * k, Y = (p.rawY ?? p.vb.y) + (p.sy || 0) * k * .5;
+    return uniq.map(f => { const d = Math.hypot(X - f.x, Y - f.y) / f.sw, z = f.sw / p.vb.sw; if (d > 2.6 + gap * 5 || z > 1.9 || z < .5) return 99; const c = p.top && f.top ? clamp((Math.hypot(...p.top.map((v, i) => v - f.top[i])) - 22) / 90, 0, 1.4) : .3; return d + Math.abs(Math.log(z)) * 1.2 + c * 2.2; });
+  });
+  let best = 1e9, plan = []; const tryAll = (i, sum, used, pick) => { if (sum >= best) return; if (i === known.length) { best = sum; plan = pick.slice(); return; } fits[i].forEach((c, j) => { if (c < 90 && !used.has(j)) { used.add(j); pick.push(j); tryAll(i + 1, sum + c, used, pick); pick.pop(); used.delete(j); } }); pick.push(-1); tryAll(i + 1, sum + 9, used, pick); pick.pop(); };
+  tryAll(0, 0, new Set(), []); plan.forEach((j, i) => { if (j >= 0) { got.set(known[i], uniq[j]); free.delete(uniq[j]); } });
+  // Anyone not placed yet takes a body nobody has claimed, left to right
+  const waiting = players.filter(p => !got.has(p) && (!p.vb || T - p.seen > (players.length > 2 ? 2500 : 600))), rest = [...free].sort((a, b) => b.sw - a.sw).slice(0, waiting.length).sort((a, b) => a.x - b.x);
+  rest.forEach((f, i) => { if (state !== 'play' || !waiting[i].vb || !f.top || !waiting[i].top || Math.hypot(...f.top.map((v, k) => v - waiting[i].top[k])) < 90) { got.set(waiting[i], f); free.delete(f); } });
   // Someone else in view can join, or take over the menu, by raising a hand. People just watching are ignored
   others = [...free].filter(f => ![...got.values()].includes(f)); const up = others.find(f => { const n = f.q(0), h = [f.q(15), f.q(16)]; return h.some(w => w[2] > .5 && w[1] < n[1] - f.sw * .15); });
   raisedAt = up ? raisedAt || T : 0; raiser = up || null;
   for (const [p, f] of got) {
     if (t <= (p.at || -1e9) && t > p.at - 3000) continue; // an old position that arrived late
-    const recent = T - p.seen < 600, old = recent && p.vb, dt = clamp((t - (p.at || 0)) / 1000, .005, .1); p.at = t;
+    const recent = T - p.seen < 600, old = recent && p.vb, dt = clamp((t - (p.at || 0)) / 1000, .005, .1), real = clamp((t - (p.at || 0)) / 1000, .01, .6), near = 1 - Math.exp(-real * 21); p.at = t;
     p.vx = old ? (f.x - old.x) * .5 : 0;
-    p.vb = { x: old ? lerp(old.x, f.x, .5) : f.x, y: old ? lerp(old.y, f.y, .5) : f.y, sw: old ? lerp(old.sw, f.sw, .08) : f.sw }; p.seen = T;
+    p.sx = old ? lerp(p.sx || 0, clamp((f.x - (p.rawX ?? old.x)) / real, -9 * f.sw, 9 * f.sw), Math.max(.3, near * .8)) : 0; p.sy = old ? lerp(p.sy || 0, clamp((f.y - (p.rawY ?? old.y)) / real, -9 * f.sw, 9 * f.sw), Math.max(.3, near * .8)) : 0; p.rawX = f.x; p.rawY = f.y;
+    if (f.top && (!p.top || !uniq.some(o => o !== f && Math.abs(o.x - f.x) < (o.sw + f.sw) * .75) && !players.some(o => o !== p && o.vb && Math.abs(o.vb.x - f.x) < (o.vb.sw + f.sw) * .75))) p.top = p.top ? p.top.map((v, i) => lerp(v, f.top[i], .06)) : f.top; // learn the colour only while standing clear of others
+    p.vb = { x: old ? lerp(old.x, f.x, near) : f.x, y: old ? lerp(old.y, f.y, near) : f.y, sw: old ? lerp(old.sw, f.sw, .08) : f.sw }; p.seen = T;
     if (!recent || !p.joints) p.joints = {};
     for (const i of USED) { const j = p.joints[i] ||= { fx: new Smooth(p.vb.sw / 100), fy: new Smooth(p.vb.sw / 100), sp: 0 }, [x, y, v, z] = f.q(i), ox = j.x, oy = j.y; j.x = j.fx.next(x, dt); j.y = j.fy.next(y, dt); j.v = v; j.rz = z; j.z = lerp(j.z || 0, z, .3); if (ox !== undefined) j.sp = lerp(j.sp, Math.hypot(j.x - ox, j.y - oy) / dt, .35); }
     let e = 0, n = 0; for (const i of [0, 11, 12, 13, 14, 15, 16]) { const j = p.joints[i]; if (j.v > .35) { e += Math.min(12, j.sp / p.vb.sw); n++; } } p.energy = lerp(p.energy || 0, n ? e / n : 0, .4);
@@ -189,7 +205,8 @@ function onPoses({ poses, t, ms, mode }) {
     const l = p.joints[15], r = p.joints[16], top = p.joints[0]; p.cross = l.v > .4 && r.v > .4 && l.x > r.x + p.vb.sw * .12 && Math.max(l.y, r.y) < top.y - p.vb.sw * .15 ? p.cross || T : 0;
     if (p.mv && !recent) p.mv.gap = true; sense(p, t, dt);
     [[15, 19], [16, 20]].forEach(([w, n], i) => {
-      if (armOff(i)) return;
+      if (armOff(i)) { // set to one hand, but the other one is clearly playing too: the setting must be a mistake
+        const j = p.joints[w]; if (j.v > .6 && j.y < p.joints[11 + i].y + p.vb.sw * .5 && j.sp > p.vb.sw * 1.6) { p.both = (p.both || 0) + dt; if (p.both > 1.6) { p.both = 0; save.way = 0; keep(); say2('Both hands are on'); } } return; }
       const a = f.q(w), b = f.q(n), known = t - p.hands[i].t < 150; // fast swings blur, so trust a hand we already had
       if (a[2] < (known ? .2 : .45) || a[0] < -.02 * vw || a[0] > 1.02 * vw || a[1] < -.02 * vh || a[1] > 1.02 * vh) return;
       moveHand(p, i, ...toWorld(a[0] * .4 + b[0] * .6, a[1] * .4 + b[1] * .6), t);
@@ -209,15 +226,20 @@ function moveHand(p, i, rx, ry, t) {
   if (ok && state === 'play' && !held()) game.hand?.(p, h, x0, y0, h.x + h.vx * lead, h.y + h.vy * lead, fast);
 }
 const sliceSpeed = p => [1.7, 2.5, 3][lvl()] * clamp(useMouse ? 260 : reach(p).sw, 110, 330) * (sitting() || oneHand() ? .8 : 1);
+// Players side by side: their place in the row, and the middle of their share of the screen
+const lane = p => Math.max(0, players.indexOf(p)) - (players.length - 1) / 2, column = p => W * (.5 + lane(p) / players.length), many = () => players.length > 2;
 function reach(p) { // the player's shoulder centre and shoulder width, in world units
-  if (useMouse || !p.vb) return { x: W * (players.length > 1 ? (p.i ? .72 : .28) : .5), y: 560, sw: Math.min(230, W / 7) };
+  if (useMouse || !p.vb) return { x: column(p), y: 560, sw: Math.min(230, W / 7) };
   const [x, y] = toWorld(p.vb.x, p.vb.y); return { x, y, sw: p.vb.sw * view.s };
 }
 // A spot beside the player's body, kept on screen and on their own side
 function spot(p, dx, dy, edge = 110) {
   const c = reach(p); let a = edge, b = W - edge;
   if (sitting()) { dx = clamp(dx, -1.4, 1.4); dy = Math.max(dy, -1.25); } else if (save.way === 2 && dx > .6 || save.way === 3 && dx < -.6) dx = -dx; // keep targets where this player can reach
-  if (players.length > 1) { const mid = clamp((reach(players[0]).x + reach(players[1]).x) / 2, W * .3, W * .7), left = c.x < mid; if (left) b = mid - 20; else a = mid + 20; }
+  if (players.length > 1) { // stay between the neighbours
+    let l = -1e9, r = 1e9; for (const q of players) if (q !== p) { const x = reach(q).x; if (x < c.x || x === c.x && q.i < p.i) l = Math.max(l, x); else r = Math.min(r, x); }
+    if (l > -1e9) a = Math.max(a, clamp((l + c.x) / 2, W * .1, W * .9) + 20); if (r < 1e9) b = Math.min(b, clamp((r + c.x) / 2, W * .1, W * .9) - 20); if (b < a) a = b = (a + b) / 2;
+  }
   return [clamp(c.x + dx * c.sw, a, b), clamp(c.y + dy * c.sw, 210, 890)];
 }
 function joint(p, i) { const j = p.joints?.[i]; if (!j) return null; const [x, y] = j.rx === undefined ? toWorld(j.x, j.y) : toWorld(j.rx, j.ry); return { x, y, v: j.v, z: (j.z || 0) * view.s }; }

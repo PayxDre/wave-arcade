@@ -56,11 +56,11 @@ GAMES.push({
   draw() {
     if (!wall) return; const k = clamp(wall.t / wall.total, 0, 1), near = 1 / (1 + (1 - k) * 3.2), two = players.length > 1;
     for (const p of players) {
-      const c = reach(p), z = c.sw / 100 * near, x = lerp(two ? W * (p.i ? .74 : .26) : W / 2, c.x, near), y = lerp(330, c.y, near);
+      const c = reach(p), z = c.sw / 100 * near, x = lerp(column(p), c.x, near), y = lerp(330, c.y, near);
       g.globalAlpha = clamp(k * 6, 0, 1) * lerp(.95, .72, k); g.drawImage(art, x - 320 * z, y - 240 * z, 640 * z, 560 * z); g.globalAlpha = 1;
       if (p.m) {
         [[11, 13, 15], [12, 14, 16]].forEach((ids, i) => { const j = ids.map(n => joint(p, n)); if (j.some(q => !q)) return; for (const n of [0, 1]) { if (armOff(i)) continue; const v = p.m.part[(oneHand() ? 0 : i * 2) + n]; for (const [col, w] of [[INK, 30], [v > .7 ? '#7be04a' : v > .3 ? '#ffd21f' : '#ff5a66', 18]]) { g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = w; g.beginPath(); g.moveTo(j[n].x, j[n].y); g.lineTo(j[n + 1].x, j[n + 1].y); g.stroke(); } } });
-        const w = 300, mx = clamp(c.x, w / 2 + 30, W - w / 2 - 30); g.fillStyle = INK; g.beginPath(); g.roundRect(mx - w / 2 - 8, 912, w + 16, 46, 23); g.fill(); g.fillStyle = p.m.all >= rule().ok ? '#7be04a' : '#ffd21f'; g.beginPath(); g.roundRect(mx - w / 2, 920, Math.max(30, w * p.m.all), 30, 15); g.fill();
+        const w = Math.min(300, W / players.length - 50), mx = clamp(c.x, w / 2 + 30, W - w / 2 - 30); g.fillStyle = INK; g.beginPath(); g.roundRect(mx - w / 2 - 8, 912, w + 16, 46, 23); g.fill(); g.fillStyle = p.m.all >= rule().ok ? '#7be04a' : '#ffd21f'; g.beginPath(); g.roundRect(mx - w / 2, 920, Math.max(30, w * p.m.all), 30, 15); g.fill();
       }
     }
     fit(wall.pose[0].replace(' flip', ''), 190, 74, '#fff', W / 2, W * .4);

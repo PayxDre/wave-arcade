@@ -148,7 +148,7 @@ func tvSocket(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		var m struct{ N int }
-		if json.Unmarshal(b, &m) == nil && (m.N == 1 || m.N == 2) {
+		if json.Unmarshal(b, &m) == nil && m.N >= 1 && m.N <= 6 {
 			h.Lock()
 			h.want = m.N
 			if h.phone != nil && len(b) < 1000 { // clock checks and TV health go straight through

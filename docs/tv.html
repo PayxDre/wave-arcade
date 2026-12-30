@@ -4511,12 +4511,13 @@ const $ = (id) => document.getElementById(id), video = $("v"), canvas = $("c");
 let g = canvas.getContext("2d");
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const pick = (a) => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a + (b - a) * k, now = () => performance.now();
-const COLORS = ["#ffd21f", "#35e0ff"], NAMES = ["Yellow", "Blue"], LEVELS = ["Easy", "Normal", "Hard", "Auto"], WAYS = ["Standing", "Sitting", "Left hand", "Right hand"], INK = "#260a2e";
-let save = { level: 3, way: 0, skill: {}, people: 0, looks: [0, 1], days: {}, music: true, sound: true, best: {}, stars: {} };
+const MOST = 5, COLORS = ["#ffd21f", "#35e0ff", "#ff6fae", "#7be04a", "#ff8f2e"], NAMES = ["Yellow", "Blue", "Pink", "Green", "Orange"], LEVELS = ["Easy", "Normal", "Hard", "Auto"], WAYS = ["Standing", "Sitting", "Left hand", "Right hand"], INK = "#260a2e";
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [0, 1, 8, 9, 10], days: {}, music: true, sound: true, best: {}, stars: {} };
 try {
   save = { ...save, ...JSON.parse(localStorage.waveArcade || "{}") };
 } catch (e) {
 }
+while (save.looks.length < MOST) save.looks.push([0, 1, 8, 9, 10][save.looks.length]);
 const keep = () => {
   try {
     localStorage.waveArcade = JSON.stringify(save);
@@ -4818,12 +4819,29 @@ let players = [player(0)], useMouse = false, tracking = false, view = { x: 0, y:
 let others = [], raisedAt = 0, raiser = null, sceneLag = 0.02;
 let stats = { ms: 0, fps: 0, lag: 0, mode: "", last: 0 }, light = 255, settled = true;
 const fresh = (h) => now() - h.t < 260;
+let notice = ["", 0];
+const say2 = (s, ms = 3500) => {
+  notice = [s, now() + ms];
+};
+const resting = (p, i, h) => {
+  const s = joint(p, 11 + i), w = reach(p).sw;
+  return !useMouse && s && h.y > s.y + w && Math.abs(h.x - s.x) < w * 0.32;
+};
+function placing(p) {
+  if (useMouse || !p.vb) return null;
+  const [vw, vh] = vid(), b = p.vb, room = players.length > 1 ? 0.75 : 1.25;
+  if (b.x - b.sw * room < 0) return ["Move right, toward the center", 1];
+  if (b.x + b.sw * room > vw) return ["Move left, toward the center", -1];
+  if (players.length < 3 && b.sw / vw > 0.3 || b.y - b.sw * 0.95 < 0) return ["Step back a little", 0];
+  if (b.y + b.sw * 0.9 > vh) return ["Step back, or tilt the camera down", 0];
+  return null;
+}
 function frameView(dt) {
   const [vw, vh] = vid();
   if (!vw) return;
   const base = Math.max(W / vw, H / vh), live = players.filter((p) => p.vb && now() - p.seen < 3e3);
   let s = base, cx = vw / 2, cy = vh / 2;
-  if (live.length === players.length) {
+  if (live.length === players.length || players.length > 2 && live.length) {
     const x0 = Math.min(...live.map((p) => p.vb.x - p.vb.sw * 2.7)), x1 = Math.max(...live.map((p) => p.vb.x + p.vb.sw * 2.7));
     const y0 = Math.min(...live.map((p) => p.vb.y - p.vb.sw * 2.5)), y1 = Math.max(...live.map((p) => p.vb.y + p.vb.sw * 1.7));
     s = clamp(Math.min(W / (x1 - x0), H / (y1 - y0)), base, base * 2.6);
@@ -4842,8 +4860,8 @@ function frameView(dt) {
 }
 const toWorld = (x, y) => [(x - view.x) * view.s, (y - view.y) * view.s];
 const USED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
-function onPoses({ poses, t, ms, mode }) {
-  var _a2;
+function onPoses({ poses, tops, t, ms, mode }) {
+  var _a2, _b, _c;
   const T = now(), [vw, vh] = vid();
   if (!vw || !view.s) return;
   stats.fps += (1e3 / Math.max(1, T - stats.last) - stats.fps) * 0.1;
@@ -4851,22 +4869,56 @@ function onPoses({ poses, t, ms, mode }) {
   stats.ms = ms;
   stats.mode = mode;
   stats.lag += (T - t - stats.lag) * 0.1;
-  const found = poses.map((p) => {
+  const found = poses.map((p, n) => {
     const q = (i) => [(1 - p[i][0]) * vw, p[i][1] * vh, p[i][2], (p[i][3] || 0) * vw], a = q(11), b = q(12), h1 = q(23), h2 = q(24), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
     const torso = Math.min(h1[2], h2[2]) > 0.6 ? Math.hypot((h1[0] + h2[0]) / 2 - x, (h1[1] + h2[1]) / 2 - y) * 0.62 : 0;
-    return { x, y, sw: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]), torso), q };
+    return { x, y, sw: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]), torso), q, top: tops && tops[n] || null };
   });
   const uniq = found.filter((f, i) => !found.slice(0, i).some((o) => Math.hypot(o.x - f.x, o.y - f.y) < Math.min(o.sw, f.sw) * 0.6));
-  const free = new Set(uniq), pairs = [], got = /* @__PURE__ */ new Map();
-  for (const p of players) if (p.vb && T - p.seen < 2500) for (const f of uniq) pairs.push([Math.hypot(p.vb.x + p.vx - f.x, p.vb.y - f.y) / f.sw, p, f]);
-  for (const [d, p, f] of pairs.sort((a, b) => a[0] - b[0])) if (d < 4 && f.sw < p.vb.sw * 1.9 && f.sw > p.vb.sw * 0.5 && !got.has(p) && free.has(f)) {
-    got.set(p, f);
-    free.delete(f);
-  }
-  const waiting = players.filter((p) => !got.has(p)), rest = [...free].sort((a, b) => b.sw - a.sw).slice(0, waiting.length);
-  if (players.length === 2 && waiting.length === 2) rest.sort((a, b) => a.x - b.x);
+  const free = new Set(uniq), got = /* @__PURE__ */ new Map(), known = players.filter((p) => p.vb), fits = known.map((p) => {
+    var _a3, _b2;
+    const gap = Math.min(4, Math.max(0, (t - (p.at || t)) / 1e3)), k = Math.min(gap, 0.35), X = ((_a3 = p.rawX) != null ? _a3 : p.vb.x) + (p.sx || 0) * k, Y = ((_b2 = p.rawY) != null ? _b2 : p.vb.y) + (p.sy || 0) * k * 0.5;
+    return uniq.map((f) => {
+      const d = Math.hypot(X - f.x, Y - f.y) / f.sw, z = f.sw / p.vb.sw;
+      if (d > 2.6 + gap * 5 || z > 1.9 || z < 0.5) return 99;
+      const c = p.top && f.top ? clamp((Math.hypot(...p.top.map((v, i) => v - f.top[i])) - 22) / 90, 0, 1.4) : 0.3;
+      return d + Math.abs(Math.log(z)) * 1.2 + c * 2.2;
+    });
+  });
+  let best = 1e9, plan = [];
+  const tryAll = (i, sum, used, pick2) => {
+    if (sum >= best) return;
+    if (i === known.length) {
+      best = sum;
+      plan = pick2.slice();
+      return;
+    }
+    fits[i].forEach((c, j) => {
+      if (c < 90 && !used.has(j)) {
+        used.add(j);
+        pick2.push(j);
+        tryAll(i + 1, sum + c, used, pick2);
+        pick2.pop();
+        used.delete(j);
+      }
+    });
+    pick2.push(-1);
+    tryAll(i + 1, sum + 9, used, pick2);
+    pick2.pop();
+  };
+  tryAll(0, 0, /* @__PURE__ */ new Set(), []);
+  plan.forEach((j, i) => {
+    if (j >= 0) {
+      got.set(known[i], uniq[j]);
+      free.delete(uniq[j]);
+    }
+  });
+  const waiting = players.filter((p) => !got.has(p) && (!p.vb || T - p.seen > (players.length > 2 ? 2500 : 600))), rest = [...free].sort((a, b) => b.sw - a.sw).slice(0, waiting.length).sort((a, b) => a.x - b.x);
   rest.forEach((f, i) => {
-    if (!waiting[i].vb || T - waiting[i].seen > 600) got.set(waiting[i], f);
+    if (state !== "play" || !waiting[i].vb || !f.top || !waiting[i].top || Math.hypot(...f.top.map((v, k) => v - waiting[i].top[k])) < 90) {
+      got.set(waiting[i], f);
+      free.delete(f);
+    }
   });
   others = [...free].filter((f) => ![...got.values()].includes(f));
   const up = others.find((f) => {
@@ -4877,14 +4929,19 @@ function onPoses({ poses, t, ms, mode }) {
   raiser = up || null;
   for (const [p, f] of got) {
     if (t <= (p.at || -1e9) && t > p.at - 3e3) continue;
-    const recent = T - p.seen < 600, old = recent && p.vb, dt = clamp((t - (p.at || 0)) / 1e3, 5e-3, 0.1);
+    const recent = T - p.seen < 600, old = recent && p.vb, dt = clamp((t - (p.at || 0)) / 1e3, 5e-3, 0.1), real = clamp((t - (p.at || 0)) / 1e3, 0.01, 0.6), near = 1 - Math.exp(-real * 21);
     p.at = t;
     p.vx = old ? (f.x - old.x) * 0.5 : 0;
-    p.vb = { x: old ? lerp(old.x, f.x, 0.5) : f.x, y: old ? lerp(old.y, f.y, 0.5) : f.y, sw: old ? lerp(old.sw, f.sw, 0.08) : f.sw };
+    p.sx = old ? lerp(p.sx || 0, clamp((f.x - ((_a2 = p.rawX) != null ? _a2 : old.x)) / real, -9 * f.sw, 9 * f.sw), Math.max(0.3, near * 0.8)) : 0;
+    p.sy = old ? lerp(p.sy || 0, clamp((f.y - ((_b = p.rawY) != null ? _b : old.y)) / real, -9 * f.sw, 9 * f.sw), Math.max(0.3, near * 0.8)) : 0;
+    p.rawX = f.x;
+    p.rawY = f.y;
+    if (f.top && (!p.top || !uniq.some((o) => o !== f && Math.abs(o.x - f.x) < (o.sw + f.sw) * 0.75) && !players.some((o) => o !== p && o.vb && Math.abs(o.vb.x - f.x) < (o.vb.sw + f.sw) * 0.75))) p.top = p.top ? p.top.map((v, i) => lerp(v, f.top[i], 0.06)) : f.top;
+    p.vb = { x: old ? lerp(old.x, f.x, near) : f.x, y: old ? lerp(old.y, f.y, near) : f.y, sw: old ? lerp(old.sw, f.sw, 0.08) : f.sw };
     p.seen = T;
     if (!recent || !p.joints) p.joints = {};
     for (const i of USED) {
-      const j = (_a2 = p.joints)[i] || (_a2[i] = { fx: new Smooth(p.vb.sw / 100), fy: new Smooth(p.vb.sw / 100), sp: 0 }), [x, y, v, z] = f.q(i), ox = j.x, oy = j.y;
+      const j = (_c = p.joints)[i] || (_c[i] = { fx: new Smooth(p.vb.sw / 100), fy: new Smooth(p.vb.sw / 100), sp: 0 }), [x, y, v, z] = f.q(i), ox = j.x, oy = j.y;
       j.x = j.fx.next(x, dt);
       j.y = j.fy.next(y, dt);
       j.v = v;
@@ -4906,9 +4963,21 @@ function onPoses({ poses, t, ms, mode }) {
     if (p.mv && !recent) p.mv.gap = true;
     sense(p, t, dt);
     [[15, 19], [16, 20]].forEach(([w, n2], i) => {
-      if (armOff(i)) return;
-      const a = f.q(w), b = f.q(n2), known = t - p.hands[i].t < 150;
-      if (a[2] < (known ? 0.2 : 0.45) || a[0] < -0.02 * vw || a[0] > 1.02 * vw || a[1] < -0.02 * vh || a[1] > 1.02 * vh) return;
+      if (armOff(i)) {
+        const j = p.joints[w];
+        if (j.v > 0.6 && j.y < p.joints[11 + i].y + p.vb.sw * 0.5 && j.sp > p.vb.sw * 1.6) {
+          p.both = (p.both || 0) + dt;
+          if (p.both > 1.6) {
+            p.both = 0;
+            save.way = 0;
+            keep();
+            say2("Both hands are on");
+          }
+        }
+        return;
+      }
+      const a = f.q(w), b = f.q(n2), known2 = t - p.hands[i].t < 150;
+      if (a[2] < (known2 ? 0.2 : 0.45) || a[0] < -0.02 * vw || a[0] > 1.02 * vw || a[1] < -0.02 * vh || a[1] > 1.02 * vh) return;
       moveHand(p, i, ...toWorld(a[0] * 0.4 + b[0] * 0.6, a[1] * 0.4 + b[1] * 0.6), t);
     });
   }
@@ -4940,8 +5009,9 @@ function moveHand(p, i, rx, ry, t) {
   if (ok && state === "play" && !held()) (_a2 = game.hand) == null ? void 0 : _a2.call(game, p, h, x0, y0, h.x + h.vx * lead, h.y + h.vy * lead, fast);
 }
 const sliceSpeed = (p) => [1.7, 2.5, 3][lvl()] * clamp(useMouse ? 260 : reach(p).sw, 110, 330) * (sitting() || oneHand() ? 0.8 : 1);
+const lane = (p) => Math.max(0, players.indexOf(p)) - (players.length - 1) / 2, column = (p) => W * (0.5 + lane(p) / players.length), many = () => players.length > 2;
 function reach(p) {
-  if (useMouse || !p.vb) return { x: W * (players.length > 1 ? p.i ? 0.72 : 0.28 : 0.5), y: 560, sw: Math.min(230, W / 7) };
+  if (useMouse || !p.vb) return { x: column(p), y: 560, sw: Math.min(230, W / 7) };
   const [x, y] = toWorld(p.vb.x, p.vb.y);
   return { x, y, sw: p.vb.sw * view.s };
 }
@@ -4953,9 +5023,15 @@ function spot(p, dx, dy, edge = 110) {
     dy = Math.max(dy, -1.25);
   } else if (save.way === 2 && dx > 0.6 || save.way === 3 && dx < -0.6) dx = -dx;
   if (players.length > 1) {
-    const mid = clamp((reach(players[0]).x + reach(players[1]).x) / 2, W * 0.3, W * 0.7), left = c.x < mid;
-    if (left) b = mid - 20;
-    else a = mid + 20;
+    let l = -1e9, r = 1e9;
+    for (const q of players) if (q !== p) {
+      const x = reach(q).x;
+      if (x < c.x || x === c.x && q.i < p.i) l = Math.max(l, x);
+      else r = Math.min(r, x);
+    }
+    if (l > -1e9) a = Math.max(a, clamp((l + c.x) / 2, W * 0.1, W * 0.9) + 20);
+    if (r < 1e9) b = Math.min(b, clamp((r + c.x) / 2, W * 0.1, W * 0.9) - 20);
+    if (b < a) a = b = (a + b) / 2;
   }
   return [clamp(c.x + dx * c.sw, a, b), clamp(c.y + dy * c.sw, 210, 890)];
 }
@@ -5555,10 +5631,10 @@ const place = (m, x, y, z) => {
   return o;
 };
 function solve({ sw, j }, man, o) {
-  const away = o.back ? -1 : 1, out2 = new Float32Array(204), Q = man.joints, side = (n, s) => {
+  const away2 = o.back ? -1 : 1, out2 = new Float32Array(204), Q = man.joints, side = (n, s) => {
     const q = Q[n];
     return s > 0 ? q : [-q[0], q[1], q[2]];
-  }, at = (i) => j[i] && [j[i].x, -j[i].y, -(j[i].z || 0) * 0.7 * away], S2 = sw / (2 * Q.shL[0]) * 0.97;
+  }, at = (i) => j[i] && [j[i].x, -j[i].y, -(j[i].z || 0) * 0.7 * away2], S2 = sw / (2 * Q.shL[0]) * 0.97;
   const a = at(11), b = at(12), h1 = at(23), h2 = at(24), top = half(a, b), hip = half(h1, h2), up = unit(sub(top, hip)), level = (p, q, most) => {
     const d = sub(q, p);
     d[2] = clamp(d[2], -most, most);
@@ -5571,7 +5647,7 @@ function solve({ sw, j }, man, o) {
   for (let i = 0; i < 12; i++) out2[12 + i] = (out2[i] + out2[24 + i]) / 2;
   const limb = (from, to, z, L, lean) => {
     const d = [to[0] - from[0], to[1] - from[1], 0], flat = Math.hypot(d[0], d[1]), deep = Math.sqrt(Math.max(0, L * L - flat * flat));
-    d[2] = deep * clamp(z / (L * 0.35) + lean * away, -1, 1);
+    d[2] = deep * clamp(z / (L * 0.35) + lean * away2, -1, 1);
     return plus(from, d);
   };
   for (const [s, e, w, t, k] of [[-1, 13, 15, 19, 8], [1, 14, 16, 20, 5]]) {
@@ -5580,21 +5656,21 @@ function solve({ sw, j }, man, o) {
     A[1] = lerp(A[1], sj[1], 0.6);
     const L1 = len(sub(m, n)) * S2, L2 = len(sub(q, m)) * S2, r1 = unit(sub(m, n)), r2 = unit(sub(q, m)), E = at(e) || plus(A, turn(Rc, r1), L1), X = limb(A, E, at(e) ? E[2] - sj[2] : 0, L1, 0.1), wr = at(w) || plus(X, turn(Rc, r2), L2), Y = limb(X, wr, at(w) && at(e) ? wr[2] - E[2] : 0, L2, 0.45);
     const over = (q2) => clamp(1.25 - Math.abs(q2[0] - (top[0] + hip[0]) / 2) / (sw * 0.62), 0, 1) * clamp((top[1] + sw * 0.25 - q2[1]) / (sw * 0.3), 0, 1) * clamp((q2[1] - hip[1] + sw * 0.5) / (sw * 0.3), 0, 1);
-    Y[2] = away * Math.max(away * Y[2], sw * 0.72 * over(Y));
-    X[2] = away * Math.max(away * X[2], sw * 0.42 * over(X));
+    Y[2] = away2 * Math.max(away2 * Y[2], sw * 0.72 * over(Y));
+    X[2] = away2 * Math.max(away2 * X[2], sw * 0.42 * over(X));
     const d1 = sub(X, A), d2 = sub(Y, X), R1 = times(swing(unit(turn(Rc, r1)), unit(d1)), Rc), R2 = times(swing(unit(turn(R1, r2)), unit(d2)), R1);
     bone(out2, k, R1, S2, n, A, r1, len(d1) / L1);
     bone(out2, k + 1, R2, S2, m, X, r2, clamp(len(d2) / L2, 0.3, 2.6));
     bone(out2, k + 2, R2, S2 * 1.08, q, Y);
   }
   for (const [s, e, w, k, hh] of [[-1, 25, 27, 14, h1], [1, 26, 28, 11, h2]]) {
-    const n = side("hpL", s), m = side("knL", s), q = side("anL", s), A = plus(hip, turn(Rp, sub(n, p0)), S2), L1 = len(sub(m, n)) * S2, L2 = len(sub(q, m)) * S2, r1 = unit(sub(m, n)), r2 = unit(sub(q, m)), E = at(e) || plus(A, [s * 0.06, -1, 0], L1), X = limb(A, E, at(e) ? j[e].z ? E[2] : 0.1 * L1 * away : 0, L1, 0.3), F = at(w) || plus(X, [s * 0.03, -1, 0], L2), Y = limb(X, F, 0, L2, -0.3);
+    const n = side("hpL", s), m = side("knL", s), q = side("anL", s), A = plus(hip, turn(Rp, sub(n, p0)), S2), L1 = len(sub(m, n)) * S2, L2 = len(sub(q, m)) * S2, r1 = unit(sub(m, n)), r2 = unit(sub(q, m)), E = at(e) || plus(A, [s * 0.06, -1, 0], L1), X = limb(A, E, at(e) ? j[e].z ? E[2] : 0.1 * L1 * away2 : 0, L1, 0.3), F = at(w) || plus(X, [s * 0.03, -1, 0], L2), Y = limb(X, F, 0, L2, -0.3);
     const d1 = sub(X, A), d2 = sub(Y, X), R1 = times(swing(unit(turn(Rp, r1)), unit(d1)), Rp), R2 = times(swing(unit(turn(R1, r2)), unit(d2)), R1);
     bone(out2, k, R1, S2, n, A, r1, clamp(len(d1) / L1, 0.4, 1.6));
     bone(out2, k + 1, R2, S2, m, X, r2, clamp(len(d2) / L2, 0.4, 1.6));
     bone(out2, k + 2, Rp, S2, q, Y);
   }
-  const e1 = at(7), e2 = at(8), nose = at(0), tilt = e1 && e2 && Math.abs(e2[0] - e1[0]) > sw * 0.12 ? [e2[0] - e1[0], e2[1] - e1[1], 0] : [away, 0, 0];
+  const e1 = at(7), e2 = at(8), nose = at(0), tilt = e1 && e2 && Math.abs(e2[0] - e1[0]) > sw * 0.12 ? [e2[0] - e1[0], e2[1] - e1[1], 0] : [away2, 0, 0];
   if (e1 && e2 && nose) tilt[2] = -clamp((nose[0] - (e1[0] + e2[0]) / 2) / Math.max(sw * 0.2, Math.abs(e2[0] - e1[0]) * 0.6), -0.9, 0.9) * Math.hypot(tilt[0], tilt[1]);
   const Rh = frame(tilt, unit(plus(up, [0, 1, 0], 0.8))), n0 = Q.neck, N = plus(top, turn(Rc, sub(n0, c0)), S2), hs = S2 * 1.05 * (o.head ? o.head * 0.8 : 1);
   bone(out2, 4, Rh, hs, n0, N);
@@ -6149,6 +6225,8 @@ const gauge = (x, y, w, k, col, h = 30) => {
     g.fill();
   }
 };
+let drawStep = 1 / 60;
+const ease = (a, b, k) => lerp(a, b, 1 - (1 - k) ** (drawStep * 60));
 const mix3 = (a, b, k) => {
   a = World.hue(a);
   b = World.hue(b);
@@ -6196,8 +6274,8 @@ function sense(p, t, dt) {
   const h1 = J2[23], h2 = J2[24], seen = h1.v > 0.5 && h2.v > 0.5;
   m.lean = lerp(m.lean, seen ? clamp((cx - (h1.x + h2.x) / 2) / sw, -1, 1) : 0, 0.5);
   m.steer = clamp(m.x + m.lean * 0.9, -2, 2);
-  if (m.y > 0.22 && m.vy > 0.7) m.jumped = now();
-  if (m.y < -0.36) m.ducked = now();
+  if (m.y > lerp(0.15, 0.23, clamp(m.run * 2.5, 0, 1)) && m.vy > 0.7) m.jumped = now();
+  if (m.y < -0.31) m.ducked = now();
   const l = J2[15], r = J2[16], S2 = [J2[11], J2[12]], sure = l.v > 0.25 && r.v > 0.25;
   const knees = J2[25].v > 0.5 && J2[26].v > 0.5 ? cadence((_a2 = m.step).k || (_a2.k = {}), (J2[25].y - J2[26].y) / sw, 0.13, t) : 0, swingA = sure ? cadence((_b = m.step).a || (_b.a = {}), (l.y - r.y) / sw, 0.22, t) : 0;
   m.mid = lerp((_c = m.mid) != null ? _c : cy, cy, Math.min(1, dt * 5));
@@ -6405,7 +6483,7 @@ const drawBody = (pose2, look, shirt, T, o = {}) => {
   if (P3.ready) P3.add(pose2, look, shirt, o);
   else drawFigure(pose2, look, shirt, T, o);
 };
-const lookOf = (p) => LOOKS[(save.looks || [0, 1])[p.i] % LOOKS.length];
+const lookOf = (p) => LOOKS[save.looks[p.i] % LOOKS.length];
 function poseOf(p) {
   if (!p.joints || !p.vb || now() - p.seen > 700) return null;
   const j = {}, sw = reach(p).sw;
@@ -6499,9 +6577,9 @@ const GAMES = [], PARTY_SECONDS = 40;
 let SECONDS = 60;
 {
   let launch2 = function(p, kind, slot, n) {
-    const R = rule(), lane = ((slot + rnd(0.25, 0.75)) / n - 0.5) * 3.8, c = reach(p), r = FRUIT[kind].r * R.big;
+    const R = rule(), lane2 = ((slot + rnd(0.25, 0.75)) / n - 0.5) * 3.8, c = reach(p), r = FRUIT[kind].r * R.big;
     const top = clamp(rnd(c.y - c.sw * 1.35, c.y + c.sw * 0.2), 190, 640), y = 1e3 + r, vy = -Math.sqrt(2 * R.g * (y - top));
-    const [x] = spot(p, lane, 0, 90), [aim] = spot(p, lane * 0.75 + rnd(-0.25, 0.25), 0, 100);
+    const [x] = spot(p, lane2, 0, 90), [aim] = spot(p, lane2 * 0.75 + rnd(-0.25, 0.25), 0, 100);
     items.push({ p, kind, x, y, vx: (aim - x) / (-vy / R.g) * 0.7, vy, a: rnd(0, TAU), va: rnd(-2.5, 2.5), r, scale: R.big });
   }, hit2 = function(p, o, ang) {
     const i = items.indexOf(o);
@@ -6958,7 +7036,7 @@ let SECONDS = 60;
         g.globalAlpha = 1;
       }
       for (const p of players) if (p.chain >= 10) {
-        text("x" + Math.min(3, 1 + Math.floor(p.chain / 10)), p.i ? W - 50 : 50, 175, 66 + pulse * 12, COLORS[p.i], p.i ? "right" : "left");
+        text("x" + Math.min(3, 1 + Math.floor(p.chain / 10)), many() ? scoreAt(p) : p === players[0] ? 50 : W - 50, many() ? 150 : 175, (many() ? 44 : 66) + pulse * 12, COLORS[p.i], many() ? "center" : p === players[0] ? "left" : "right");
       }
     },
     summary: (p) => p.hits + " of " + p.notes + " beats, longest streak " + p.best,
@@ -7165,7 +7243,7 @@ let SECONDS = 60;
       if (!wall) return;
       const k = clamp(wall.t / wall.total, 0, 1), near = 1 / (1 + (1 - k) * 3.2), two = players.length > 1;
       for (const p of players) {
-        const c = reach(p), z = c.sw / 100 * near, x = lerp(two ? W * (p.i ? 0.74 : 0.26) : W / 2, c.x, near), y = lerp(330, c.y, near);
+        const c = reach(p), z = c.sw / 100 * near, x = lerp(column(p), c.x, near), y = lerp(330, c.y, near);
         g.globalAlpha = clamp(k * 6, 0, 1) * lerp(0.95, 0.72, k);
         g.drawImage(art, x - 320 * z, y - 240 * z, 640 * z, 560 * z);
         g.globalAlpha = 1;
@@ -7187,7 +7265,7 @@ let SECONDS = 60;
               }
             }
           });
-          const w = 300, mx = clamp(c.x, w / 2 + 30, W - w / 2 - 30);
+          const w = Math.min(300, W / players.length - 50), mx = clamp(c.x, w / 2 + 30, W - w / 2 - 30);
           g.fillStyle = INK;
           g.beginPath();
           g.roundRect(mx - w / 2 - 8, 912, w + 16, 46, 23);
@@ -7318,7 +7396,7 @@ let SECONDS = 60;
         g.globalAlpha = 1;
         fit("Dance!", 210, 100 + beat * 16, "#fff");
         for (const p of players) {
-          const c = reach(p), w = 300, k = clamp((p.energy - 0.5) / 2.2, 0, 1) || 0, x = clamp(c.x, w / 2 + 30, W - w / 2 - 30);
+          const c = reach(p), w = Math.min(300, W / players.length - 50), k = clamp((p.energy - 0.5) / 2.2, 0, 1) || 0, x = clamp(c.x, w / 2 + 30, W - w / 2 - 30);
           g.fillStyle = INK;
           g.beginPath();
           g.roundRect(x - w / 2 - 8, 912, w + 16, 46, 23);
@@ -7447,7 +7525,10 @@ let SECONDS = 60;
     } }
   ];
   LIST.splice(3, 0, { say: "Touch your nose!", test: (p) => wr(p).some((w) => D(w, head(p)) < reach(p).sw * 0.62), demo: () => [[[-0.12, -0.62], hang[1]]] });
-  const apart = () => Math.abs(reach(players[0]).x - reach(players[1]).x) / Math.max(reach(players[0]).sw, reach(players[1]).sw);
+  const apart = () => {
+    const c = players.map(reach).sort((a, b) => a.x - b.x);
+    return Math.min(...c.slice(1).map((q, i) => (q.x - c[i].x) / Math.max(q.sw, c[i].sw)));
+  };
   const fits = (c) => !(c.legs && sitting()) && !(c.side && players.length > 1 && apart() < 5) && !(c.two && oneHand()) && !(c.arm !== void 0 && armOff(c.arm));
   let now_, last, t, len2, rest, round;
   GAMES.push({
@@ -7532,7 +7613,7 @@ let SECONDS = 60;
       g.beginPath();
       g.roundRect(W / 2 - 304, 284, Math.max(22, 608 * k), 22, 11);
       g.fill();
-      const x = players.length > 1 ? W / 2 : 190, y = players.length > 1 ? 480 : 560, d = c.demo(t);
+      const x = many() ? W * 0.09 : players.length > 1 ? W / 2 : 190, y = many() ? 300 : players.length > 1 ? 480 : 560, d = c.demo(t);
       g.globalAlpha = 0.92;
       if (P3.ready) P3.add(madePose(x, y - 10, 66, ...d), LOOKS[8], "#4fae2f", {});
       else {
@@ -7586,7 +7667,9 @@ let SECONDS = 60;
       const c = reach(p);
       splash(c.x, c.y, "#fff", 26, 1.5);
     }
-    if (players[1] && save.looks[0] === save.looks[1]) save.looks[1] = (save.looks[1] + 1) % LOOKS.length;
+    players.forEach((p, i) => {
+      while (players.slice(0, i).some((q) => save.looks[q.i] === save.looks[p.i])) save.looks[p.i] = (save.looks[p.i] + 1) % LOOKS.length;
+    });
     sfx.gold();
   };
   var change = change2;
@@ -7719,9 +7802,9 @@ let SECONDS = 60;
       k = pick(kinds);
     while (k === last && k !== "rock");
     last = k;
-    const d = nextAt, lane = Math.floor(rnd(-1, 2));
+    const d = nextAt, lane2 = Math.floor(rnd(-1, 2));
     if (k === "rock") {
-      const open = lane, two = Math.random() < R.two;
+      const open = lane2, two = Math.random() < R.two;
       for (const l of [-1, 0, 1]) if (two ? l !== open : l === open) rows.push({ k, d, x: l * LANE });
       const safe = two ? open : open === 0 ? pick([-1, 1]) : 0;
       for (let i = -2; i < 3; i++) rows.push({ k: "coin", d: d + i * 1.7, x: safe * LANE, y: 0.9 });
@@ -7731,8 +7814,8 @@ let SECONDS = 60;
       if (Math.random() < 0.6) for (let i = -1; i < 2; i++) rows.push({ k: "coin", d: d + i * 1.8, x: 0, y: i ? 1.9 : 2.3, air: 1, wide: 1 });
     }
     if (k === "gate") rows.push({ k, d });
-    if (k === "coins") for (let i = 0; i < 8; i++) rows.push({ k: "coin", d: d + i * 1.7, x: Math.sin(i * 0.5 + lane) * LANE, y: 0.9 });
-    if (k === "arc") for (let i = 0; i < 6; i++) rows.push({ k: "coin", d: d + i * 1.6, x: (i / 5 * 2 - 1) * LANE * (lane || 1), y: 0.9 });
+    if (k === "coins") for (let i = 0; i < 8; i++) rows.push({ k: "coin", d: d + i * 1.7, x: Math.sin(i * 0.5 + lane2) * LANE, y: 0.9 });
+    if (k === "arc") for (let i = 0; i < 6; i++) rows.push({ k: "coin", d: d + i * 1.6, x: (i / 5 * 2 - 1) * LANE * (lane2 || 1), y: 0.9 });
     if (k === "gem") rows.push({ k, d, x: 0 });
     nextAt += R.gap / pace() * speed * rnd(0.9, 1.15) + (["coins", "arc"].includes(k) ? 9 : 0);
   }, crash2 = function(p) {
@@ -7745,7 +7828,7 @@ let SECONDS = 60;
     shake = Math.max(shake, 0.7);
     sfx.boom();
     say3(p, pick(["Oof!", "Bonk!", "Crash!"]) + " -3", "#ff9aa5", 84);
-    const a = World.at(cx(p) + p.rx, 1, 0);
+    const a = World.at(hx(p), 1, 0);
     splash(a.x, a.y, "#ffe45c", 22, 1.3);
   }, clear2 = function(p, pts, s) {
     mark(p, true);
@@ -7772,16 +7855,17 @@ let SECONDS = 60;
   ];
   const REGION = 260;
   let dist, speed, rows, nextAt, last, effort, stumble, zoneSeen;
-  const rule = () => [{ gap: 2.35, v: 8.5, two: 0.15 }, { gap: 1.75, v: 10.5, two: 0.45 }, { gap: 1.4, v: 12.5, two: 0.7 }][lvl()], cx = (p) => players.length > 1 ? p.i ? 3.1 : -3.1 : 0, flash2 = (p) => now() < p.hurt && Math.floor(now() / 90) % 2;
+  const rule = () => [{ gap: 2.35, v: 8.5, two: 0.15 }, { gap: 1.75, v: 10.5, two: 0.45 }, { gap: 1.4, v: 12.5, two: 0.7 }][lvl()], sq = () => many() ? 0.7 : 1, cx = (p) => lane(p) * 6.2 * sq(), hx = (p) => cx(p) + p.rx * sq(), flash2 = (p) => now() < p.hurt && Math.floor(now() / 90) % 2;
   const say3 = (p, s, col, size2 = 70) => {
-    const a = World.at(cx(p) + p.rx, 2.5, 0);
+    if (many()) size2 *= 0.62;
+    const a = World.at(hx(p), 2.5, 0);
     pop(a.x, a.y - 30, s, col, size2);
   };
   GAMES.push({
     id: "dash",
     title: "Jungle Dash",
-    line: "Run on the spot, jump, duck and step aside",
-    tip: () => "Run faster to score more",
+    line: () => sitting() ? "Pump your arms, lean aside and reach up" : "Run on the spot, jump, duck and step aside",
+    tip: () => sitting() ? "Pump faster to score more" : "Run faster to score more",
     bg: ["#1f7a3a", "#26893f"],
     tint: "#0b3a1755",
     stars: [[70, 130, 200], [90, 170, 265], [105, 200, 320]],
@@ -7806,7 +7890,7 @@ let SECONDS = 60;
       effort = 0.4;
       stumble = 1;
       zoneSeen = 0;
-      for (const p of players) Object.assign(p, { rx: 0, jy: 0, jt: 9, hurt: 0, bumps: 0, cleared: 0, coins: 0, legs: 0, fuel: 0, run: 0 });
+      for (const p of players) Object.assign(p, { rx: 0, jy: 0, jt: 9, gems: 0, hurt: 0, bumps: 0, cleared: 0, coins: 0, legs: 0, fuel: 0, run: 0 });
     },
     update(dt) {
       var _a2, _b;
@@ -7863,7 +7947,7 @@ let SECONDS = 60;
               p.pit = now() - (p.pitT || 0) < 700 ? p.pit + 1 : 0;
               p.pitT = now();
               sfx.coin(p.pit);
-              const a = World.at(cx(p) + o.x, o.y, 0);
+              const a = World.at(cx(p) + o.x * sq(), o.y, 0);
               splash(a.x, a.y, "#ffe45c", 5, 0.5);
             }
             continue;
@@ -7909,19 +7993,20 @@ let SECONDS = 60;
     scene() {
       var _a2, _b;
       const two = players.length > 1, z = dist / REGION, i = Math.floor(z), k = clamp((z - i - 0.8) / 0.2, 0, 1), a = ZONES[i % 4], b = ZONES[(i + 1) % 4], M = (n) => mix3(a[n], b[n], k), px = two ? 0 : players[0].rx, c = World.cam;
-      Object.assign(c, { x: lerp(c.x, px * 0.55, 0.15), y: (two ? 4 : 3.1) + players[0].jy * (two ? 0 : 0.22), z: two ? 8.2 : 5.6, pitch: -0.2, yaw: 0, roll: two ? 0 : lerp(c.roll, -px * 0.012, 0.1), fov: 58 + (speed - 9) * 0.9 });
+      Object.assign(c, { x: ease(c.x, px * 0.55, 0.15), y: (many() ? 3.4 + players.length * 0.42 : two ? 4 : 3.1) + players[0].jy * (two ? 0 : 0.22), z: many() ? 3.4 + players.length * 1.75 : two ? 8.2 : 5.6, pitch: -0.2, yaw: 0, roll: two ? 0 : lerp(c.roll, -px * 0.012, 0.1), fov: 58 + (speed - 9) * 0.9 });
       World.sky = { top: M("top"), low: M("low"), sun: [0.35, 0.42, -0.8], glow: M("sun") };
       World.fog = [38, 105];
       World.look();
       World.put("box", 0, -0.12, -60, { s: [160, 0.1, 80], col: M("land"), alt: M("land2"), mode: 2, slide: -dist, every: 9 });
-      for (const x of two ? [-3.1, 3.1] : [0]) {
-        World.put("box", x, -0.09, -60, { s: [2.75, 0.1, 80], col: M("path"), alt: M("path2"), mode: 2, slide: -dist, every: 4 });
-        for (const s of [-1, 1]) World.put("box", x + s * 2.8, 0.02, -60, { s: [0.12, 0.1, 80], col: "#fff6dc", alt: "#e8d5b0", mode: 2, slide: -dist, every: 4 });
+      const z1 = sq();
+      for (const x of players.map(cx)) {
+        World.put("box", x, -0.09, -60, { s: [2.75 * z1, 0.1, 80], col: M("path"), alt: M("path2"), mode: 2, slide: -dist, every: 4 });
+        for (const s of [-1, 1]) World.put("box", x + s * 2.8 * z1, 0.02, -60, { s: [0.12, 0.1, 80], col: "#fff6dc", alt: "#e8d5b0", mode: 2, slide: -dist, every: 4 });
       }
       const n0 = Math.floor(dist / 5);
       for (let n = n0 - 1; n < n0 + 21; n++) for (const s of [-1, 1]) {
         const h = hash(n * 2 + s), h2 = hash(n * 5 + s * 3), zone = ZONES[Math.floor((n * 5 + hash(n) * 40) / REGION) % 4], kind = zone.set[Math.floor(h * 6)], big = kind === "peak" ? 3.4 : 1.05 + h2 * 0.75;
-        World.put(kind, s * ((two ? 8.4 : 5.4) + h2 * 8 + (kind === "peak" ? 14 : 0)), 0, dist - n * 5 - h * 3, { s: big, ry: h * 6.28 });
+        World.put(kind, s * (players.length * 3.1 * z1 + 2.3 + h2 * 8 + (kind === "peak" ? 14 : 0)), 0, dist - n * 5 - h * 3, { s: big, ry: h * 6.28 });
       }
       for (let n = 0; n < 5; n++) {
         const q = hash(Math.floor(n + 40));
@@ -7935,23 +8020,23 @@ let SECONDS = 60;
           const x = cx(p);
           if (((_b = (_a2 = o.who) == null ? void 0 : _a2[p.i]) == null ? void 0 : _b.done) && ["coin", "gem"].includes(o.k)) continue;
           const front = zz > 0.8;
-          if (o.k === "coin") World.put("coin", x + o.x, o.y + Math.sin(stateT * 4 + o.d) * 0.06, zz, { ry: stateT * 4 + o.d * 0.3, s: 1.15, front, glow: 0.25 });
+          if (o.k === "coin") World.put("coin", x + o.x * z1, o.y + Math.sin(stateT * 4 + o.d) * 0.06, zz, { ry: stateT * 4 + o.d * 0.3, s: 1.15, front, glow: 0.25 });
           else if (o.k === "log") {
-            World.put("log", x, 0, zz, { s: [2.55, 1.35, 1.35], front });
-          } else if (o.k === "gate") World.put("gate", x, 0, zz, { s: [2.5, 0.98, 1.3], front });
+            World.put("log", x, 0, zz, { s: [2.55 * z1, 1.35, 1.35], front });
+          } else if (o.k === "gate") World.put("gate", x, 0, zz, { s: [2.5 * z1, 0.98, 1.3], front });
           else if (o.k === "gem") {
             World.put("gem", x, 3 + Math.sin(stateT * 3) * 0.08, zz, { s: 1.7, ry: stateT * 2.5, col: "#ff5fd2", glow: 0.35, front });
             World.put("ball", x, 3, zz, { s: 0.95, col: "#ff9ae6", a: 0.22, glow: 1, front });
           } else {
-            World.put("rock", x + o.x, 0, zz, { s: [0.95, 1.1, 0.95], ry: o.d, front });
-            World.shadow(x + o.x, zz, 1.2, 0.025);
+            World.put("rock", x + o.x * z1, 0, zz, { s: [0.95 * z1, 1.1, 0.95 * z1], ry: o.d, front });
+            World.shadow(x + o.x * z1, zz, 1.2 * z1, 0.025);
           }
         }
       }
       for (const p of players) {
         const q = poseOf(p);
-        World.shadow(cx(p) + p.rx, 0, 0.62 - p.jy * 0.16, 0.03);
-        if (q && !flash2(p)) drawBody(inWorld(q, cx(p) + p.rx, p.jy, 0, { phase: p.jy > 0.05 ? null : p.legs, tuck: p.jy > 0.05 ? 1 : 0, crouch: clamp(p.low ? Math.max(0.75, -p.mv.y) : -p.mv.y * 0.6, 0, 1), tilt: clamp((p.mv.steer * 2.1 * LANE - p.rx) * 0.16, -0.25, 0.25) }), lookOf(p), COLORS[p.i], 0, { back: true });
+        World.shadow(hx(p), 0, 0.62 - p.jy * 0.16, 0.03);
+        if (q && !flash2(p)) drawBody(inWorld(q, hx(p), p.jy, 0, { phase: p.jy > 0.05 ? null : p.legs, tuck: p.jy > 0.05 ? 0.45 : 0, crouch: clamp(p.low ? Math.max(0.75, -p.mv.y) : -p.mv.y * 0.6, 0, 1), tilt: clamp((p.mv.steer * 2.1 * LANE - p.rx) * 0.16, -0.25, 0.25) }), lookOf(p), COLORS[p.i], 0, { back: true });
       }
     },
     draw() {
@@ -7963,9 +8048,9 @@ let SECONDS = 60;
         fit({ log: "Jump!", gate: "Duck!", gem: "Reach up!" }[next2.k], 205, 130 * k, { log: "#ffe45c", gate: "#ff9aa5", gem: "#ff9ae6" }[next2.k]);
       } else if (fitNote[1] > 0) fit(fitNote[0], 205, 104, "#fff");
       for (const p of players) {
-        const w = 300, x = two ? p.i ? W - w - 45 : 45 : W / 2 - w / 2, r = ((_a2 = p.mv) == null ? void 0 : _a2.run) || 0;
+        const w = many() ? Math.min(230, W / players.length - 60) : 300, x = many() ? column(p) - w / 2 : two ? p === players[0] ? 45 : W - w - 45 : W / 2 - w / 2, r = ((_a2 = p.mv) == null ? void 0 : _a2.run) || 0;
         gauge(x, 935, w, r, r > 0.7 ? "#ff8a1f" : COLORS[p.i]);
-        text(r < 0.2 ? "Run!" : r > 0.7 ? "Turbo!" : "Running", x + w / 2, 895, 40, r > 0.7 ? "#ffe45c" : "#fff");
+        text(r < 0.2 ? sitting() ? "Pump your arms!" : "Run!" : r > 0.7 ? "Turbo!" : "Running", x + w / 2, 895, 40, r > 0.7 ? "#ffe45c" : "#fff");
       }
     },
     summary: (p) => `${p.coins} coins, ${p.cleared} obstacles cleared, ${p.bumps} bumps`,
@@ -8017,7 +8102,7 @@ let SECONDS = 60;
       p.best = Math.max(p.best, p.chain);
       p.score += 3;
       sfx.pass();
-      pop(a.x, 330, { jab: "Blocked!", hook: "Ducked!", smash: "Dodged!" }[f.move] + " +3", "#7be04a", 90);
+      pop(a.x, 400, { jab: "Blocked!", hook: "Ducked!", smash: "Dodged!" }[f.move] + " +3", "#7be04a", 90 * small());
     } else {
       mark(p, false);
       f.st = "rest";
@@ -8029,7 +8114,7 @@ let SECONDS = 60;
       p.score = Math.max(0, p.score - 4);
       shake = Math.max(shake, 0.9);
       sfx.boom();
-      pop(a.x, 420, "Ouch! -4", "#ff5a66", 100);
+      pop(a.x, 420, "Ouch! -4", "#ff5a66", 100 * small());
     }
   }, pose2 = function(p) {
     const f = p.foe, T = stateT * 3 + p.i, bob = Math.sin(T) * 0.05, s = f.side;
@@ -8103,7 +8188,7 @@ let SECONDS = 60;
   ];
   const CUE = { jab: ["Block!", "#35e0ff"], hook: ["Duck!", "#ffe45c"], smash: ["Dodge!", "#ff9aa5"] };
   const rule = () => [{ wind: 1.5, rest: [2.2, 3.2], hp: 0.8 }, { wind: 1.1, rest: [1.5, 2.5], hp: 1 }, { wind: 0.8, rest: [1, 1.8], hp: 1.15 }][lvl()];
-  const px = (p) => players.length > 1 ? p.i ? 1.05 : -1.05 : 0, STRIKE = 0.2;
+  const px = (p) => lane(p) * (many() ? 1.6 : 2.1), small = () => many() ? 0.55 : 1, STRIKE = 0.2;
   const defends = (p, move) => {
     const m = p.mv;
     return move === "jab" ? m.guard || oneHand() && m.handsUp : move === "hook" ? m.y < -0.3 || sitting() && m.y < -0.16 : Math.abs(m.steer) > (sitting() ? 0.28 : 0.42);
@@ -8149,7 +8234,7 @@ let SECONDS = 60;
         sfx.punch(0.4);
         if (!f.nagged || now() - f.nagged > 1600) {
           f.nagged = now();
-          pop(a.x, 480, f.low ? "Blocked! Go high" : "Blocked! Go low", "#cfd6e6", 60);
+          pop(a.x, 480, f.low ? "Blocked! Go high" : "Blocked! Go low", "#cfd6e6", 60 * small());
         }
         return;
       }
@@ -8164,7 +8249,7 @@ let SECONDS = 60;
       splash(a.x + f.hx * -40, a.y, open ? "#ffe45c" : "#fff", open ? 16 : 8, 1.1);
       shake = Math.max(shake, open ? 0.28 : 0.14);
       pops = pops.filter((q2) => q2.who !== p);
-      pop(a.x + (i ? 210 : -210) * (players.length > 1 ? 0.55 : 1), 470, f.combo >= 3 ? f.combo + " hit combo! +" + pts : kind + " +" + pts, open ? "#ffe45c" : COLORS[p.i], f.combo >= 3 ? 78 : 58);
+      pop(a.x + (i ? 210 : -210) * (many() ? 0.2 : players.length > 1 ? 0.55 : 1), 470, f.combo >= 3 ? f.combo + " hit combo! +" + pts : kind + " +" + pts, open ? "#ffe45c" : COLORS[p.i], (f.combo >= 3 ? 78 : 58) * (many() ? 0.65 : 1));
       pops[pops.length - 1].who = p;
       if (f.combo >= 3) sfx.combo(f.combo);
       if (f.hp <= 0) {
@@ -8178,7 +8263,7 @@ let SECONDS = 60;
         sfx.bell();
         sfx.cheer();
         bigFlash();
-        pop(a.x, 380, "Knockout! +" + bonus, "#ffe45c", 130);
+        pop(a.x, 380, "Knockout! +" + bonus, "#ffe45c", 130 * small());
         speak("Knockout!");
       }
     },
@@ -8231,11 +8316,11 @@ let SECONDS = 60;
     },
     scene() {
       const two = players.length > 1, m = players[0].mv || {}, c = World.cam;
-      Object.assign(c, { x: lerp(c.x, two ? 0 : clamp(m.steer || 0, -1, 1) * 0.55, 0.2), y: lerp(c.y, two ? 1.6 : 1.58 + clamp(m.y || 0, -1, 0.5) * 0.42, 0.25), z: two ? 2.75 : 2.05, pitch: -0.07, yaw: 0, roll: two ? 0 : lerp(c.roll, -clamp(m.steer || 0, -1, 1) * 0.05, 0.15), fov: 60 });
+      Object.assign(c, { x: ease(c.x, two ? 0 : clamp(m.steer || 0, -1, 1) * 0.55, 0.2), y: ease(c.y, two ? 1.6 : 1.58 + clamp(m.y || 0, -1, 0.5) * 0.42, 0.25), z: many() ? 0.55 + players.length * 0.82 : two ? 2.75 : 2.05, pitch: -0.07, yaw: 0, roll: two ? 0 : lerp(c.roll, -clamp(m.steer || 0, -1, 1) * 0.05, 0.15), fov: 60 });
       World.sky = { top: "#0c0720", low: "#2a1440", sun: [0.2, 0.8, 0.55], glow: "#000000" };
       World.fog = [9, 34];
       World.look();
-      World.put("box", 0, -0.1, -1, { s: [4, 0.1, 4], col: "#d9e2f2", alt: "#cbd6ea", mode: 3, every: 2 });
+      World.put("box", 0, -0.1, 0, { s: [4, 0.1, 5], col: "#d9e2f2", alt: "#cbd6ea", mode: 3, every: 2 });
       World.put("plate", 0, 0.012, -0.8, { s: [1.5, 1, 1.5], col: "#e0394c" });
       World.put("plate", 0, 0.02, -0.8, { s: [1.3, 1, 1.3], col: "#d9e2f2" });
       for (const s of [-1, 1]) {
@@ -8256,13 +8341,13 @@ let SECONDS = 60;
         World.shadow(px(p), -0.35, 0.62);
         const [q, gloves] = pose2(p);
         drawBody(q, LOOKS[f.look], f.shirt, 0, { gloves, deep: 0.13 });
-        const cxs = reach(p), sx = two ? W * (p.i ? 0.75 : 0.25) : W / 2, k = clamp((two ? 95 : 150) / cxs.sw, 0.5, 1.6);
+        const cxs = reach(p), sx = many() ? World.at(px(p), 1, 0).x : column(p), wee = many() ? 2.1 / players.length : 1, k = clamp((two ? 95 * wee : 150) / cxs.sw, 0.3, 1.6);
         [15, 16].forEach((n, i) => {
           if (armOff(i)) return;
           const w = joint(p, n), z = p.fist[i], out2 = z.t < 0.26 ? Math.sin(z.t / 0.26 * Math.PI) : 0;
           if (!w || w.v < 0.15) return;
-          const t = World.at(px(p), z.low ? 1.12 : 1.6, 0.1), side = i ? 1 : -1, x = lerp(sx + side * Math.max(two ? 62 : 95, (w.x - cxs.x) * k * side), t.x + side * 34, out2 * 0.85), y = lerp(690 + (w.y - cxs.y) * k * 0.9, t.y, out2 * 0.85), far = lerp(1.05, two ? 2.3 : 1.7, out2), v = World.from(x, y, far);
-          World.put("glove", ...v, { s: two ? 0.1 : 0.115, rz: clamp((sx - x) / 900, -0.6, 0.6), ry: i ? 0 : Math.PI, rx: -0.5 - out2 * 0.6, col: COLORS[p.i], front: true });
+          const t = World.at(px(p), z.low ? 1.12 : 1.6, 0.1), side = i ? 1 : -1, x = lerp(sx + side * Math.max(two ? 62 * wee : 95, (w.x - cxs.x) * k * side), t.x + side * 34 * wee, out2 * 0.85), y = lerp((many() ? 730 : 690) + (w.y - cxs.y) * k * 0.9, t.y, out2 * 0.85), far = lerp(1.05, many() ? World.cam.z : two ? 2.3 : 1.7, out2), v = World.from(x, y, far);
+          World.put("glove", ...v, { s: two ? 0.1 * (out2 > 0.2 && many() ? 1.2 : Math.max(0.55, wee)) : 0.115, rz: clamp((sx - x) / 900, -0.6, 0.6), ry: i ? 0 : Math.PI, rx: -0.5 - out2 * 0.6, col: COLORS[p.i], front: true });
         });
       }
     },
@@ -8270,26 +8355,26 @@ let SECONDS = 60;
       this.scene();
       const two = players.length > 1;
       for (const p of players) {
-        const f = p.foe, x = two ? W * (p.i ? 0.75 : 0.25) : W / 2, w = two ? 420 : 620;
+        const f = p.foe, x = many() ? World.at(px(p), 1.5, 0).x : two ? World.at(px(p), 1.5, 0).x + lane(p) * 120 : W / 2, w = many() ? Math.min(300, W / players.length - 50) : two ? 420 : 620, z = small();
         if (!f) continue;
-        gauge(x - w / 2, 172, w, f.hp / f.max, f.hp < f.max * 0.3 ? "#ff5a66" : "#7be04a", 26);
-        text(f.name, x, 138, 46);
+        gauge(x - w / 2, many() ? 182 : 172, w, f.hp / f.max, f.hp < f.max * 0.3 ? "#ff5a66" : "#7be04a", 26);
+        text(f.name, x, many() ? 150 : 138, many() ? 34 : 46, two ? COLORS[p.i] : "#fff");
         if (f.st === "wind") {
           const k = f.t / f.len, [s, col] = CUE[f.move];
-          text(s, x, 285, 125 * (1 + Math.sin(stateT * 18) * 0.04), col);
+          text(s, x, 285, z * 125 * (1 + Math.sin(stateT * 18) * 0.04), col);
           const a = World.at(px(p), 1.45, 0);
-          ring(a.x, a.y, 90 + (1 - k) * 230, col, 10);
+          ring(a.x, a.y, z * (90 + (1 - k) * 230), col, 10);
         }
-        if (f.st === "open") text("Hit now!", x, 285, 110 + Math.sin(stateT * 20) * 8, "#7be04a");
-        if (f.st === "rest" && f.t > 0.35) text(f.low ? "Hit the head!" : "Hit the body!", x, 268, 70, "#ffffff");
-        if (f.st === "enter") fit((p.beaten ? "Next up: " : "First up: ") + f.name, 300, 92, "#ffe45c", x, two ? W * 0.46 : W * 0.9);
+        if (f.st === "open") text("Hit now!", x, 285, z * 110 + Math.sin(stateT * 20) * 8, "#7be04a");
+        if (f.st === "rest" && f.t > 0.35) text(f.low ? "Hit the head!" : "Hit the body!", x, 268, many() ? 40 : 70, "#ffffff");
+        if (f.st === "enter") fit((p.beaten ? "Next up: " : "First up: ") + f.name, 300, 92, "#ffe45c", x, two ? W * 0.8 / players.length : W * 0.9);
         if (p.ouch > 0 && !calm) {
           const q = g.createRadialGradient(x, 500, 200, x, 500, two ? 560 : 1e3);
           q.addColorStop(0, "#ff204000");
           q.addColorStop(1, "#ff2040");
           g.globalAlpha = p.ouch * 0.6;
           g.fillStyle = q;
-          g.fillRect(two ? p.i ? W / 2 : 0 : 0, 0, two ? W / 2 : W, H);
+          g.fillRect(column(p) - W / 2 / players.length, 0, W / players.length, H);
           g.globalAlpha = 1;
         }
       }
@@ -8349,9 +8434,9 @@ let SECONDS = 60;
     } else y = lerp(b.a[1], b.b[1], k) + Math.sin(Math.min(1, k) * Math.PI) * b.h;
     return [x, Math.max(0.12, y), z];
   }, toPlayer2 = function(from) {
-    turnI = players.length > 1 ? 1 - turnI : 0;
+    turnI = (turnI + 1) % players.length;
     const p = players[turnI] || players[0], R = rule(), s = oneHand() ? save.way === 2 ? -1 : 1 : pick([-1, 1]), high = Math.random() < 0.22, [sx, sy] = spot(p, s * rnd(0.8, 1.65), high ? -1.35 : rnd(-0.45, 0.5), 150);
-    ball2 = { to: "you", p, sx, sy, high, a: from, b: World.from(sx, sy, 2.3), t: 0, fly: R.fly * (1 - Math.min(0.28, rally * 0.018)) / pace(), h: 1.5 + rnd(0, 0.7), bounce: true };
+    ball2 = { to: "you", p, sx, sy, high, a: from, b: World.from(sx, sy, 2.3), t: 0, fly: R.fly * (many() ? 0.68 : players.length > 1 ? 0.8 : 1) * (1 - Math.min(0.28, rally * 0.018)) / pace(), h: 1.5 + rnd(0, 0.7), bounce: true };
     foe.swing = 0;
     sfx.pong();
   }, toFoe2 = function(p, vx, power, smash) {
@@ -8427,7 +8512,7 @@ let SECONDS = 60;
         shake = Math.max(shake, 0.35);
       }
       splash(ball2.sx, ball2.sy, smash ? "#ff8a1f" : "#d9ff4a", smash ? 24 : 10, 1.1);
-      pop(ball2.sx, ball2.sy - 90, (smash ? "Smash!" : sweet ? "Sweet hit!" : late < 0 ? "Early" : "Late") + " +" + pts, smash ? "#ff8a1f" : sweet ? "#ffe45c" : COLORS[p.i], smash ? 100 : 66);
+      pop(ball2.sx, ball2.sy - 90, (smash ? "Smash!" : sweet ? "Sweet hit!" : late < 0 ? "Early" : "Late") + " +" + pts, smash ? "#ff8a1f" : sweet ? "#ffe45c" : COLORS[p.i], (smash ? 100 : 66) * (many() ? 0.7 : 1));
       toFoe2(p, clamp(h.vx / sw * 0.55, -3.2, 3.2) + (sweet ? 0 : late * 4), power, smash);
     },
     update(dt) {
@@ -8508,7 +8593,7 @@ let SECONDS = 60;
     scene() {
       var _a2;
       const c = World.cam, m = players.length > 1 ? 0 : clamp(((_a2 = players[0].mv) == null ? void 0 : _a2.steer) || 0, -1, 1);
-      Object.assign(c, { x: lerp(c.x, m * 0.35, 0.12), y: 2.15, z: 2.3, pitch: -0.075, yaw: 0, roll: 0, fov: 56 });
+      Object.assign(c, { x: ease(c.x, m * 0.35, 0.12), y: 2.15, z: 2.3, pitch: -0.075, yaw: 0, roll: 0, fov: 56 });
       World.sky = { top: "#2a7be6", low: "#cfeaff", sun: [-0.4, 0.6, 0.5], glow: "#fff2c0" };
       World.fog = [45, 120];
       World.look();
@@ -8520,8 +8605,8 @@ let SECONDS = 60;
       for (const x of [-2.4, 2.4]) World.put("net", x, 0, NETZ, { s: [1.2, 1, 1] });
       for (const s of [-1, 1]) World.put("post", s * 4.85, 0, NETZ, { s: [0.07, 1.1, 0.07], col: "#1f2937" });
       const yay = foe.sad > 0 ? 0.3 : 0.05;
-      for (let i = -2; i < 3; i++) World.put("crowd", i * 6.4, 0.5 + Math.abs(Math.sin(stateT * 5 + i)) * yay, -18.5, { s: 1.25 });
-      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) World.put("crowd", s * 11, 0.5 + Math.abs(Math.sin(stateT * 5.5 + i)) * yay, -3 - i * 6, { s: 1.25, ry: -s * Math.PI / 2 });
+      for (let i = -2; i < 3; i++) World.put("crowd", i * 6.4, 0.5 + Math.abs(Math.sin(stateT * 5 + i)) * yay, -18.5, { s: 1.25, col: "#aeb4cc" });
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) World.put("crowd", s * 11, 0.5 + Math.abs(Math.sin(stateT * 5.5 + i)) * yay, -3 - i * 6, { s: 1.25, ry: -s * Math.PI / 2, col: "#aeb4cc" });
       World.put("box", 0, 0.35, -17.2, { s: [16, 0.5, 0.1], col: "#1e3a8a" });
       for (const s of [-1, 1]) World.put("box", s * 9.6, 0.35, -9, { s: [0.1, 0.5, 14], col: "#1e3a8a" });
       for (let i = 0; i < 4; i++) World.put("cloud", (i - 1.5) * 30, 19 + hash(i) * 6, -85, { s: 5, glow: 0.5 });
@@ -8541,7 +8626,7 @@ let SECONDS = 60;
         var _a3, _b;
         if (armOff(i) || !fresh(h)) return;
         const e = joint(p, 13 + i), x = (_a3 = h.rx) != null ? _a3 : h.x, y = (_b = h.ry) != null ? _b : h.y, a = e ? Math.atan2(x - e.x, e.y - y) : 0, v = World.from(x, y, 1.9);
-        World.put("racket", ...v, { s: 0.62, rz: -clamp(a, -1.25, 1.25), rx: -0.25, ry: clamp(h.vx / 3e3, -0.7, 0.7), col: COLORS[p.i], front: true });
+        World.put("racket", ...v, { s: many() ? ball2 && ball2.p === p ? 0.46 : 0.2 : 0.62, rz: -clamp(a, -1.25, 1.25), rx: -0.25, ry: clamp(h.vx / 3e3, -0.7, 0.7), col: COLORS[p.i], front: true });
       });
     },
     draw() {
@@ -8553,6 +8638,7 @@ let SECONDS = 60;
         ring(ball2.sx, ball2.sy, 74, ready ? "#7be04a" : "#fff", 8);
         ring(ball2.sx, ball2.sy, 74 + (1 - k) * 200, col, 10);
         g.globalAlpha = 1;
+        if (players.length > 1 && !ready) text(NAMES[ball2.p.i] + "!", ball2.sx, ball2.sy - 125, 62, col);
         if (ready) text(ball2.high ? "Smash!" : "Swing!", ball2.sx, ball2.sy + 120, 56, "#7be04a");
       }
       if (fitWin[1] > 0) fit(fitWin[0], 230, 140, fitWin[2]);
@@ -8621,7 +8707,7 @@ let SECONDS = 60;
       v[0] = 0;
       v[1] = 3.5;
     }
-    foes.push({ k, x: v[0] * 2.2 + side * rnd(3, 12), y: v[1] + rnd(0, 8), z: -75, tx: v[0], ty: v[1], stop: k === "rock" ? 4 : stop, hp: s.hp * rule().hp * (k === "boss" ? players.length > 1 ? 1.6 : 1 : 1), max: s.hp * rule().hp * (k === "boss" ? players.length > 1 ? 1.6 : 1 : 1), t: rnd(0, 6), fire: rnd(1.5, 3), life: 0, hit: 0, ry: rnd(0, 6) });
+    foes.push({ k, x: v[0] * 2.2 + side * rnd(3, 12), y: v[1] + rnd(0, 8), z: -75, tx: v[0], ty: v[1], stop: k === "rock" ? 4 : stop, hp: s.hp * rule().hp * (k === "boss" ? 1 + (players.length - 1) * 0.6 : 1), max: s.hp * rule().hp * (k === "boss" ? 1 + (players.length - 1) * 0.6 : 1), t: rnd(0, 6), fire: rnd(1.5, 3), life: 0, hit: 0, ry: rnd(0, 6) });
   }, boom2 = function(o, size2 = 1) {
     booms.push({ x: o.x, y: o.y, z: o.z, t: 0, s: size2 });
   }, hurt2 = function(o, n, p) {
@@ -8648,7 +8734,7 @@ let SECONDS = 60;
       bigFlash();
       shake = 1;
       for (const q of players) q.score += 15;
-      note = ["Boss destroyed!", 2.4, "#ffe45c"];
+      note2 = ["Boss destroyed!", 2.4, "#ffe45c"];
       speak("Boss destroyed!");
       wave++;
       wait = 2;
@@ -8660,7 +8746,7 @@ let SECONDS = 60;
     }
   };
   var spawn = spawn2, boom = boom2, hurt = hurt2;
-  let side = 1, turnP = 0, fired = 0, foes, bolts, shots, wait, wave, kills, spin, booms, energy, boss, note;
+  let side = 1, turnP = 0, fired = 0, foes, bolts, shots, wait, wave, kills, spin, booms, energy, boss, note2;
   const rule = () => [{ gap: 1.35, hp: 1, fire: 5.2, orb: 2.6 }, { gap: 1, hp: 1.5, fire: 3.8, orb: 2.1 }, { gap: 0.78, hp: 2, fire: 2.9, orb: 1.7 }][lvl()];
   const TYPES = { drone: { hp: 2, pts: 1, r: 1.4, v: 9 }, brute: { hp: 6, pts: 3, r: 1.9, v: 5.5 }, rock: { hp: 3, pts: 2, r: 1.5, v: 13 }, boss: { hp: 70, pts: 30, r: 3.6, v: 5 } };
   const mids = (p) => {
@@ -8671,8 +8757,8 @@ let SECONDS = 60;
   GAMES.push({
     id: "hero",
     title: "Star Guardian",
-    line: "Point your hands to fire at the invaders",
-    tip: () => oneHand() ? "Keep your hand on the target!" : "Hands together: charge. Pull apart: blast!",
+    line: () => oneHand() ? "Point your hand to fire at the invaders" : "Point your hands to fire at the invaders",
+    tip: () => oneHand() ? "Shoot down the red orbs before they reach you!" : "Hands together: charge. Pull apart: blast!",
     bg: ["#2a1a6e", "#33207f"],
     tint: "#0a052a66",
     stars: [[60, 120, 190], [75, 150, 245], [90, 180, 300]],
@@ -8683,7 +8769,10 @@ let SECONDS = 60;
     seconds: 90,
     coach: () => oneHand() ? [["Point to fire", (t) => {
       const s = Math.sin(t * 2.5);
-      return [[[-1.2, -0.5 + s * 0.5], [1.2, -0.5 - s * 0.5]]];
+      return [[[-1.2, -0.5 + s * 0.5], [0.75, 1.35]]];
+    }], ["Shoot the red orbs", (t) => {
+      const s = Math.sin(t * 4);
+      return [[[-0.6 - s * 0.5, -0.9], [0.75, 1.35]]];
     }]] : [["Point to fire", (t) => {
       const s = Math.sin(t * 2.5);
       return [[[-1.3, -0.5 + s * 0.5], [1.3, -0.5 - s * 0.5]]];
@@ -8704,25 +8793,25 @@ let SECONDS = 60;
       kills = 0;
       spin = fired = 0;
       boss = null;
-      note = ["Defend the planet!", 2, "#fff"];
+      note2 = ["Defend the planet!", 2, "#fff"];
       for (const p of players) Object.assign(p, { kills: 0, charge: 0, blocks: 0, blasts: 0, cool: [0, 0], shield: 0, hurtT: 0 });
     },
     update(dt) {
       const R = rule(), done = 1 - timeLeft / SECONDS;
       spin += dt;
       wait -= dt;
-      if (note[1] > 0) note[1] -= dt;
+      if (note2[1] > 0) note2[1] -= dt;
       if (!boss && (wave === 0 && done > 0.42 || wave === 1 && done > 0.78)) {
         spawn2("boss");
         boss = foes[foes.length - 1];
         boss.stage = wave;
         sfx.power();
-        note = ["Boss incoming!", 2.2, "#ff9aa5"];
+        note2 = ["Boss incoming!", 2.2, "#ff9aa5"];
         speak("Boss incoming!");
         if (wave === 1) boss.hp = boss.max *= 0.8;
       }
-      if (wait < 0 && timeLeft > 3 && foes.length < 9) {
-        const n = 1 + (Math.random() < done ? 1 : 0) + (players.length > 1 ? 1 : 0);
+      if (wait < 0 && timeLeft > 3 && foes.length < 7 + players.length * 2) {
+        const n = 1 + (Math.random() < done ? 1 : 0) + Math.floor(players.length / 2);
         for (let i = 0; i < n; i++) spawn2(done > 0.12 && Math.random() < 0.2 ? "brute" : done > 0.06 && Math.random() < 0.25 ? "rock" : "drone");
         wait = R.gap * rnd(0.9, 1.4) * (boss ? 2.6 : 1) * (1 - done * 0.25) / pace();
       }
@@ -8799,17 +8888,17 @@ let SECONDS = 60;
           sfx.laser();
           shake = Math.max(shake, 0.5);
           const v = World.from(c.x, c.y, 26);
-          booms.push({ x: v[0], y: v[1], z: v[2], t: 0, s: 4 + k * 3, wave: true, col: COLORS[p.i], a: World.from(c.x, c.y, 3) });
+          booms.push({ x: v[0], y: v[1], z: v[2], t: 0, s: (4 + k * 3) * (many() ? 0.5 : 1), wave: true, col: COLORS[p.i], a: World.from(c.x, c.y, 3) });
           let n = 0;
           for (const o of foes) {
             const a = World.at(o.x, o.y, o.z);
-            if (Math.hypot(a.x - c.x, a.y - c.y) < 270 + k * 190 + TYPES[o.k].r * a.k) {
+            if (Math.hypot(a.x - c.x, a.y - c.y) < (270 + k * 190) * (many() ? 0.75 : 1) + TYPES[o.k].r * a.k) {
               n++;
               hurt2(o, 9 * k, p);
             }
           }
           for (const s of shots) if (s.t > 0.25) s.dead = true;
-          pop(c.x, c.y, n ? "Power blast!" : "Blast!", "#ffe45c", 110);
+          pop(c.x, c.y, n ? "Power blast!" : "Blast!", "#ffe45c", many() ? 52 : 110);
         } else if (!near) p.charge = Math.max(0, p.charge - dt * (now() - (p.full || 0) < 700 ? 0.2 : 2));
         p.hands.forEach((h, i) => {
           var _a2, _b;
@@ -8820,6 +8909,18 @@ let SECONDS = 60;
           p.cool[i] = 0.17;
           const x = (_a2 = h.rx) != null ? _a2 : h.x, y = (_b = h.ry) != null ? _b : h.y;
           let best = null, far = 1e9;
+          if (oneHand()) for (const s of shots) {
+            if (!s.at || s.t < 0.2) continue;
+            const a = World.at(...s.at), d = Math.hypot(a.x - x, a.y - y) - 90;
+            if (d < 60 && !s.dead) {
+              s.dead = true;
+              p.blocks++;
+              p.score += 2;
+              sfx.save();
+              splash(a.x, a.y, "#ff8a5e", 16, 1.1);
+              pop(a.x, a.y - 60, "Shot down! +2", "#7be8ff", 64);
+            }
+          }
           for (const o of foes) {
             if (o.dead || o.z < -70) continue;
             const a = World.at(o.x, o.y, o.z), d = Math.hypot(a.x - x, a.y - y) - TYPES[o.k].r * a.k;
@@ -8867,7 +8968,7 @@ let SECONDS = 60;
     scene() {
       var _a2, _b;
       const c = World.cam;
-      Object.assign(c, { x: lerp(c.x, (players.length > 1 ? 0 : clamp(((_a2 = players[0].mv) == null ? void 0 : _a2.steer) || 0, -1, 1)) * 1.2, 0.08), y: 1.4, z: 0, pitch: 0.02, yaw: 0, roll: 0, fov: 60 });
+      Object.assign(c, { x: ease(c.x, (players.length > 1 ? 0 : clamp(((_a2 = players[0].mv) == null ? void 0 : _a2.steer) || 0, -1, 1)) * 1.2, 0.08), y: 1.4, z: 0, pitch: 0.02, yaw: 0, roll: 0, fov: 60 });
       World.sky = { top: "#070318", low: "#2b1458", sun: [0.55, 0.5, 0.5], glow: "#000000" };
       World.fog = [70, 260];
       World.look();
@@ -8892,6 +8993,7 @@ let SECONDS = 60;
       }
       for (const s of shots) {
         const k = s.t / s.fly, p = players.includes(s.p) ? s.p : players[0], q = reach(p), e = World.from(q.x, q.y, 3), v = lerp3(s.a, e, k * k * 0.5 + k * 0.5), z = s.big ? 0.7 : 0.45;
+        s.at = v;
         World.put("dot", ...v, { s: z, col: "#ff4f5e", glow: 1 });
         World.put("dot", ...v, { s: z * (1.6 + Math.sin(stateT * 20) * 0.2), col: "#ff8a5e", a: 0.4, add: true, glow: 1 });
       }
@@ -8908,8 +9010,8 @@ let SECONDS = 60;
         }
       }
       for (const p of players) {
-        const q = poseOf(p), two = players.length > 1;
-        if (q) drawBody(inWorld(q, c.x * 0.6 + (two ? p.i ? 1.9 : -1.9 : 0), -1.25 + Math.sin(stateT * 2 + p.i) * 0.06, -4.3, { tuck: 0.35, tilt: clamp(((_b = p.mv) == null ? void 0 : _b.steer) || 0, -1, 1) * 0.12 }), lookOf(p), COLORS[p.i], 0, { back: true });
+        const q = poseOf(p), back2 = many() ? -4.9 : -4.3;
+        if (q) drawBody(inWorld(q, c.x * 0.6 + lane(p) * (many() ? 1.75 : 3.8), -1.25 + Math.sin(stateT * 2 + p.i) * 0.06, back2, { tuck: 0.35, tilt: clamp(((_b = p.mv) == null ? void 0 : _b.steer) || 0, -1, 1) * 0.12 }), lookOf(p), COLORS[p.i], 0, { back: true });
       }
     },
     draw(T) {
@@ -8923,14 +9025,14 @@ let SECONDS = 60;
           g.globalAlpha = 1;
           ring(c.x, c.y + c.sw * 0.4, c.sw * 2.1, "#dffaff", 12);
         } else if (p.charge > 0.02) {
-          const q = mids(p), r = 22 + p.charge * 62 + Math.sin(T / 40) * 6;
+          const q = mids(p), r = (22 + p.charge * 62) * (many() ? 0.7 : 1) + Math.sin(T / 40) * 6;
           g.globalAlpha = 0.35;
           circle(q.x, q.y, r * 1.7, COLORS[p.i]);
           g.globalAlpha = 0.9;
           circle(q.x, q.y, r, COLORS[p.i]);
           circle(q.x, q.y, r * 0.6, "#fff");
           g.globalAlpha = 1;
-          if (p.charge >= 0.99) text("Pull apart!", q.x, q.y - 190, 70, "#ffe45c");
+          if (p.charge >= 0.99) text("Pull apart!", q.x, q.y - (many() ? 110 : 190), many() ? 40 : 70, "#ffe45c");
         } else for (const h of hs) {
           const x = (_a2 = h.rx) != null ? _a2 : h.x, y = (_b = h.ry) != null ? _b : h.y;
           ring(x, y, 40, COLORS[p.i], 6);
@@ -8946,7 +9048,7 @@ let SECONDS = 60;
           }
         }
         if (p.hurtT > 0) {
-          p.hurtT -= 0.03;
+          p.hurtT -= drawStep * 1.8;
           if (!calm) {
             g.globalAlpha = Math.max(0, p.hurtT) * 0.3;
             g.fillStyle = "#ff2040";
@@ -8956,15 +9058,15 @@ let SECONDS = 60;
         }
         const s = shots.filter((s2) => s2.p === p).sort((a, b) => a.fly - a.t - (b.fly - b.t))[0];
         if (s && s.fly - s.t < 1.5 && !sh) {
-          ring(c.x, c.y, 120 + (s.fly - s.t) * 240, "#ff5a66", 9);
-          text(oneHand() ? "Look out!" : "Shield!", c.x, clamp(c.y - c.sw * 1.9, 250, 800), 84, "#ff9aa5");
+          ring(c.x, c.y, (120 + (s.fly - s.t) * 240) * (many() ? 0.6 : 1), "#ff5a66", 9);
+          text(oneHand() ? "Point at the red orb!" : "Shield!", c.x, clamp(c.y - c.sw * 1.9, 250, 800), many() ? 50 : 84, "#ff9aa5");
         }
       }
       if (boss) {
         gauge(W / 2 - 300, 172, 600, boss.hp / boss.max, "#c77dff", 26);
         text("Boss", W / 2, 138, 44);
       }
-      if (note[1] > 0) fit(note[0], 285, 120, note[2]);
+      if (note2[1] > 0) fit(note2[0], 285, 120, note2[2]);
     },
     summary: (p) => `${p.kills} invaders stopped, ${p.blasts} power blasts, ${p.blocks} reflected`,
     icon(x, y, k, T) {
@@ -9013,7 +9115,7 @@ let SECONDS = 60;
     lastR = a;
     n++;
     const gold = n % 6 === 0;
-    rings.push({ k: "ring", d: gap, x: a.x, y: a.y, r: (two ? 0.92 : 1) * (gold ? R.r * 0.85 : R.r), gold });
+    rings.push({ k: "ring", d: gap, x: a.x, y: a.y, r: (many() ? 0.78 : two ? 0.92 : 1) * (gold ? R.r * 0.85 : R.r), gold });
     if (n > 3 && Math.random() < [0.2, 0.4, 0.55][lvl()]) {
       const s = Math.random() < 0.5 ? -1 : 1;
       rings.push({ k: "storm", d: gap + R.gap / 2, x: clamp(a.x + s * rnd(3.5, 6), -side(), side()), y: a.y + rnd(-1.5, 1.5), r: 1.9 });
@@ -9023,12 +9125,12 @@ let SECONDS = 60;
   var addRing = addRing2;
   const V = [17, 21, 25];
   let dist, speed, rings, gap, n, lastR, boost;
-  const rule = () => [{ gap: 34, r: 3.3, turn: 5 }, { gap: 32, r: 2.8, turn: 7 }, { gap: 30, r: 2.4, turn: 9 }][lvl()], X = 13, own = (p) => players.length > 1 ? p.i ? 5.6 : -5.6 : 0, side = () => players.length > 1 ? 7 : X;
+  const rule = () => [{ gap: 34, r: 3.3, turn: 5 }, { gap: 32, r: 2.8, turn: 7 }, { gap: 30, r: 2.4, turn: 9 }][lvl()], X = 13, own = (p) => lane(p) * (many() ? 5.4 : 11.2), side = () => many() ? 3.3 : players.length > 1 ? 7 : X;
   GAMES.push({
     id: "sky",
     title: "Sky Riders",
-    line: "Spread your arms and fly through the rings",
-    tip: () => "Tilt to turn. Arms high to climb, low to dive",
+    line: () => oneHand() ? "Lean to turn and fly through the rings" : "Spread your arms and fly through the rings",
+    tip: () => oneHand() ? "Hand high to climb, low to dive" : "Tilt to turn. Arms high to climb, low to dive",
     bg: ["#0369a1", "#0878b5"],
     tint: "#04243a55",
     stars: [[40, 75, 115], [50, 95, 150], [55, 110, 180]],
@@ -9103,7 +9205,7 @@ let SECONDS = 60;
               boost = o.gold ? 2.2 : Math.max(boost, 0.5);
               o.gold ? sfx.gold() : sfx.pad(p.chain);
               splash(a.x, a.y, o.gold ? "#ffe45c" : "#fff", 18, 1.5);
-              pop(a.x, a.y - 230, (o.gold ? "Golden ring!" : mid ? "Bullseye!" : p.chain >= 5 ? p.chain + " in a row!" : "Through!") + " +" + pts, o.gold ? "#ffe45c" : COLORS[p.i], 70);
+              pop(a.x, a.y - 230, (o.gold ? "Golden ring!" : mid ? "Bullseye!" : p.chain >= 5 ? p.chain + " in a row!" : "Through!") + " +" + pts, o.gold ? "#ffe45c" : COLORS[p.i], many() ? 44 : 70);
             }
           } else if (at < -2 && o.k === "ring") {
             o.who[p.i] = "miss";
@@ -9117,8 +9219,8 @@ let SECONDS = 60;
     },
     scene() {
       var _a2;
-      const two = players.length > 1, mx = players.reduce((a, p) => a + p.fx + own(p), 0) / players.length, my = players.reduce((a, p) => a + p.fy, 0) / players.length, wide = two ? Math.abs(players[0].fx - players[1].fx - 11.2) + Math.abs(players[0].fy - players[1].fy) : 0, c = World.cam;
-      Object.assign(c, { x: lerp(c.x, mx * 0.9, 0.12), y: lerp(c.y, my * 0.92 + 1.7, 0.12), z: lerp(c.z, 7.2 + (two ? 2 : 0) + wide * 0.3 + (two ? 2 : 0), 0.1), pitch: -0.1, yaw: 0, roll: two ? 0 : lerp(c.roll, -(players[0].bank || 0) * 0.16, 0.1), fov: 60 + clamp(speed - 20, 0, 12) * 0.9 });
+      const two = players.length > 1, mx = players.reduce((a, p) => a + p.fx + own(p), 0) / players.length, my = players.reduce((a, p) => a + p.fy, 0) / players.length, wide = two ? many() ? players.length * 1.6 : 11.2 + Math.abs(players[0].fy - players[1].fy) : 0, c = World.cam;
+      Object.assign(c, { x: ease(c.x, mx * (many() ? 0.4 : 0.9), 0.12), y: ease(c.y, my * 0.92 + 1.7, 0.12), z: ease(c.z, 7.2 + (two ? 2 : 0) + wide * 0.3 + (two ? 2 : 0), 0.1), pitch: -0.1, yaw: 0, roll: two ? 0 : lerp(c.roll, -(players[0].bank || 0) * 0.16, 0.1), fov: 60 + clamp(speed - 20, 0, 12) * 0.9 });
       const e = clamp(1 - timeLeft / SECONDS, 0, 1);
       World.sky = { top: mix3("#1f86ea", "#4a3aa8", e * e), low: mix3("#d6f1ff", "#ffb691", e * e), sun: [0.25, lerp(0.55, 0.2, e), -0.8], glow: mix3("#fff6d0", "#ffce85", e) };
       World.fog = [80, 210];
@@ -9186,7 +9288,7 @@ let SECONDS = 60;
           g.restore();
         }
       }
-      if (stateT < 6) fit(stateT < 3 ? "Arms out wide!" : "Follow the arrow to each ring", 200, 84, "#ffe45c");
+      if (stateT < 6) fit(stateT < 3 ? oneHand() ? "Lean to turn!" : "Arms out wide!" : "Follow the arrow to each ring", 200, 84, "#ffe45c");
     },
     summary: (p) => `${p.through} rings, ${p.stars} stars, best streak ${p.best}`,
     icon(x, y, k, T) {
@@ -9231,7 +9333,12 @@ let SECONDS = 60;
 let cartoon = false, drawPeople = () => {
 }, linkTip = () => "", soundTip = () => "";
 let state = "home", stateT = 0, game = null, tiles = [], timeLeft = 0, paused = false, lost = false, lastCount = 0, wantPlayers = 1, result = null, party = null, focus = -1, uiT = 0, switchT = 0, behind = [], lostT = 0, session = 0;
-const held = () => paused || lost, missing = () => !useMouse && players.some((p) => now() - p.seen > 1500), PEOPLE = ["Auto", "1 player", "2 players"];
+const held = () => paused || lost, away = (p) => !useMouse && now() - p.seen > 1500;
+const missing = () => {
+  const n = players.filter(away).length;
+  return state === "play" && many() ? n > players.length / 2 : n > 0;
+};
+const wantNow = () => wantPlayers > 2 && state === "play" && players.some(away) ? wantPlayers + 1 : wantPlayers;
 const blocked = (q) => q.needsBody && useMouse ? "Needs the camera" : q.needs3D && !(P3.ready && World.ready) ? stateT < 9 ? "Getting ready" : "Needs a newer device" : "";
 let page = 0;
 const playable = () => GAMES.filter((q) => !blocked(q)), here = () => useMouse ? 1 : save.people || players.filter((p) => now() - p.seen < 1500).length || 1;
@@ -9243,6 +9350,10 @@ function set(s) {
   settled = s !== "play";
   for (const p of players) for (const h of p.hands) h.trail = [];
 }
+const crewLine = () => {
+  const n = players.length, who = n === 1 ? "1 player" : n + " players";
+  return save.people || n === MOST ? who : others.length ? who + ". To join, raise a hand!" : who + ". Friends can join by raising a hand";
+};
 const tile = (x, y, w, h, act, face, o = {}) => ({ x, y, w, h, act, face, hold: 0, in: false, ...o });
 const label = (s, size2, w, col) => () => fit(typeof s === "string" ? s : s(), 2, size2, col, 0, w - 26);
 function hub() {
@@ -9288,7 +9399,7 @@ function hub() {
   }, { col: "#c2410c" }));
   else tiles.push(tile(...at(list.length), w, h, () => {
     const mix = (q) => q.map((q2) => [Math.random(), q2]).sort((a, b) => a[0] - b[0]).map((q2) => q2[1]), ok = playable().filter((q) => !q.noParty), order = mix([...mix(ok.filter((q) => q.big)).slice(0, 3), ...mix(ok.filter((q) => !q.big)).slice(0, 4)]);
-    party = { order, i: 0, wins: [0, 0], stars: 0 };
+    party = { order, i: 0, wins: Array(MOST).fill(0), stars: 0 };
     join(party.order[0]);
   }, (T) => {
     for (let i = 0; i < 5; i++) star(Math.cos(i * TAU / 5 + T / 1500) * 58, -26 + Math.sin(i * TAU / 5 + T / 1500) * 58, 21, COLORS.concat("#ff4f79", "#7be04a", "#fff")[i]);
@@ -9298,25 +9409,28 @@ function hub() {
     save.level = (save.level + 1) % 4;
   }]];
   if (!useMouse) row.unshift([() => "Players: " + (save.people || "Auto"), () => {
-    save.people = (save.people + 1) % 3;
+    save.people = (save.people + 1) % (MOST + 1);
   }], [() => WAYS[save.way], () => {
     save.way = (save.way + 1) % 4;
   }]);
   if (!big && !useMouse) row.unshift([() => "Adventures", turn2(0)]);
+  if (big && (save.log || []).length) row.push([() => "Report", report]);
   const bw = (all - (row.length - 1) * 18) / row.length;
   row.forEach(([s, f], i) => tiles.push(tile(W / 2 - all / 2 + bw / 2 + i * (bw + 18), 764, bw, 104, () => {
     f();
     keep();
-  }, label(s, 38, bw), { col: s() === "Adventures" ? "#1c7a45" : "#4a1f5c", stay: s() !== "Adventures" })));
+  }, label(s, 38, bw), { col: s() === "Adventures" ? "#1c7a45" : "#4a1f5c", stay: !["Adventures", "Report"].includes(s()), slow: ["Adventures", "Report"].includes(s()) ? 0.75 : 1.3 })));
 }
+let sorted = false;
 function lineUp(n) {
-  wantPlayers = useMouse ? 1 : save.people || 2;
+  wantPlayers = useMouse ? 1 : save.people || MOST;
   const first = players[0], same = players.length === n && players.every((p) => p.vb && now() - p.seen < 1500);
   if (!same) {
     players = [first];
     first.i = 0;
-    if (n > 1) players.push(player(1));
+    for (let i = 1; i < n; i++) players.push(player(i));
   }
+  sorted = same;
   for (const p of players) Object.assign(p, { score: 0, form: 0.8, best: 0, chain: 0, chainT: -1e9 });
   if (n > 1 && !same) players.forEach((p) => {
     p.vb = p.joints = null;
@@ -9325,9 +9439,12 @@ function lineUp(n) {
   switchT = 0;
 }
 function addPlayer(f) {
-  const p = player(1);
+  const p = player(players.length);
   p.vb = { x: f.x, y: f.y, sw: f.sw };
+  p.rawX = f.x;
+  p.rawY = f.y;
   p.seen = now();
+  p.at = now() - 60;
   players.push(p);
   players.sort((a, b) => a.vb.x - b.vb.x).forEach((q, i) => {
     q.i = i;
@@ -9335,9 +9452,10 @@ function addPlayer(f) {
   raisedAt = 0;
   raiser = null;
   sfx.choose();
-  speak("Player two is in!");
+  speak("Player " + players.length + " is in!");
   stateT = Math.min(stateT, 1.8);
 }
+const lineOf = (q) => typeof q.line === "function" ? q.line() : q.line;
 const J = () => game && game.coach ? 4.6 : 2.6;
 function join(q) {
   if (q) game = q;
@@ -9346,7 +9464,7 @@ function join(q) {
   SECONDS = party ? PARTY_SECONDS : game.seconds || 60;
   lineUp(here());
   music.stop();
-  speak(game.line);
+  speak(lineOf(game));
   confetti = [];
 }
 function start() {
@@ -9360,6 +9478,7 @@ function start() {
   game.begin();
   sfx.go();
   speak("Go!");
+  meter = { frames: 0, time: 0, away: 0 };
 }
 let active = 0;
 const dayKey = (back2 = 0) => {
@@ -9380,6 +9499,48 @@ function activity() {
   while (save.days[dayKey(run2)] > 30) run2++;
   return m < 1 ? "" : `${m} active ${m === 1 ? "minute" : "minutes"} today` + (run2 > 1 ? `, ${run2} days in a row` : "");
 }
+let meter = { frames: 0, time: 0, away: 0 }, entry = null;
+function note() {
+  entry = { g: game.title, n: players.length, l: LEVELS[save.level] + (save.way ? ", " + WAYS[save.way] : ""), s: players.map((p) => p.score).join(" and "), st: result.stars, d: Math.round(meter.frames / Math.max(1, meter.time)), t: Math.round(stats.fps), lag: Math.round(stats.lag), away: Math.round(meter.away), sum: game.summary(players[0]), r: 0 };
+  save.log = [...save.log || [], entry].slice(-30);
+}
+const logLines = (n) => (save.log || []).slice(-n).reverse().map((e) => [`${e.g}: ${["no vote", "FUN", "NOT FUN"][e.r]}, ${e.n === 1 ? "1 player" : e.n + " players"}, ${e.l}, score ${e.s}, ${e.st} of 3 stars`, `${e.sum}. Screen ${e.d}/s, tracking ${e.t}/s, delay ${e.lag} ms, out of view ${e.away} s`]);
+function report() {
+  set("report");
+  game = null;
+  const w = Math.min(330, W * 0.24), copy = navigator.clipboard && self.isSecureContext;
+  let said = "";
+  tiles.push(tile(W * 0.97 - w / 2, 95, w, 130, hub, label("All games", 46, w), { col: "#1c7a45" }));
+  if (copy) tiles.push(tile(W * 0.03 + w / 2, 95, w, 130, () => {
+    navigator.clipboard.writeText("Wave Arcade report\n" + logLines(30).map((l) => l.join("\n  ")).join("\n")).then(() => {
+      said = "Copied!";
+    }, () => {
+      said = "Click me with a mouse";
+    });
+  }, label(() => said || "Copy the text", 46, w), { col: "#4a1f5c", stay: true }));
+}
+function votes() {
+  if (W < 1250) return;
+  const mine = entry;
+  [[-1, 1, "Fun!", "#1c7a45"], [1, 2, "Not fun", "#9f1239"]].forEach(([s, r, say, col]) => tiles.push(tile(W / 2 + s * 455, 540, 210, 190, () => {
+    mine.r = r;
+    keep();
+    sfx.pass();
+  }, () => {
+    const on = mine.r === r;
+    g.globalAlpha *= mine.r && !on ? 0.35 : 1;
+    circle(0, -22, 48, "#ffd21f");
+    eyes(0, -28, 48);
+    g.strokeStyle = INK;
+    g.lineWidth = 6;
+    g.lineCap = "round";
+    g.beginPath();
+    if (r === 1) g.arc(0, -20, 24, 0.3, Math.PI - 0.3);
+    else g.arc(0, 14, 22, Math.PI + 0.5, -0.5);
+    g.stroke();
+    fit(on ? "Thanks!" : say, 62, 38, "#fff", 0, 190);
+  }, { col, stay: true })));
+}
 function finish() {
   var _a2;
   logTime();
@@ -9395,16 +9556,17 @@ function finish() {
   result.rest = Math.floor(before / 1200) !== Math.floor(session / 1200);
   if (!party) save.best[key] = result.best;
   save.stars[game.id] = Math.max(save.stars[game.id] || 0, stars);
+  note();
   keep();
-  const [a, b] = players;
+  const firsts = players.filter((p) => p.score === top), solo = players.length === 1;
   if (party) {
     party.stars += stars;
-    if (b && a.score !== b.score) party.wins[a.score > b.score ? 0 : 1]++;
+    if (!solo && firsts.length === 1) party.wins[firsts[0].i]++;
     party.i++;
   }
   if (result.fresh || stars === 3 || party && party.i === party.order.length) partyTime();
   if (game.noParty) speak("Looking good!");
-  else if (b) speak(a.score === b.score ? "It's a tie!" : NAMES[a.score > b.score ? 0 : 1] + " wins!");
+  else if (!solo) speak(firsts.length > 1 ? "It's a tie!" : NAMES[firsts[0].i] + " wins!");
   else speak(top + (top === 1 ? " point!" : " points!"));
 }
 const partyTime = () => confettiRain();
@@ -9412,20 +9574,21 @@ function useTiles(dt) {
   uiT += dt;
   for (const t of tiles.slice()) {
     if (t.off) continue;
-    const inside2 = players.flatMap((p) => p.hands).some((h) => fresh(h) && Math.abs(h.x - t.x) < t.w / 2 && Math.abs(h.y - t.y) < t.h / 2) && !useMouse && uiT > 0.8;
+    const inside2 = players.some((p) => p.hands.some((h, i) => fresh(h) && !resting(p, i, h) && Math.abs(h.x - t.x) < t.w / 2 && Math.abs(h.y - t.y) < t.h / 2)) && !useMouse && uiT > 0.8;
     if (inside2 && !t.in) sfx.hover();
     t.in = inside2;
-    t.hold = inside2 ? t.hold + dt / 0.75 : Math.max(0, t.hold - dt * 3);
+    t.hold = inside2 ? t.hold + dt / (t.slow || 0.75) : Math.max(0, t.hold - dt * 3);
     if (t.hold >= 1) {
       sfx.choose();
       t.hold = 0;
       t.act();
-      if (t.stay) t.hold = -0.5;
+      if (t.stay) t.hold = -1;
       return;
     }
   }
 }
 function update(dt) {
+  guide(dt);
   effects(dt);
   const gone = missing();
   lost = state === "play" && gone;
@@ -9434,15 +9597,15 @@ function update(dt) {
     const stay = players.filter((p) => now() - p.seen < 1500);
     if (lostT > 4 && !tiles.length && stay.length) {
       const w = Math.min(380, W * 0.42);
-      tiles = [tile(W / 2 - w / 2 - 14, 700, w, 200, () => {
+      tiles = [tile(W / 2 - w / 2 - 14, 770, w, 170, () => {
         var _a2;
         for (const p of players) if (!stay.includes(p)) (_a2 = game.drop) == null ? void 0 : _a2.call(game, p);
         players = stay;
-        stay[0].i = 0;
-        wantPlayers = 1;
+        if (stay.length === 1 && !party) stay[0].i = 0;
+        wantPlayers = stay.length;
         tiles = [];
         lostT = 0;
-      }, label("Play on alone", 50, w), { col: "#1c7a45" }), tile(W / 2 + w / 2 + 14, 700, w, 200, hub, label("All games", 50, w), { col: "#4a1f5c" })];
+      }, label(stay.length > 1 ? "Play on" : "Play on alone", 50, w), { col: "#1c7a45" }), tile(W / 2 + w / 2 + 14, 770, w, 170, hub, label("All games", 50, w), { col: "#4a1f5c" })];
       uiT = 0;
     }
     if (tiles.length) useTiles(dt);
@@ -9470,6 +9633,9 @@ function update(dt) {
     const f = raiser;
     players = [player(0)];
     players[0].vb = { x: f.x, y: f.y, sw: f.sw };
+    players[0].rawX = f.x;
+    players[0].rawY = f.y;
+    players[0].at = now() - 60;
     players[0].seen = now();
     raisedAt = 0;
     raiser = null;
@@ -9477,7 +9643,7 @@ function update(dt) {
   }
   if (tiles.length) useTiles(dt);
   if (state === "join") {
-    if (!useMouse && !save.people && players.length === 1 && raiser && now() - raisedAt > 350) addPlayer(raiser);
+    if (!useMouse && !save.people && players.length < MOST && raiser && now() - raisedAt > 350) addPlayer(raiser);
     if (!save.people && players.length > 1 && gone && stateT < J()) {
       switchT += dt;
       if (switchT > 4) {
@@ -9487,6 +9653,9 @@ function update(dt) {
         switchT = 0;
       }
     } else switchT = 0;
+    if (!sorted && !missing() && players.length > 1 && players.some((p, i) => i && p.vb.x < players[i - 1].vb.x)) players.sort((a, b) => a.vb.x - b.vb.x).forEach((p, i) => {
+      p.i = i;
+    });
     if (missing()) stateT = Math.min(stateT, 1.6);
     const n = 3 - Math.floor(stateT - J());
     if (stateT > J() && n !== lastCount && n > 0) {
@@ -9520,14 +9689,29 @@ function update(dt) {
       for (const [i, s, f, col] of [[-1, more ? () => "Next game: " + Math.ceil(9 - stateT) : "Play again", more ? () => join(party.order[party.i]) : () => {
         if (party) {
           party.i = 0;
-          party.wins = [0, 0];
+          party.wins = Array(MOST).fill(0);
           party.stars = 0;
           join(party.order[0]);
         } else join();
       }, game.bg[0]], [1, "All games", hub, "#4a1f5c"]]) tiles.push(tile(W / 2 + i * (w / 2 + 14), 810, w, 160, f, label(s, 46, w), { col }));
+      votes();
       uiT = 0;
     }
   }
+}
+function resetTracking() {
+  var _a2;
+  save.way = 0;
+  keep();
+  for (const p of players) {
+    p.joints = p.top = null;
+    p.hands = [hand(), hand()];
+    p.mv = freshMoves();
+    p.both = 0;
+  }
+  (_a2 = self.restartTracking) == null ? void 0 : _a2.call(self);
+  say2("Tracking restarted. Stand in the center");
+  if (paused) togglePause();
 }
 function togglePause() {
   if (state === "home") return;
@@ -9537,10 +9721,11 @@ function togglePause() {
   if (paused) {
     behind = tiles;
     const w = Math.min(360, W * 0.42);
-    tiles = [tile(W / 2 - w / 2 - 14, 640, w, 220, togglePause, label("Keep playing", 52, w), { col: "#1c7a45" }), tile(W / 2 + w / 2 + 14, 640, w, 220, () => {
+    tiles = [tile(W / 2 - w / 2 - 14, 590, w, 190, togglePause, label("Keep playing", 52, w), { col: "#1c7a45" }), tile(W / 2 + w / 2 + 14, 590, w, 190, () => {
       togglePause();
       hub();
     }, label("All games", 52, w), { col: "#4a1f5c" })];
+    if (!useMouse) tiles.push(tile(W / 2, 790, w * 2 + 28, 150, resetTracking, label("Fix tracking", 50, w * 2), { col: "#9a3412", slow: 1.2 }));
   } else {
     tiles = behind;
     behind = [];
@@ -9595,9 +9780,8 @@ function advice() {
   if (useMouse) return "";
   if (linkTip()) return linkTip();
   const p = players[0], [vw] = vid();
-  if (now() - p.seen > 1500) return "Step into view of the camera";
+  if (now() - p.seen > 1500) return "Stand in the center so the camera can see you";
   if (light < 42) return "It is dark. Turn on a light to help the camera";
-  if (p.vb.sw / vw > 0.34) return "Move back a little so your arms fit";
   if (p.vb.sw / vw < 0.035) return "Come a little closer";
   return "";
 }
@@ -9640,68 +9824,99 @@ function draw(T) {
   }
   if (state === "hub") {
     fit("Wave Arcade", 78, 92);
-    fit(tip || (useMouse ? "Click a game" : "Hold your hand over a game"), 162, 42, "#ffe45c");
+    fit(tip || (useMouse ? "Click a game" : oneHand() ? "Playing with the " + WAYS[save.way].toLowerCase() + " only. Change it below" : "Hold your hand over a game"), 162, 42, oneHand() && !tip ? "#ff9aa5" : "#ffe45c");
     if (activity()) fit(activity(), 862, 38);
     if (soundTip()) fit(soundTip(), 925, 38, "#ffe45c");
   }
   if (state === "join") {
     if (missing()) {
-      fit(two ? "Both players, step into view" : "Step into view of the camera", 430, 84);
-      if (two) fit(players.filter((p) => now() - p.seen < 1500).length + " of 2 found. Stand side by side", 540, 56, "#ffe45c");
+      fit(two ? many() ? "Everyone, step into view" : "Both players, step into view" : "Stand in the center, in view of the camera", 200, 80);
+      if (two) fit(players.filter((p) => !away(p)).length + " of " + players.length + " found. Stand side by side", 290, 54, "#ffe45c");
+      cameraMap(W / 2, 350, Math.min(760, W * 0.6));
     } else if (stateT > J()) text(clamp(3 - Math.floor(stateT - J()), 1, 3), W / 2, 480, 300);
     else if (game.coach) {
       fit((party ? "Game " + (party.i + 1) + " of " + party.order.length + ": " : "") + game.title, 95, 104);
-      fit(game.line, 190, 58);
+      fit(lineOf(game), 190, 58);
       coach(game.coach(), T);
       fit(game.tip(), 868, 48, "#ffe45c");
-      fit(two ? "2 players" : save.people ? "1 player" : others.length ? "Second player: raise a hand to join" : "1 player. A friend can raise a hand to join", 940, 42, !two && others.length ? "#7be04a" : "#fff");
+      fit(crewLine(), 940, 42, !save.people && others.length && players.length < MOST ? "#7be04a" : "#fff");
     } else {
       if (party) fit("Game " + (party.i + 1) + " of " + party.order.length, 70, 50, "#ffe45c");
       game.icon(W / 2, 290, 1.5, T);
       fit(game.title, 520, 110);
-      fit(game.line, 630, 66);
+      fit(lineOf(game), 630, 66);
       fit(game.tip(), 715, 50, "#ffe45c");
-      if (!useMouse) fit(two ? "2 players" : save.people ? "1 player" : others.length ? "Second player: raise a hand to join" : "1 player. A friend can raise a hand to join", 830, 50, !two && others.length ? "#7be04a" : "#fff");
+      if (!useMouse) fit(crewLine(), 830, 50, !save.people && others.length && players.length < MOST ? "#7be04a" : "#fff");
     }
     if (two && !missing() && !(game.coach && stateT < J())) {
       tags();
-      const [a, b] = players.map(reach);
-      if (Math.abs(a.x - b.x) < Math.max(a.sw, b.sw) * 2.6) fit("Spread out a little so you do not bump", 910, 46, "#ff9aa5");
+      const cs = players.map(reach).sort((a, b) => a.x - b.x);
+      if (cs.some((c, i) => i && c.x - cs[i - 1].x < Math.max(c.sw, cs[i - 1].sw) * (many() ? 2 : 2.6))) fit("Spread out a little so you do not bump", 910, 46, "#ff9aa5");
     }
   }
   if (state === "play") {
-    text(players[0].score, 50, 75, 110, COLORS[0], "left");
-    if (two) text(players[1].score, W - 50, 75, 110, COLORS[1], "right");
+    if (!many()) {
+      text(players[0].score, 50, 75, 110, COLORS[players[0].i], "left");
+      if (two) text(players[1].score, W - 50, 75, 110, COLORS[players[1].i], "right");
+    } else {
+      const lead = Math.max(...players.map((p) => p.score));
+      for (const p of players) {
+        const x = scoreAt(p), up = lead > 0 && p.score === lead;
+        if (away(p)) g.globalAlpha = 0.4;
+        text(p.score, x, 62, up ? 88 : 72, COLORS[p.i]);
+        if (up) star(x, 118, 13, "#ffd21f");
+        g.globalAlpha = 1;
+        if (away(p)) {
+          const k = column(p);
+          text(NAMES[p.i] + ", step into the center!", clamp(k, 260, W - 260), 860, 40, COLORS[p.i]);
+        }
+      }
+    }
     const c = Math.max(0, Math.ceil(timeLeft));
     text(c, W / 2, 68, 84, c <= 10 ? "#ff7a85" : "#fff");
-    if (two && stateT < 4) tags();
+    if (two && stateT < 4 && !game.big) tags();
     if (lost) {
       g.fillStyle = INK + "b0";
       g.fillRect(0, 0, W, H);
-      fit(two ? "Waiting for both players to be in view" : "Paused: step back into view", 430, 80);
+      fit(many() ? "Waiting for more players" : two ? NAMES[(players.find(away) || players[0]).i] + ", come back into view" : "I lost you!", 120, 92);
+      fit("Stand in the center, where the camera can see your whole body", 205, 50, "#ffe45c");
+      cameraMap(W / 2, 250, Math.min(640, W * 0.6));
     }
+  }
+  if (state === "report") {
+    fit("Your last rounds", 70, 76, "#fff", W / 2, W * 0.4);
+    fit("Take a photo of this screen to share it", 140, 40, "#ffe45c", W / 2, W * 0.4);
+    g.fillStyle = INK + "d0";
+    g.beginPath();
+    g.roundRect(W / 2 - W * 0.47, 180, W * 0.94, 740, 30);
+    g.fill();
+    logLines(8).forEach(([a, b], i) => {
+      fit(a, 226 + i * 87, 38, /NOT FUN/.test(a) ? "#ff9aa5" : /FUN/.test(a) ? "#7be04a" : "#fff", W / 2, W * 0.9);
+      fit(b, 264 + i * 87, 29, "#e9ddf5", W / 2, W * 0.9);
+    });
   }
   if (state === "over") {
     g.fillStyle = INK + "a0";
     g.fillRect(0, 0, W, H);
-    if (two) {
-      const [a, b] = players, ended = party && party.i === party.order.length, sa = ended ? party.wins[0] : a.score, sb = ended ? party.wins[1] : b.score, tie = sa === sb, w = sa > sb ? a : b;
+    if (many()) podium();
+    else if (two) {
+      const [a, b] = players, ended = party && party.i === party.order.length, sa = ended ? party.wins[a.i] : a.score, sb = ended ? party.wins[b.i] : b.score, tie = sa === sb, w = sa > sb ? a : b;
       fit(game.noParty ? "Looking good!" : tie ? ended ? "The party is a tie!" : "It's a tie!" : NAMES[w.i] + (ended ? " wins the party!" : " wins!"), 120, 130, tie ? "#fff" : COLORS[w.i]);
       players.forEach((p, i) => {
         const x = W / 2 + (i ? 1 : -1) * Math.min(330, W * 0.25);
-        text(p.score, x, 290, 190, COLORS[i]);
-        fit(game.summary(p), 415, 38, "#fff", x, W * 0.42);
+        text(p.score, x, 290, 190, COLORS[p.i]);
+        fit(game.summary(p), 415, 38, "#fff", x, Math.min(630, W * 0.47));
       });
     } else {
       fit(game.noParty ? "Looking good!" : "Time's up!", 95, 90);
-      text(players[0].score, W / 2, 255, 210, COLORS[0]);
+      text(players[0].score, W / 2, 255, 210, COLORS[players[0].i]);
       fit(game.summary(players[0]), 410, 50);
     }
     for (let i = 0; i < 3; i++) {
       const on = i < result.shown, k = on ? 1 + 0.3 * Math.max(0, 1 - (stateT - 0.6 - i * 0.45) * 4) : 1;
       star(W / 2 + (i - 1) * 140, 530, 56 * k, on ? "#ffd21f" : "#6a5575");
     }
-    fit(party ? (party.i === party.order.length ? "Party over! " : "") + (two ? `Rounds won: Yellow ${party.wins[0]}, Blue ${party.wins[1]}` : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? "New best score!" : "Best score: " + result.best, 650, 48, "#ffe45c");
+    fit(party ? (party.i === party.order.length ? "Party over! " : "") + (two ? "Rounds won: " + players.map((p) => NAMES[p.i] + " " + party.wins[p.i]).join(", ") : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? "New best score!" : "Best score: " + result.best, 650, 48, "#ffe45c");
     if (result.rest) fit("Lots of moving! Time for a drink of water?", 708, 38, "#bdf4ff");
   }
   if (paused) {
@@ -9710,15 +9925,118 @@ function draw(T) {
     fit("Paused", 300, 180);
     if (!useMouse) fit("Tip: cross your arms above your head to pause", 460, 44, "#ffe45c");
   }
+  drawGuide();
   drawTiles(T);
   if (state !== "play" && state !== "join" || paused || lost) drawHands(T);
   drawConfetti();
   if (showStats) text(`Tracking ${stats.fps.toFixed(0)} per second, ${stats.ms.toFixed(0)} ms, ${stats.mode}, delay ${stats.lag.toFixed(0)} ms, light ${light.toFixed(0)}`, 30, 975, 26, "#fff", "left");
 }
+const scoreAt = (p) => {
+  const n = players.length, i = players.indexOf(p), l = Math.ceil(n / 2), gap = Math.min(190, (W / 2 - 130) / l);
+  return i < l ? W / 2 - 150 - (l - 1 - i) * gap : W / 2 + 150 + (i - l) * gap;
+};
+function podium() {
+  const ended = party && party.i === party.order.length, val = (p) => ended ? party.wins[p.i] : p.score, list = [...players].sort((a, b) => val(b) - val(a)), top = val(list[0]), firsts = list.filter((p) => val(p) === top), gap = Math.min(330, W * 0.9 / list.length);
+  fit(game.noParty ? "Looking good!" : firsts.length > 1 ? ended ? "The party is a tie!" : "It's a tie!" : NAMES[firsts[0].i] + (ended ? " wins the party!" : " wins!"), 110, 124, firsts.length > 1 ? "#fff" : COLORS[firsts[0].i]);
+  list.forEach((p, i) => {
+    const x = W / 2 + (i - (list.length - 1) / 2) * gap, first = val(p) === top;
+    text(val(p), x, 270, first ? 165 : 120, COLORS[p.i]);
+    fit(NAMES[p.i], 375, 46, "#fff", x, gap - 16);
+    if (first && top > 0) star(x, 175, 24, "#ffd21f");
+  });
+}
+function cameraMap(x, y, w) {
+  const [vw, vh] = vid(), h = w * vh / vw, k = w / vw;
+  g.fillStyle = INK + "e0";
+  g.beginPath();
+  g.roundRect(x - w / 2, y, w, h, 22);
+  g.fill();
+  g.strokeStyle = "#fff";
+  g.lineWidth = 6;
+  g.stroke();
+  g.fillStyle = "#7be04a30";
+  g.strokeStyle = "#7be04a";
+  g.lineWidth = 5;
+  g.setLineDash([16, 12]);
+  g.beginPath();
+  g.roundRect(x - w * 0.3, y + h * 0.1, w * 0.6, h * 0.86, 18);
+  g.fill();
+  g.stroke();
+  g.setLineDash([]);
+  g.save();
+  g.beginPath();
+  g.roundRect(x - w / 2, y, w, h, 22);
+  g.clip();
+  for (const p of players) if (p.vb) {
+    const b = p.vb, a = away(p), s = Math.max(16, b.sw * k), bx = x - w / 2 + b.x * k, by = y + b.y * k;
+    g.globalAlpha = a ? 0.35 + Math.sin(now() / 160) * 0.2 : 1;
+    circle(bx, by - s * 0.72, s * 0.36, COLORS[p.i]);
+    g.fillStyle = COLORS[p.i];
+    g.beginPath();
+    g.roundRect(bx - s * 0.5, by - s * 0.2, s, s * 1.8, s * 0.3);
+    g.fill();
+    g.globalAlpha = 1;
+  }
+  g.restore();
+}
+let badFor = 0, hint = null;
+function guide(dt) {
+  if (state !== "play" || paused || lost || useMouse) {
+    badFor = 0;
+    hint = null;
+    return;
+  }
+  let found = null;
+  for (const p of players) {
+    if (away(p)) continue;
+    const q = placing(p);
+    if (q) {
+      found = [p, ...q];
+      break;
+    }
+  }
+  if (!found && !many()) {
+    for (const p of players) if (!away(p)) p.hands.forEach((h, i) => {
+      if (!armOff(i) && now() - h.t > 3e3 && !found) found = [p, `I can't see your ${i ? "right" : "left"} hand. Step back a little`, 0];
+    });
+  }
+  if (found) {
+    badFor += dt;
+    if (badFor > 1.1) hint = found;
+  } else {
+    badFor = Math.max(0, badFor - dt * 2);
+    if (!badFor) hint = null;
+  }
+}
+function drawGuide() {
+  if (hint) {
+    const [p, s, way] = hint, t = (players.length > 1 ? NAMES[p.i] + ": " : "") + s;
+    g.font = "50px Lilita, sans-serif";
+    const w = Math.min(W - 60, g.measureText(t).width + (way ? 200 : 80)), y = 830;
+    g.fillStyle = INK + "e0";
+    g.beginPath();
+    g.roundRect(W / 2 - w / 2, y - 48, w, 96, 48);
+    g.fill();
+    g.strokeStyle = COLORS[p.i];
+    g.lineWidth = 6;
+    g.stroke();
+    fit(t, y + 2, 50, "#fff", W / 2, w - (way ? 170 : 50));
+    if (way) {
+      const x = W / 2 + way * (w / 2 - 48) + Math.sin(now() / 150) * 8 * way;
+      g.fillStyle = COLORS[p.i];
+      g.beginPath();
+      g.moveTo(x + way * 26, y);
+      g.lineTo(x - way * 16, y - 28);
+      g.lineTo(x - way * 16, y + 28);
+      g.fill();
+    }
+  }
+  if (now() < notice[1]) fit(notice[0], 940, 54, "#7be04a");
+}
 function tags() {
   for (const p of players) if (p.vb) {
     const c = reach(p);
-    text(NAMES[p.i], c.x, clamp(c.y - c.sw * 1.75, 210, 900), 46, COLORS[p.i]);
+    text(NAMES[p.i], c.x, clamp(c.y - c.sw * 1.75, 210, 900), many() ? 38 : 46, COLORS[p.i]);
   }
 }
 let prev = now(), showStats = false;
@@ -9733,8 +10051,14 @@ function show3D() {
 }
 function loop() {
   requestAnimationFrame(loop);
-  const T = now(), dt = Math.min(0.05, (T - prev) / 1e3);
+  const T = now(), was = prev, dt = Math.min(0.05, (T - prev) / 1e3);
   prev = T;
+  drawStep = dt;
+  if (state === "play" && !paused) {
+    meter.frames++;
+    meter.time += (T - was) / 1e3;
+    if (lost) meter.away += dt;
+  }
   if (tracking && !useMouse) frameView(dt);
   glide(dt);
   if (!paused) update(dt);
@@ -9793,6 +10117,7 @@ addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey || e.target.tagName === "SELECT") return;
   if (k === "p") togglePause();
+  if (k === "r" && state !== "home") resetTracking();
   if (k === "g") goHub();
   if (k === "m") toggle("music");
   if (k === "f") toggleFull();
@@ -10040,7 +10365,7 @@ function heard(m) {
       a[k] = [p[i * 4], p[i * 4 + 1], p[i * 4 + 2], p[i * 4 + 3]];
     });
     return a;
-  }), t, ms: +m.ms || 0, mode: String(m.mode).slice(0, 20) + " on phone" });
+  }), tops: Array.isArray(m.tops) ? m.tops.map((c) => Array.isArray(c) && c.length === 3 && c.every(num) ? c : null) : null, t, ms: +m.ms || 0, mode: String(m.mode).slice(0, 20) + " on phone" });
   if (state === "home" && !entering) {
     entering = true;
     setTimeout(enterGame, 1200);
@@ -10048,26 +10373,28 @@ function heard(m) {
 }
 function unpackPose(buf) {
   const v = new DataView(buf);
-  if (buf.byteLength < 16 || v.getUint8(0) !== 1) return null;
-  const n = v.getUint8(1), poses = [];
-  if (n > 4 || buf.byteLength !== 16 + n * KEYS.length * 8) return null;
+  if (buf.byteLength < 16 || v.getUint8(0) > 2) return null;
+  const n = v.getUint8(1), poses = [], tops = [], old = v.getUint8(0) === 1;
+  if (n > 6 || buf.byteLength !== 16 + n * (KEYS.length * 8 + (old ? 0 : 3))) return null;
+  if (!old) for (let i = 0, o = 16 + n * KEYS.length * 8; i < n; i++, o += 3) tops.push([v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2)]);
   for (let i = 0, o = 16; i < n; i++) {
     const p = [];
     for (let k = 0; k < KEYS.length; k++, o += 8) p.push(v.getInt16(o) / 8e3, v.getInt16(o + 2) / 8e3, v.getInt16(o + 4) / 1e3, v.getInt16(o + 6) / 8e3);
     poses.push(p);
   }
-  return { t: v.getFloat64(2), size: [v.getUint16(10), v.getUint16(12)], light: v.getUint8(14), ms: v.getUint8(15) & 127, mode: v.getUint8(15) & 128 ? "GPU" : "CPU", poses };
+  return { t: v.getFloat64(2), size: [v.getUint16(10), v.getUint16(12)], light: v.getUint8(14), ms: v.getUint8(15) & 127, mode: v.getUint8(15) & 128 ? "GPU" : "CPU", poses, tops };
 }
 const num = (x) => typeof x === "number" && isFinite(x);
-const usable = (m) => num(m.t) && Array.isArray(m.size) && m.size.length === 2 && m.size.every((x) => num(x) && x > 15 && x < 9e3) && Array.isArray(m.poses) && m.poses.length < 5 && m.poses.every((p) => Array.isArray(p) && p.length === KEYS.length * 4 && p.every(num));
+const usable = (m) => num(m.t) && Array.isArray(m.size) && m.size.length === 2 && m.size.every((x) => num(x) && x > 15 && x < 9e3) && Array.isArray(m.poses) && m.poses.length < 7 && m.poses.every((p) => Array.isArray(p) && p.length === KEYS.length * 4 && p.every(num));
 setInterval(() => {
-  if (told !== wantPlayers && link.send({ n: wantPlayers, ...ping() })) told = wantPlayers;
+  if (told !== wantNow() && link.send({ n: wantNow(), ...ping() })) told = wantNow();
 }, 100);
 const health = () => ({ fps: Math.round(stats.draw || 0), lag: Math.round(stats.lag), quality: Math.round(quality * 100) });
 setInterval(() => {
   if (phones && pings.length < 8) link.send(ping());
 }, 250);
-setInterval(() => link.send({ n: wantPlayers, ...ping() }), 2e3);
+setInterval(() => link.send({ n: wantNow(), ...ping() }), 2e3);
+self.restartTracking = () => link.send({ n: wantNow(), reset: 1 });
 let entering = false;
 function enterGame() {
   if (state === "home") {
@@ -10117,7 +10444,7 @@ scenery = (t, bg) => {
     q.still = menu && !hot(i);
     if (q.still) sign += i + ",";
   });
-  const key = [bg, innerWidth, innerHeight, quality, state, sign, sign && [page, tiles.map((t2) => t2.off), save.level, save.people, save.way, JSON.stringify(save.stars)]].join();
+  const key = [bg, innerWidth, innerHeight, quality, state, sign, sign && [page, tiles.map((t2) => t2.off), save.level, save.people, save.way, (save.log || []).length > 0, JSON.stringify(save.stars)]].join();
   if (key === backKey) return;
   backKey = key;
   const k = sign ? dpr : 0.5;
@@ -10183,7 +10510,7 @@ drawPeople = (T) => {
   const coached = coaching();
   $("people").style.opacity = state === "hub" ? 0.5 : 1;
   g.globalAlpha = state === "hub" ? 0.45 : 1;
-  if (!coached && !(game && game.ownPeople && state === "play")) for (const p of players) drawPerson(p, T);
+  if (!coached && state !== "report" && !(game && game.ownPeople && state === "play")) for (const p of players) drawPerson(p, T);
   g.globalAlpha = 1;
 };
 </script></body></html>

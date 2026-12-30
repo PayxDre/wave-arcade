@@ -19,7 +19,7 @@ const LOOKS = [
 LOOKS.push({ ...LOOKS[0], name: 'Leo', who: 2 }, { ...LOOKS[1], name: 'Zoe', who: 3 }, { ...LOOKS[0], name: 'Royal', who: 1, gear: 'crown' }, { ...LOOKS[1], name: 'Royal', who: 0, gear: 'crown' });
 // Draws a player in 3D where the device can, or as a flat cartoon where it cannot
 const drawBody = (pose, look, shirt, T, o = {}) => { if (P3.ready) P3.add(pose, look, shirt, o); else drawFigure(pose, look, shirt, T, o); };
-const lookOf = p => LOOKS[(save.looks || [0, 1])[p.i] % LOOKS.length];
+const lookOf = p => LOOKS[save.looks[p.i] % LOOKS.length];
 // A pose is { sw, j: { jointNumber: {x, y} } }
 function poseOf(p) {
   if (!p.joints || !p.vb || now() - p.seen > 700) return null; const j = {}, sw = reach(p).sw; for (const i of USED) { const q = joint(p, i); if (q && q.v > .25) j[i] = q; }

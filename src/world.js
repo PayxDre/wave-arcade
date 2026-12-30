@@ -107,6 +107,8 @@ function inWorld(q, x, y, z, { back = true, phase = null, crouch = 0, tall = 1, 
   if (back) { const j = {}; for (const i in out.j) j[SWAP[i] || i] = out.j[i]; out.j = j; } return out;
 }
 const gauge = (x, y, w, k, col, h = 30) => { g.fillStyle = INK; g.beginPath(); g.roundRect(x - 8, y - 8, w + 16, h + 16, h / 2 + 8); g.fill(); if (k > 0) { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, Math.max(h, w * clamp(k, 0, 1)), h, h / 2); g.fill(); } };
+// Eases toward a value at the same speed however fast the screen is drawing
+let drawStep = 1 / 60; const ease = (a, b, k) => lerp(a, b, 1 - (1 - k) ** (drawStep * 60));
 const mix3 = (a, b, k) => { a = World.hue(a); b = World.hue(b); return [0, 1, 2].map(i => lerp(a[i], b[i], k)); };
 // Draws up to four moves on the ready screen, so nobody has to read instructions
 function coach(list, T) {

@@ -6,12 +6,12 @@ const RIVALS = [
 ];
 const CUE = { jab: ['Block!', '#35e0ff'], hook: ['Duck!', '#ffe45c'], smash: ['Dodge!', '#ff9aa5'] };
 const rule = () => [{ wind: 1.5, rest: [2.2, 3.2], hp: .8 }, { wind: 1.1, rest: [1.5, 2.5], hp: 1 }, { wind: .8, rest: [1, 1.8], hp: 1.15 }][lvl()];
-const px = p => players.length > 1 ? (p.i ? 1.05 : -1.05) : 0, STRIKE = .2;
+const px = p => lane(p) * (many() ? 1.6 : 2.1), small = () => many() ? .55 : 1, STRIKE = .2;
 function rival(p) { const r = RIVALS[p.beaten % RIVALS.length], more = 1 + Math.floor(p.beaten / RIVALS.length) * .4; p.foe = { ...r, max: r.hp * rule().hp * more, hp: r.hp * rule().hp * more, st: 'enter', t: 0, wait: 2.2, low: false, sw: 1.6, hit: 0, hx: 0, side: 1, combo: 0 }; }
 function strike(p) { // was the player doing the right thing in time?
   const f = p.foe, ok = f.safe; const a = World.at(px(p), 1.5, 0);
-  if (ok) { mark(p, true); p.dodged++; f.st = 'open'; f.t = 0; f.len = 1.9; p.chain++; p.best = Math.max(p.best, p.chain); p.score += 3; sfx.pass(); pop(a.x, 330, { jab: 'Blocked!', hook: 'Ducked!', smash: 'Dodged!' }[f.move] + ' +3', '#7be04a', 90); }
-  else { mark(p, false); f.st = 'rest'; f.t = 0; f.wait = rnd(...rule().rest); p.taken++; p.chain = 0; p.ouch = 1; p.score = Math.max(0, p.score - 4); shake = Math.max(shake, .9); sfx.boom(); pop(a.x, 420, 'Ouch! -4', '#ff5a66', 100); }
+  if (ok) { mark(p, true); p.dodged++; f.st = 'open'; f.t = 0; f.len = 1.9; p.chain++; p.best = Math.max(p.best, p.chain); p.score += 3; sfx.pass(); pop(a.x, 400, { jab: 'Blocked!', hook: 'Ducked!', smash: 'Dodged!' }[f.move] + ' +3', '#7be04a', 90 * small()); }
+  else { mark(p, false); f.st = 'rest'; f.t = 0; f.wait = rnd(...rule().rest); p.taken++; p.chain = 0; p.ouch = 1; p.score = Math.max(0, p.score - 4); shake = Math.max(shake, .9); sfx.boom(); pop(a.x, 420, 'Ouch! -4', '#ff5a66', 100 * small()); }
 }
 const defends = (p, move) => { const m = p.mv; return move === 'jab' ? m.guard || oneHand() && m.handsUp : move === 'hook' ? m.y < -.3 || sitting() && m.y < -.16 : Math.abs(m.steer) > (sitting() ? .28 : .42); };
 function pose(p) { // the rival's body for this moment, as hands around the shoulders. depth is toward the player
@@ -35,10 +35,10 @@ GAMES.push({
   punch(p, i, q) {
     const f = p.foe; if (!f) return; p.fist[i] = { t: 0, low: q.low }; if (f.st === 'down' || f.st === 'enter') { sfx.whoosh(); return; }
     const open = f.st === 'open', shut = !open && f.st !== 'wind' && (q.low === f.low), kind = q.up ? 'Uppercut' : q.side ? 'Hook' : 'Jab', a = World.at(px(p), q.low ? 1.1 : 1.62, .1); f.hx = (i ? -1 : 1) * (shut ? .25 : .8) * (q.side ? 1.3 : 1); f.back = shut ? .3 : 1;
-    if (shut) { f.hp -= 1; sfx.punch(.4); if (!f.nagged || now() - f.nagged > 1600) { f.nagged = now(); pop(a.x, 480, f.low ? 'Blocked! Go high' : 'Blocked! Go low', '#cfd6e6', 60); } return; }
+    if (shut) { f.hp -= 1; sfx.punch(.4); if (!f.nagged || now() - f.nagged > 1600) { f.nagged = now(); pop(a.x, 480, f.low ? 'Blocked! Go high' : 'Blocked! Go low', '#cfd6e6', 60 * small()); } return; }
     const n = Math.round((open ? 9 : 5) * (q.up ? 1.3 : 1) * clamp(q.power, .8, 1.3)); f.hp -= n; p.landed++; f.combo = now() - (f.comboT || 0) < 900 ? f.combo + 1 : 1; f.comboT = now(); const pts = (open ? 3 : 2) + (f.combo >= 3 ? 1 : 0); p.score += pts; sfx.punch(open ? 1.2 : 1); splash(a.x + f.hx * -40, a.y, open ? '#ffe45c' : '#fff', open ? 16 : 8, 1.1); shake = Math.max(shake, open ? .28 : .14);
-    pops = pops.filter(q => q.who !== p); pop(a.x + (i ? 210 : -210) * (players.length > 1 ? .55 : 1), 470, f.combo >= 3 ? f.combo + ' hit combo! +' + pts : kind + ' +' + pts, open ? '#ffe45c' : COLORS[p.i], f.combo >= 3 ? 78 : 58); pops[pops.length - 1].who = p; if (f.combo >= 3) sfx.combo(f.combo);
-    if (f.hp <= 0) { f.st = 'down'; f.t = 0; f.side = i ? -1 : 1; p.beaten++; const bonus = 20 + (p.beaten - 1) * 5; p.score += bonus; mark(p, true); sfx.bell(); sfx.cheer(); bigFlash(); pop(a.x, 380, 'Knockout! +' + bonus, '#ffe45c', 130); speak('Knockout!'); }
+    pops = pops.filter(q => q.who !== p); pop(a.x + (i ? 210 : -210) * (many() ? .2 : players.length > 1 ? .55 : 1), 470, f.combo >= 3 ? f.combo + ' hit combo! +' + pts : kind + ' +' + pts, open ? '#ffe45c' : COLORS[p.i], (f.combo >= 3 ? 78 : 58) * (many() ? .65 : 1)); pops[pops.length - 1].who = p; if (f.combo >= 3) sfx.combo(f.combo);
+    if (f.hp <= 0) { f.st = 'down'; f.t = 0; f.side = i ? -1 : 1; p.beaten++; const bonus = 20 + (p.beaten - 1) * 5; p.score += bonus; mark(p, true); sfx.bell(); sfx.cheer(); bigFlash(); pop(a.x, 380, 'Knockout! +' + bonus, '#ffe45c', 130 * small()); speak('Knockout!'); }
   },
   update(dt) {
     for (const p of players) {
@@ -51,9 +51,9 @@ GAMES.push({
     }
   },
   scene() {
-    const two = players.length > 1, m = players[0].mv || {}, c = World.cam; Object.assign(c, { x: lerp(c.x, two ? 0 : clamp(m.steer || 0, -1, 1) * .55, .2), y: lerp(c.y, two ? 1.6 : 1.58 + clamp(m.y || 0, -1, .5) * .42, .25), z: two ? 2.75 : 2.05, pitch: -.07, yaw: 0, roll: two ? 0 : lerp(c.roll, -clamp(m.steer || 0, -1, 1) * .05, .15), fov: 60 });
+    const two = players.length > 1, m = players[0].mv || {}, c = World.cam; Object.assign(c, { x: ease(c.x, two ? 0 : clamp(m.steer || 0, -1, 1) * .55, .2), y: ease(c.y, two ? 1.6 : 1.58 + clamp(m.y || 0, -1, .5) * .42, .25), z: many() ? .55 + players.length * .82 : two ? 2.75 : 2.05, pitch: -.07, yaw: 0, roll: two ? 0 : lerp(c.roll, -clamp(m.steer || 0, -1, 1) * .05, .15), fov: 60 });
     World.sky = { top: '#0c0720', low: '#2a1440', sun: [.2, .8, .55], glow: '#000000' }; World.fog = [9, 34]; World.look();
-    World.put('box', 0, -.1, -1, { s: [4, .1, 4], col: '#d9e2f2', alt: '#cbd6ea', mode: 3, every: 2 }); World.put('plate', 0, .012, -.8, { s: [1.5, 1, 1.5], col: '#e0394c' }); World.put('plate', 0, .02, -.8, { s: [1.3, 1, 1.3], col: '#d9e2f2' });
+    World.put('box', 0, -.1, 0, { s: [4, .1, 5], col: '#d9e2f2', alt: '#cbd6ea', mode: 3, every: 2 }); World.put('plate', 0, .012, -.8, { s: [1.5, 1, 1.5], col: '#e0394c' }); World.put('plate', 0, .02, -.8, { s: [1.3, 1, 1.3], col: '#d9e2f2' });
     for (const s of [-1, 1]) { World.put('post', s * 3.9, 0, -4.9, { s: [.13, 1.75, .13], col: s < 0 ? '#ff4f5e' : '#35a6ff' }); for (const y of [.65, 1.1, 1.55]) World.put('box', s * 3.9, y, -1, { s: [.035, .035, 3.9], col: '#ffffff' }); }
     for (const [y, col] of [[.65, '#ff4f5e'], [1.1, '#ffffff'], [1.55, '#35a6ff']]) World.put('box', 0, y, -4.9, { s: [3.9, .04, .04], col });
     for (let i = -2; i < 3; i++) World.put('crowd', i * 6.2, -.3 + Math.abs(Math.sin(stateT * 3 + i)) * .1, -8.5 - Math.abs(i) * -.4, { s: 1.15, ry: -i * .14, col: '#a99cc8' }); for (const s of [-1, 1]) World.put('crowd', s * 8.2, -.3 + Math.abs(Math.sin(stateT * 3.3 + s)) * .1, -2, { ry: -s * 1.4, s: 1.1, col: '#a99cc8' });
@@ -61,17 +61,17 @@ GAMES.push({
     for (const p of players) {
       const f = p.foe; if (!f) continue; World.shadow(px(p), -.35, .62); const [q, gloves] = pose(p); drawBody(q, LOOKS[f.look], f.shirt, 0, { gloves, deep: .13 });
       // the player's own gloves, exactly where their hands are, shooting forward on a punch
-      const cxs = reach(p), sx = two ? W * (p.i ? .75 : .25) : W / 2, k = clamp((two ? 95 : 150) / cxs.sw, .5, 1.6);
-      [15, 16].forEach((n, i) => { if (armOff(i)) return; const w = joint(p, n), z = p.fist[i], out = z.t < .26 ? Math.sin(z.t / .26 * Math.PI) : 0; if (!w || w.v < .15) return; const t = World.at(px(p), z.low ? 1.12 : 1.6, .1), side = i ? 1 : -1, x = lerp(sx + side * Math.max(two ? 62 : 95, (w.x - cxs.x) * k * side), t.x + side * 34, out * .85), y = lerp(690 + (w.y - cxs.y) * k * .9, t.y, out * .85), far = lerp(1.05, two ? 2.3 : 1.7, out), v = World.from(x, y, far); World.put('glove', ...v, { s: two ? .1 : .115, rz: clamp((sx - x) / 900, -.6, .6), ry: i ? 0 : Math.PI, rx: -.5 - out * .6, col: COLORS[p.i], front: true }); });
+      const cxs = reach(p), sx = many() ? World.at(px(p), 1, 0).x : column(p), wee = many() ? 2.1 / players.length : 1, k = clamp((two ? 95 * wee : 150) / cxs.sw, .3, 1.6);
+      [15, 16].forEach((n, i) => { if (armOff(i)) return; const w = joint(p, n), z = p.fist[i], out = z.t < .26 ? Math.sin(z.t / .26 * Math.PI) : 0; if (!w || w.v < .15) return; const t = World.at(px(p), z.low ? 1.12 : 1.6, .1), side = i ? 1 : -1, x = lerp(sx + side * Math.max(two ? 62 * wee : 95, (w.x - cxs.x) * k * side), t.x + side * 34 * wee, out * .85), y = lerp((many() ? 730 : 690) + (w.y - cxs.y) * k * .9, t.y, out * .85), far = lerp(1.05, many() ? World.cam.z : two ? 2.3 : 1.7, out), v = World.from(x, y, far); World.put('glove', ...v, { s: two ? .1 * (out > .2 && many() ? 1.2 : Math.max(.55, wee)) : .115, rz: clamp((sx - x) / 900, -.6, .6), ry: i ? 0 : Math.PI, rx: -.5 - out * .6, col: COLORS[p.i], front: true }); });
     }
   },
   draw() {
     this.scene(); const two = players.length > 1;
     for (const p of players) {
-      const f = p.foe, x = two ? W * (p.i ? .75 : .25) : W / 2, w = two ? 420 : 620; if (!f) continue; gauge(x - w / 2, 172, w, f.hp / f.max, f.hp < f.max * .3 ? '#ff5a66' : '#7be04a', 26); text(f.name, x, 138, 46);
-      if (f.st === 'wind') { const k = f.t / f.len, [s, col] = CUE[f.move]; text(s, x, 285, 125 * (1 + Math.sin(stateT * 18) * .04), col); const a = World.at(px(p), 1.45, 0); ring(a.x, a.y, 90 + (1 - k) * 230, col, 10); }
-      if (f.st === 'open') text('Hit now!', x, 285, 110 + Math.sin(stateT * 20) * 8, '#7be04a'); if (f.st === 'rest' && f.t > .35) text(f.low ? 'Hit the head!' : 'Hit the body!', x, 268, 70, '#ffffff'); if (f.st === 'enter') fit((p.beaten ? 'Next up: ' : 'First up: ') + f.name, 300, 92, '#ffe45c', x, two ? W * .46 : W * .9);
-      if (p.ouch > 0 && !calm) { const q = g.createRadialGradient(x, 500, 200, x, 500, two ? 560 : 1000); q.addColorStop(0, '#ff204000'); q.addColorStop(1, '#ff2040'); g.globalAlpha = p.ouch * .6; g.fillStyle = q; g.fillRect(two ? (p.i ? W / 2 : 0) : 0, 0, two ? W / 2 : W, H); g.globalAlpha = 1; }
+      const f = p.foe, x = many() ? World.at(px(p), 1.5, 0).x : two ? World.at(px(p), 1.5, 0).x + lane(p) * 120 : W / 2, w = many() ? Math.min(300, W / players.length - 50) : two ? 420 : 620, z = small(); if (!f) continue; gauge(x - w / 2, many() ? 182 : 172, w, f.hp / f.max, f.hp < f.max * .3 ? '#ff5a66' : '#7be04a', 26); text(f.name, x, many() ? 150 : 138, many() ? 34 : 46, two ? COLORS[p.i] : '#fff');
+      if (f.st === 'wind') { const k = f.t / f.len, [s, col] = CUE[f.move]; text(s, x, 285, z * 125 * (1 + Math.sin(stateT * 18) * .04), col); const a = World.at(px(p), 1.45, 0); ring(a.x, a.y, z * (90 + (1 - k) * 230), col, 10); }
+      if (f.st === 'open') text('Hit now!', x, 285, z * 110 + Math.sin(stateT * 20) * 8, '#7be04a'); if (f.st === 'rest' && f.t > .35) text(f.low ? 'Hit the head!' : 'Hit the body!', x, 268, many() ? 40 : 70, '#ffffff'); if (f.st === 'enter') fit((p.beaten ? 'Next up: ' : 'First up: ') + f.name, 300, 92, '#ffe45c', x, two ? W * .8 / players.length : W * .9);
+      if (p.ouch > 0 && !calm) { const q = g.createRadialGradient(x, 500, 200, x, 500, two ? 560 : 1000); q.addColorStop(0, '#ff204000'); q.addColorStop(1, '#ff2040'); g.globalAlpha = p.ouch * .6; g.fillStyle = q; g.fillRect(column(p) - W / 2 / players.length, 0, W / players.length, H); g.globalAlpha = 1; }
     }
   },
   summary: p => `${p.beaten} knocked out, ${p.landed} punches landed, ${p.dodged} dodged`,

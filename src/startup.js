@@ -1,8 +1,9 @@
 // ---- Startup for the page with its own camera ----
 const say = t => { $('msg').textContent = t; };
-Object.assign(Tracker, { want: () => wantPlayers, active: () => tracking, onPose: m => { light = Tracker.light; onPoses(m); }, onProgress: k => { if ($('go').disabled && k < 1) say('Getting ready: ' + Math.round(k * 100) + '%'); } });
+Object.assign(Tracker, { want: () => wantNow(), active: () => tracking, onPose: m => { light = Tracker.light; onPoses(m); }, onProgress: k => { if ($('go').disabled && k < 1) say('Getting ready: ' + Math.round(k * 100) + '%'); } });
 if (self.ASSETS) Tracker.load().catch(() => {});
 P3.load(async () => self.ASSETS ? Tracker.keep(ASSETS.PEOPLE[0]) : new Response(new Blob([Uint8Array.from(atob($('d-PEOPLE').textContent.trim()), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).catch(e => console.warn('Flat players instead', e));
+const restartTracking = () => { if (Tracker.up) Tracker.boot(Tracker.where).catch(e => Tracker.failed(e)); }; self.restartTracking = restartTracking;
 async function openCamera(id) {
   const track = await Tracker.camera(id ? { deviceId: { exact: id } } : { facingMode: 'user' }), cur = track.getSettings().deviceId;
   track.onended = () => { tracking = false; video.style.display = 'none'; $('home').hidden = false; $('bar').classList.remove('on'); $('go').disabled = false; music.stop(); if (paused) togglePause(); set('home'); say('The camera was disconnected. Plug it back in, then start again.'); };

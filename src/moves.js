@@ -12,7 +12,7 @@ function sense(p, t, dt) {
   b.y += (cy - b.y) * Math.min(1, dt * (young ? 6 : off > .22 ? .14 : .9)); b.x += (cx - b.x) * Math.min(1, dt * (young ? 6 : .05));
   const y0 = m.y; m.x = (cx - b.x) / sw; m.y = (b.y - cy) / sw; m.vy = lerp(m.vy, (m.y - y0) / dt, .5);
   const h1 = J[23], h2 = J[24], seen = h1.v > .5 && h2.v > .5; m.lean = lerp(m.lean, seen ? clamp((cx - (h1.x + h2.x) / 2) / sw, -1, 1) : 0, .5); m.steer = clamp(m.x + m.lean * .9, -2, 2);
-  if (m.y > .22 && m.vy > .7) m.jumped = now(); if (m.y < -.36) m.ducked = now();
+  if (m.y > lerp(.15, .23, clamp(m.run * 2.5, 0, 1)) && m.vy > .7) m.jumped = now(); if (m.y < -.31) m.ducked = now();
   const l = J[15], r = J[16], S = [J[11], J[12]], sure = l.v > .25 && r.v > .25;
   // Running on the spot shows up in the knees, the arms and the bounce of the shoulders. Use whichever is clearest
   const knees = J[25].v > .5 && J[26].v > .5 ? cadence(m.step.k ||= {}, (J[25].y - J[26].y) / sw, .13, t) : 0, swingA = sure ? cadence(m.step.a ||= {}, (l.y - r.y) / sw, .22, t) : 0; m.mid = lerp(m.mid ?? cy, cy, Math.min(1, dt * 5));

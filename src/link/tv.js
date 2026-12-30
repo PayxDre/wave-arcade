@@ -16,22 +16,23 @@ function heard(m) {
   const gap = T - m.t; offset = offset === null || gap < offset || Math.abs(gap - offset) > 3000 ? gap : offset + .02; lastPose = T;
   size = m.size; light = +m.light || 0; tracking = true; if (!phones) { phones = 1; showLink(); }
   const t = Math.min(T, m.t + (clock !== null && Math.abs(clock - offset) < 1500 ? clock : offset - 45));
-  onPoses({ poses: m.poses.map(p => { const a = []; for (let i = 0; i < 33; i++) a.push([.5, .5, 0]); KEYS.forEach((k, i) => { a[k] = [p[i * 4], p[i * 4 + 1], p[i * 4 + 2], p[i * 4 + 3]]; }); return a; }), t, ms: +m.ms || 0, mode: String(m.mode).slice(0, 20) + ' on phone' });
+  onPoses({ poses: m.poses.map(p => { const a = []; for (let i = 0; i < 33; i++) a.push([.5, .5, 0]); KEYS.forEach((k, i) => { a[k] = [p[i * 4], p[i * 4 + 1], p[i * 4 + 2], p[i * 4 + 3]]; }); return a; }), tops: Array.isArray(m.tops) ? m.tops.map(c => Array.isArray(c) && c.length === 3 && c.every(num) ? c : null) : null, t, ms: +m.ms || 0, mode: String(m.mode).slice(0, 20) + ' on phone' });
   if (state === 'home' && !entering) { entering = true; setTimeout(enterGame, 1200); }
 }
 // Compact form of a position update, about a quarter of the size of text. Must match pack() on the phone
 function unpackPose(buf) {
-  const v = new DataView(buf); if (buf.byteLength < 16 || v.getUint8(0) !== 1) return null; const n = v.getUint8(1), poses = [];
-  if (n > 4 || buf.byteLength !== 16 + n * KEYS.length * 8) return null;
+  const v = new DataView(buf); if (buf.byteLength < 16 || v.getUint8(0) > 2) return null; const n = v.getUint8(1), poses = [], tops = [], old = v.getUint8(0) === 1;
+  if (n > 6 || buf.byteLength !== 16 + n * (KEYS.length * 8 + (old ? 0 : 3))) return null; if (!old) for (let i = 0, o = 16 + n * KEYS.length * 8; i < n; i++, o += 3) tops.push([v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2)]);
   for (let i = 0, o = 16; i < n; i++) { const p = []; for (let k = 0; k < KEYS.length; k++, o += 8) p.push(v.getInt16(o) / 8000, v.getInt16(o + 2) / 8000, v.getInt16(o + 4) / 1000, v.getInt16(o + 6) / 8000); poses.push(p); }
-  return { t: v.getFloat64(2), size: [v.getUint16(10), v.getUint16(12)], light: v.getUint8(14), ms: v.getUint8(15) & 127, mode: v.getUint8(15) & 128 ? 'GPU' : 'CPU', poses };
+  return { t: v.getFloat64(2), size: [v.getUint16(10), v.getUint16(12)], light: v.getUint8(14), ms: v.getUint8(15) & 127, mode: v.getUint8(15) & 128 ? 'GPU' : 'CPU', poses, tops };
 }
 // Anything could be on the other end, so accept only well-formed positions
 const num = x => typeof x === 'number' && isFinite(x);
-const usable = m => num(m.t) && Array.isArray(m.size) && m.size.length === 2 && m.size.every(x => num(x) && x > 15 && x < 9000) && Array.isArray(m.poses) && m.poses.length < 5 && m.poses.every(p => Array.isArray(p) && p.length === KEYS.length * 4 && p.every(num));
-setInterval(() => { if (told !== wantPlayers && link.send({ n: wantPlayers, ...ping() })) told = wantPlayers; }, 100);
+const usable = m => num(m.t) && Array.isArray(m.size) && m.size.length === 2 && m.size.every(x => num(x) && x > 15 && x < 9000) && Array.isArray(m.poses) && m.poses.length < 7 && m.poses.every(p => Array.isArray(p) && p.length === KEYS.length * 4 && p.every(num));
+setInterval(() => { if (told !== wantNow() && link.send({ n: wantNow(), ...ping() })) told = wantNow(); }, 100);
 const health = () => ({ fps: Math.round(stats.draw || 0), lag: Math.round(stats.lag), quality: Math.round(quality * 100) });
-setInterval(() => { if (phones && pings.length < 8) link.send(ping()); }, 250); setInterval(() => link.send({ n: wantPlayers, ...ping() }), 2000);
+setInterval(() => { if (phones && pings.length < 8) link.send(ping()); }, 250); setInterval(() => link.send({ n: wantNow(), ...ping() }), 2000);
+self.restartTracking = () => link.send({ n: wantNow(), reset: 1 });
 let entering = false;
 function enterGame() { if (state === 'home') { $('home').hidden = true; hub(); } }
 function showLink() { $('state').textContent = phones ? 'Phone connected!' : 'Waiting for your phone'; }
@@ -53,7 +54,7 @@ scenery = (t, bg) => {
   // In menus the tiles are painted here too, except one that is being chosen
   const menu = (state === 'hub' || state === 'over') && !paused && uiT > .3, hot = i => tiles[i].in || tiles[i].hold > 0 || focus === i || state === 'over'; let sign = '';
   tiles.forEach((q, i) => { q.still = menu && !hot(i); if (q.still) sign += i + ','; });
-  const key = [bg, innerWidth, innerHeight, quality, state, sign, sign && [page, tiles.map(t => t.off), save.level, save.people, save.way, JSON.stringify(save.stars)]].join(); if (key === backKey) return; backKey = key;
+  const key = [bg, innerWidth, innerHeight, quality, state, sign, sign && [page, tiles.map(t => t.off), save.level, save.people, save.way, (save.log || []).length > 0, JSON.stringify(save.stars)]].join(); if (key === backKey) return; backKey = key;
   const k = sign ? dpr : .5; back.width = innerWidth * k; back.height = innerHeight * k; const main = g; g = back.getContext('2d'); g.setTransform(S * k, 0, 0, S * k, 0, 0); liveScenery(4, bg); if (sign) drawTiles(now(), q => q.still); g = main;
 };
 // If the TV struggles, draw at a lower resolution instead of stuttering
@@ -79,4 +80,4 @@ addEventListener('resize', () => resize());
 resize();
 
 P3.load(() => fetch(PEOPLE_URL).then(r => r.arrayBuffer())).catch(e => console.warn('Flat players instead', e));
-drawPeople = T => { const coached = coaching(); $('people').style.opacity = state === 'hub' ? .5 : 1; g.globalAlpha = state === 'hub' ? .45 : 1; if (!coached && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); g.globalAlpha = 1; };
+drawPeople = T => { const coached = coaching(); $('people').style.opacity = state === 'hub' ? .5 : 1; g.globalAlpha = state === 'hub' ? .45 : 1; if (!coached && state !== 'report' && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); g.globalAlpha = 1; };

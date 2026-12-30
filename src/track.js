@@ -41,7 +41,8 @@ const Tracker = {
     this.engine = me; const was = this.saved(); me.send({ files: this.files, prefer: was.where === where ? was.delegate : '' }); await up; this.busy = false; this.up = true;
   },
   // Players far from the camera are only a few pixels tall, so send a bigger picture if there is time for it
-  sharpen({ poses, ms, mode }) {
+  sharpen({ poses, ms, mode, group }) {
+    if (group) { this.side = 1280; this.small = .99; return; }
     if (!poses.length) return; const p = poses[0], far = Math.hypot(p[11][0] - p[23][0], p[11][1] - p[23][1]) < .24; this.slow = (this.slow || ms) * .95 + ms * .05;
     this.small = clamp01(this.small + (far && mode.startsWith('GPU') && this.slow < 16 ? .02 : -.02)); if (this.small === 1) this.side = 1120; else if (this.small === 0) this.side = 640;
   },

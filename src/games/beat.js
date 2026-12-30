@@ -38,7 +38,7 @@ GAMES.push({
       const k = clamp((o.beat - B) / AHEAD, 0, 1); g.globalAlpha = clamp((1 - k) * 4, 0, 1);
       circle(x, y, 78, INK + 'aa'); circle(x, y, 66 * (1 - k * .55), col); ring(x, y, 78, '#fff', 8); ring(x, y, 78 + k * 170, players.length > 1 ? COLORS[o.p.i] : col, 10); g.globalAlpha = 1;
     }
-    for (const p of players) if (p.chain >= 10) { text('x' + Math.min(3, 1 + Math.floor(p.chain / 10)), p.i ? W - 50 : 50, 175, 66 + pulse * 12, COLORS[p.i], p.i ? 'right' : 'left'); }
+    for (const p of players) if (p.chain >= 10) { text('x' + Math.min(3, 1 + Math.floor(p.chain / 10)), many() ? scoreAt(p) : p === players[0] ? 50 : W - 50, many() ? 150 : 175, (many() ? 44 : 66) + pulse * 12, COLORS[p.i], many() ? 'center' : p === players[0] ? 'left' : 'right'); }
   },
   summary: p => p.hits + ' of ' + p.notes + ' beats, longest streak ' + p.best,
   icon(x, y, k, T) { const q = (T / 900) % 1; [[-62, 26, 0], [62, 26, 3], [0, -52, 5]].forEach(([dx, dy, c], i) => { circle(x + dx * k, y + dy * k, 40 * k, LANE[c]); ring(x + dx * k, y + dy * k, 40 * k, '#fff', 6 * k); if (i === Math.floor(T / 900) % 3) ring(x + dx * k, y + dy * k, (40 + (1 - q) * 36) * k, '#fff', 5 * k); }); },

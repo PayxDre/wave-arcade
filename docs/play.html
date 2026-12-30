@@ -34,10 +34,10 @@ function createTracker(post, load) {
   const inPage = typeof document !== 'undefined';
   let api, files, lm = null, mode = '', want = 1, current = 1, last = 0, prefer = '', since = 0, tried = false, slow = 0; const recent = [];
   const middle = a => [...a].sort((x, y) => x - y)[a.length >> 1];
-  async function make(delegate, which = 'MODEL') {
+  async function make(delegate, which = 'MODEL', still = false) {
     // The engine consumes these URLs while loading, so make fresh ones each time
     const fileset = { wasmLoaderPath: URL.createObjectURL(new Blob([files.LOADER], { type: 'text/javascript' })), wasmBinaryPath: URL.createObjectURL(new Blob([files.WASM], { type: 'application/wasm' })) };
-    return api.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetBuffer: new Uint8Array(files[which].slice(0)), delegate }, runningMode: 'VIDEO', numPoses: want, ...(inPage ? { canvas: document.createElement('canvas') } : {}), minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 });
+    return api.PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetBuffer: new Uint8Array(files[which].slice(0)), delegate }, runningMode: still ? 'IMAGE' : 'VIDEO', numPoses: still ? 1 : Math.min(2, want), ...(inPage ? { canvas: document.createElement('canvas') } : {}), minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 });
   }
   const run = (l, img, t) => { last = Math.max(last + 1, t); return l.detectForVideo(img, last); };
   const time = (l, img) => { const ts = []; for (let i = 0; i < 5; i++) { const a = performance.now(); run(l, img, last + 33).close?.(); if (i > 1) ts.push(performance.now() - a); } return middle(ts); };
@@ -59,6 +59,46 @@ function createTracker(post, load) {
       tried = true; post({ wait: 1 }); try { const full = await make('GPU', 'FULL'); if (time(full, img) < 15) { lm.close(); lm = full; mode = 'GPU, high detail'; recent.length = 0; } else full.close(); } catch (e) { console.warn('High detail tracking unavailable', e); } }
     else if (mode === 'GPU, high detail' && recent.length === 40 && middle(recent) > 24 && ++slow > 60) { lm.close(); lm = await make('GPU'); mode = 'GPU'; recent.length = 0; } // the phone got hot: step back down
   }
+  // ---- Three or more people. The normal engine shrinks the whole picture, so a group becomes tiny and people get missed.
+  // Instead, look closely at each person in turn, and use spare time to scout the picture for anyone new ----
+  let one = null, folk = [], beat = 0, pad = null, px = null, dab = null, dx = null; const board = (w, h) => { if (inPage) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; } return new OffscreenCanvas(w, h); };
+  const SIDE = 288;
+  function closeUp(img, x, y, L, hide) { // one square of the picture, with other people painted over. Returns the clearest person in it
+    if (!pad) { pad = board(SIDE, SIDE); px = pad.getContext('2d'); } const k = SIDE / L; px.fillStyle = '#808080'; px.fillRect(0, 0, SIDE, SIDE); px.drawImage(img, -x * k, -y * k, img.width * k, img.height * k);
+    px.fillStyle = '#808080'; for (const [a, b, c, d] of hide) if (c > a) px.fillRect((a - x) * k, (b - y) * k, (c - a) * k, (d - b) * k);
+    const r = one.detect(pad), q = r.landmarks[0]; if (!q) { r.close?.(); return null; } const p = q.map(q => [(x + q.x * L) / img.width, (y + q.y * L) / img.height, q.visibility ?? 1, (q.z || 0) * L / img.width]); r.close?.(); return p;
+  }
+  function measure(p, img) { // where a body is, in pixels
+    const W = img.width, H = img.height, a = p[11], b = p[12], h1 = p[23], h2 = p[24], x = (a[0] + b[0]) / 2 * W, y = (a[1] + b[1]) / 2 * H, torso = Math.min(h1[2], h2[2]) > .5 ? Math.hypot((h1[0] + h2[0]) / 2 * W - x, (h1[1] + h2[1]) / 2 * H - y) * .62 : 0;
+    return { x, y, sw: Math.max(6, Math.hypot((a[0] - b[0]) * W, (a[1] - b[1]) * H), torso), sure: Math.min(a[2], b[2]) };
+  }
+  const cover = (o, me) => { // the box to paint over a neighbour, leaving this person's own middle alone
+    let a = o.x - o.sw * .95, c = o.x + o.sw * .95; if (me) { if (o.x > me.x) a = Math.max(a, me.x + me.sw * .75, (me.x + o.x) / 2); else c = Math.min(c, me.x - me.sw * .75, (me.x + o.x) / 2); } return [a, o.y - o.sw * 1.35, c, o.y + o.sw * 3.9]; };
+  function crowd(img, want) {
+    const W = img.width, H = img.height, t0 = performance.now(), few = Math.max(1, Math.min(folk.length, Math.floor(48 / each))), turn = []; beat++;
+    // On a slower device, take turns: each picture is used for only some of the players, so nobody's position is old
+    for (let i = 0; i < few && folk.length; i++) turn.push(folk[(next + i) % folk.length]); next += few;
+    for (const f of turn) {
+      const X = f.x + f.vx, Y = f.y + f.vy, L = f.sw * 5.6, q = closeUp(img, X - L / 2, Y - L * .27, L, folk.filter(o => o !== f && Math.abs(o.x - X) < L).map(o => cover(o, f))), m = q && measure(q, img);
+      if (m && m.sure > .5 && m.sw > f.sw * .5 && m.sw < f.sw * 1.7 && Math.hypot(m.x - X, m.y - Y) < f.sw * 1.1) { f.next = { ...m, q }; } else f.next = null;
+    }
+    // If two close-ups found the same person, the one it fits best keeps it
+    if (turn.length) each = each * .8 + (performance.now() - t0) / turn.length * .2;
+    for (const f of turn) for (const o of turn) if (f !== o && f.next && o.next && Math.hypot(f.next.x - o.next.x, f.next.y - o.next.y) < Math.min(f.sw, o.sw) * .45) { const e = z => Math.hypot(z.next.x - z.x - z.vx, z.next.y - z.y - z.vy) / z.sw + Math.abs(Math.log(z.next.sw / z.sw)); if (e(f) > e(o)) f.next = null; else o.next = null; }
+    for (const f of turn) { const n = f.next; if (n) { const c = v => Math.max(-f.sw, Math.min(f.sw, v)); f.vx = f.vx * .5 + c(n.x - f.x) * .5; f.vy = f.vy * .5 + c(n.y - f.y) * .5; f.x = n.x; f.y = n.y; f.sw = f.sw * .8 + n.sw * .2; f.q = n.q; f.miss = 0; f.hits++; } else { f.miss++; f.x += f.vx; f.y += f.vy; f.vx *= .7; f.vy *= .7; } }
+    folk = folk.filter(f => f.miss < (f.hits > 5 ? 9 : 2));
+    if (folk.length < want) for (let i = 0; i < (each > 24 ? 1 : 2); i++) { // scout: big squares side by side, then smaller ones for people farther away
+      const n = Math.ceil(W / H * 2), m = Math.ceil(W / H * 3.2), k = scan++ % (n + m), big = k < n, L = big ? H * 1.02 : H * .62, j = big ? k : (k - n) * 2 % m, x = big ? (W - L) * j / (n - 1) : (W - L) * j / (m - 1), y = big ? 0 : H * (scan % (2 * (n + m)) < n + m ? .12 : .34), q = closeUp(img, x, y, L, folk.map(o => cover(o))), b = q && measure(q, img);
+      if (b && b.sure > .6 && b.sw > W * .012 && b.x > x + L * .06 && b.x < x + L * .94 && !folk.some(o => Math.hypot(o.x - b.x, o.y - b.y) < Math.max(o.sw, b.sw) * .9)) folk.push({ ...b, q, vx: 0, vy: 0, miss: 0, hits: 1 }); if (folk.length >= want) break;
+    }
+    return [...turn, ...folk.filter(f => !turn.includes(f) && f.hits === 1)].filter(f => f.miss === 0 && f.hits > 1).map(f => f.q);
+  }
+  let away = 0, blank = 0, scan = 0, next = 0, each = 12;
+  // The colour of each person's top helps tell players apart when they cross
+  function shirt(img, p) {
+    if (!dab) { dab = board(6, 6); dx = dab.getContext('2d', { willReadFrequently: true }); } const W = img.width, H = img.height, xs = [p[11], p[12], p[23], p[24]].map(q => q[0] * W), ys = [p[11], p[12], p[23], p[24]].map(q => q[1] * H), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), w = Math.max(4, (x1 - x0) * .6), h = Math.max(4, (y1 - y0) * .6);
+    try { dx.drawImage(img, (x0 + x1 - w) / 2, (y0 + y1 - h) / 2, w, h, 0, 0, 6, 6); const d = dx.getImageData(0, 0, 6, 6).data, c = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) c[k] += d[i + k] / 36; return c.map(Math.round); } catch { return null; }
+  }
   return async data => {
     try {
       if (data.files) {
@@ -70,9 +110,11 @@ function createTracker(post, load) {
       }
       if (data.bmp) {
         want = data.n; if (!lm) { current = want; await choose(data.bmp); since = performance.now(); }
-        if (want !== current) { current = want; await lm.setOptions({ numPoses: want }); recent.length = 0; }
-        const a = performance.now(), r = run(lm, data.bmp, data.t), ms = performance.now() - a, poses = r.landmarks.map(p => p.map(q => [q.x, q.y, q.visibility ?? 1, q.z || 0])); r.close?.();
-        post({ poses, t: data.t, ms, mode }); await upgrade(ms, data.bmp); data.bmp.close?.(); post({ free: 1 });
+        if (!want) want = 1; const group = want > 2 || away > 0; if (want !== current) { if (!group && Math.min(2, current) !== want) { await lm.setOptions({ numPoses: want }); recent.length = 0; } if (!group) folk = []; current = want; }
+        if (group && !one) { post({ wait: 1 }); one = await make(mode.slice(0, 3), 'MODEL', true); }
+        const a = performance.now(), r = group ? null : run(lm, data.bmp, data.t), poses = group ? crowd(data.bmp, want) : r.landmarks.map(p => p.map(q => [q.x, q.y, q.visibility ?? 1, q.z || 0])), ms = performance.now() - a; r?.close?.();
+        post({ poses, tops: want > 1 ? poses.map(p => shirt(data.bmp, p)) : [], t: data.t, ms, mode, group }); if (!group) await upgrade(ms, data.bmp); // Nobody found for a while: they may be too far off for the quick way, so look closer
+        if (want < 3) { if (!group) { blank = poses.length ? 0 : blank + 1; if (blank > 5) { away = 1; blank = 0; } } else { const near = folk.some(f => f.sw > data.bmp.width * .072); away = !folk.length ? (away > 90 ? 0 : away + 1) : near ? (away > 40 ? 0 : away + 1) : 1; if (!away) folk = []; } } data.bmp.close?.(); post({ free: 1 });
       }
     } catch (e) { data.bmp?.close?.(); post({ error: String(e?.message || e) }); }
   };
@@ -91,11 +133,12 @@ const $ = id => document.getElementById(id), video = $('v'), canvas = $('c');
 let g = canvas.getContext('2d');
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const pick = a => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a + (b - a) * k, now = () => performance.now();
-const COLORS = ['#ffd21f', '#35e0ff'], NAMES = ['Yellow', 'Blue'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
+const MOST = 5, COLORS = ['#ffd21f', '#35e0ff', '#ff6fae', '#7be04a', '#ff8f2e'], NAMES = ['Yellow', 'Blue', 'Pink', 'Green', 'Orange'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
 
 // ---- Saved settings and best scores ----
-let save = { level: 3, way: 0, skill: {}, people: 0, looks: [0, 1], days: {}, music: true, sound: true, best: {}, stars: {} };
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [0, 1, 8, 9, 10], days: {}, music: true, sound: true, best: {}, stars: {} };
 try { save = { ...save, ...JSON.parse(localStorage.waveArcade || '{}') }; } catch {}
+while (save.looks.length < MOST) save.looks.push([0, 1, 8, 9, 10][save.looks.length]);
 const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } catch {} };
 
 // ---- Fitting the game to the player ----
@@ -224,13 +267,22 @@ let players = [player(0)], useMouse = false, tracking = false, view = { x: 0, y:
 let others = [], raisedAt = 0, raiser = null, sceneLag = .02;
 let stats = { ms: 0, fps: 0, lag: 0, mode: '', last: 0 }, light = 255, settled = true;
 const fresh = h => now() - h.t < 260;
+let notice = ['', 0]; const say2 = (s, ms = 3500) => { notice = [s, now() + ms]; }; // a short message along the bottom
+// A hand hanging at the player's side is resting, not choosing
+const resting = (p, i, h) => { const s = joint(p, 11 + i), w = reach(p).sw; return !useMouse && s && h.y > s.y + w && Math.abs(h.x - s.x) < w * .32; };
+// What would help the camera see this player better, and which way to move (-1 left, 1 right)
+function placing(p) {
+  if (useMouse || !p.vb) return null; const [vw, vh] = vid(), b = p.vb, room = players.length > 1 ? .75 : 1.25;
+  if (b.x - b.sw * room < 0) return ['Move right, toward the center', 1]; if (b.x + b.sw * room > vw) return ['Move left, toward the center', -1];
+  if (players.length < 3 && b.sw / vw > .3 || b.y - b.sw * .95 < 0) return ['Step back a little', 0]; if (b.y + b.sw * .9 > vh) return ['Step back, or tilt the camera down', 0]; return null;
+}
 
 // Zooms the camera picture in on the players, so distant players can still reach everything.
 function frameView(dt) {
   const [vw, vh] = vid(); if (!vw) return;
   const base = Math.max(W / vw, H / vh), live = players.filter(p => p.vb && now() - p.seen < 3000);
   let s = base, cx = vw / 2, cy = vh / 2;
-  if (live.length === players.length) {
+  if (live.length === players.length || players.length > 2 && live.length) {
     const x0 = Math.min(...live.map(p => p.vb.x - p.vb.sw * 2.7)), x1 = Math.max(...live.map(p => p.vb.x + p.vb.sw * 2.7));
     const y0 = Math.min(...live.map(p => p.vb.y - p.vb.sw * 2.5)), y1 = Math.max(...live.map(p => p.vb.y + p.vb.sw * 1.7));
     s = clamp(Math.min(W / (x1 - x0), H / (y1 - y0)), base, base * 2.6); cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
@@ -245,31 +297,37 @@ function frameView(dt) {
 const toWorld = (x, y) => [(x - view.x) * view.s, (y - view.y) * view.s];
 const USED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 
-function onPoses({ poses, t, ms, mode }) {
+function onPoses({ poses, tops, t, ms, mode }) {
   const T = now(), [vw, vh] = vid(); if (!vw || !view.s) return;
   stats.fps += ((1000 / Math.max(1, T - stats.last)) - stats.fps) * .1; stats.last = T; stats.ms = ms; stats.mode = mode; stats.lag += (T - t - stats.lag) * .1;
-  const found = poses.map(p => {
+  const found = poses.map((p, n) => {
     const q = i => [(1 - p[i][0]) * vw, p[i][1] * vh, p[i][2], (p[i][3] || 0) * vw], a = q(11), b = q(12), h1 = q(23), h2 = q(24), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
     const torso = Math.min(h1[2], h2[2]) > .6 ? Math.hypot((h1[0] + h2[0]) / 2 - x, (h1[1] + h2[1]) / 2 - y) * .62 : 0;
-    return { x, y, sw: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]), torso), q };
+    return { x, y, sw: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]), torso), q, top: tops && tops[n] || null };
   });
   // Drop doubles of the same person
   const uniq = found.filter((f, i) => !found.slice(0, i).some(o => Math.hypot(o.x - f.x, o.y - f.y) < Math.min(o.sw, f.sw) * .6));
-  // Keep each player attached to the same body: match by closest expected position
-  const free = new Set(uniq), pairs = [], got = new Map();
-  for (const p of players) if (p.vb && T - p.seen < 2500) for (const f of uniq) pairs.push([Math.hypot(p.vb.x + p.vx - f.x, p.vb.y - f.y) / f.sw, p, f]);
-  for (const [d, p, f] of pairs.sort((a, b) => a[0] - b[0])) if (d < 4 && f.sw < p.vb.sw * 1.9 && f.sw > p.vb.sw * .5 && !got.has(p) && free.has(f)) { got.set(p, f); free.delete(f); }
-  const waiting = players.filter(p => !got.has(p)), rest = [...free].sort((a, b) => b.sw - a.sw).slice(0, waiting.length);
-  if (players.length === 2 && waiting.length === 2) rest.sort((a, b) => a.x - b.x);
-  rest.forEach((f, i) => { if (!waiting[i].vb || T - waiting[i].seen > 600) got.set(waiting[i], f); });
+  // Keep each player attached to the same body. Where they should be by now, their size and the colour of their top all count,
+  // and the best fit for everyone together wins, so players keep their identity when they cross or hide behind each other
+  const free = new Set(uniq), got = new Map(), known = players.filter(p => p.vb), fits = known.map(p => {
+    const gap = Math.min(4, Math.max(0, (t - (p.at || t)) / 1000)), k = Math.min(gap, .35), X = (p.rawX ?? p.vb.x) + (p.sx || 0) * k, Y = (p.rawY ?? p.vb.y) + (p.sy || 0) * k * .5;
+    return uniq.map(f => { const d = Math.hypot(X - f.x, Y - f.y) / f.sw, z = f.sw / p.vb.sw; if (d > 2.6 + gap * 5 || z > 1.9 || z < .5) return 99; const c = p.top && f.top ? clamp((Math.hypot(...p.top.map((v, i) => v - f.top[i])) - 22) / 90, 0, 1.4) : .3; return d + Math.abs(Math.log(z)) * 1.2 + c * 2.2; });
+  });
+  let best = 1e9, plan = []; const tryAll = (i, sum, used, pick) => { if (sum >= best) return; if (i === known.length) { best = sum; plan = pick.slice(); return; } fits[i].forEach((c, j) => { if (c < 90 && !used.has(j)) { used.add(j); pick.push(j); tryAll(i + 1, sum + c, used, pick); pick.pop(); used.delete(j); } }); pick.push(-1); tryAll(i + 1, sum + 9, used, pick); pick.pop(); };
+  tryAll(0, 0, new Set(), []); plan.forEach((j, i) => { if (j >= 0) { got.set(known[i], uniq[j]); free.delete(uniq[j]); } });
+  // Anyone not placed yet takes a body nobody has claimed, left to right
+  const waiting = players.filter(p => !got.has(p) && (!p.vb || T - p.seen > (players.length > 2 ? 2500 : 600))), rest = [...free].sort((a, b) => b.sw - a.sw).slice(0, waiting.length).sort((a, b) => a.x - b.x);
+  rest.forEach((f, i) => { if (state !== 'play' || !waiting[i].vb || !f.top || !waiting[i].top || Math.hypot(...f.top.map((v, k) => v - waiting[i].top[k])) < 90) { got.set(waiting[i], f); free.delete(f); } });
   // Someone else in view can join, or take over the menu, by raising a hand. People just watching are ignored
   others = [...free].filter(f => ![...got.values()].includes(f)); const up = others.find(f => { const n = f.q(0), h = [f.q(15), f.q(16)]; return h.some(w => w[2] > .5 && w[1] < n[1] - f.sw * .15); });
   raisedAt = up ? raisedAt || T : 0; raiser = up || null;
   for (const [p, f] of got) {
     if (t <= (p.at || -1e9) && t > p.at - 3000) continue; // an old position that arrived late
-    const recent = T - p.seen < 600, old = recent && p.vb, dt = clamp((t - (p.at || 0)) / 1000, .005, .1); p.at = t;
+    const recent = T - p.seen < 600, old = recent && p.vb, dt = clamp((t - (p.at || 0)) / 1000, .005, .1), real = clamp((t - (p.at || 0)) / 1000, .01, .6), near = 1 - Math.exp(-real * 21); p.at = t;
     p.vx = old ? (f.x - old.x) * .5 : 0;
-    p.vb = { x: old ? lerp(old.x, f.x, .5) : f.x, y: old ? lerp(old.y, f.y, .5) : f.y, sw: old ? lerp(old.sw, f.sw, .08) : f.sw }; p.seen = T;
+    p.sx = old ? lerp(p.sx || 0, clamp((f.x - (p.rawX ?? old.x)) / real, -9 * f.sw, 9 * f.sw), Math.max(.3, near * .8)) : 0; p.sy = old ? lerp(p.sy || 0, clamp((f.y - (p.rawY ?? old.y)) / real, -9 * f.sw, 9 * f.sw), Math.max(.3, near * .8)) : 0; p.rawX = f.x; p.rawY = f.y;
+    if (f.top && (!p.top || !uniq.some(o => o !== f && Math.abs(o.x - f.x) < (o.sw + f.sw) * .75) && !players.some(o => o !== p && o.vb && Math.abs(o.vb.x - f.x) < (o.vb.sw + f.sw) * .75))) p.top = p.top ? p.top.map((v, i) => lerp(v, f.top[i], .06)) : f.top; // learn the colour only while standing clear of others
+    p.vb = { x: old ? lerp(old.x, f.x, near) : f.x, y: old ? lerp(old.y, f.y, near) : f.y, sw: old ? lerp(old.sw, f.sw, .08) : f.sw }; p.seen = T;
     if (!recent || !p.joints) p.joints = {};
     for (const i of USED) { const j = p.joints[i] ||= { fx: new Smooth(p.vb.sw / 100), fy: new Smooth(p.vb.sw / 100), sp: 0 }, [x, y, v, z] = f.q(i), ox = j.x, oy = j.y; j.x = j.fx.next(x, dt); j.y = j.fy.next(y, dt); j.v = v; j.rz = z; j.z = lerp(j.z || 0, z, .3); if (ox !== undefined) j.sp = lerp(j.sp, Math.hypot(j.x - ox, j.y - oy) / dt, .35); }
     let e = 0, n = 0; for (const i of [0, 11, 12, 13, 14, 15, 16]) { const j = p.joints[i]; if (j.v > .35) { e += Math.min(12, j.sp / p.vb.sw); n++; } } p.energy = lerp(p.energy || 0, n ? e / n : 0, .4);
@@ -277,7 +335,8 @@ function onPoses({ poses, t, ms, mode }) {
     const l = p.joints[15], r = p.joints[16], top = p.joints[0]; p.cross = l.v > .4 && r.v > .4 && l.x > r.x + p.vb.sw * .12 && Math.max(l.y, r.y) < top.y - p.vb.sw * .15 ? p.cross || T : 0;
     if (p.mv && !recent) p.mv.gap = true; sense(p, t, dt);
     [[15, 19], [16, 20]].forEach(([w, n], i) => {
-      if (armOff(i)) return;
+      if (armOff(i)) { // set to one hand, but the other one is clearly playing too: the setting must be a mistake
+        const j = p.joints[w]; if (j.v > .6 && j.y < p.joints[11 + i].y + p.vb.sw * .5 && j.sp > p.vb.sw * 1.6) { p.both = (p.both || 0) + dt; if (p.both > 1.6) { p.both = 0; save.way = 0; keep(); say2('Both hands are on'); } } return; }
       const a = f.q(w), b = f.q(n), known = t - p.hands[i].t < 150; // fast swings blur, so trust a hand we already had
       if (a[2] < (known ? .2 : .45) || a[0] < -.02 * vw || a[0] > 1.02 * vw || a[1] < -.02 * vh || a[1] > 1.02 * vh) return;
       moveHand(p, i, ...toWorld(a[0] * .4 + b[0] * .6, a[1] * .4 + b[1] * .6), t);
@@ -297,15 +356,20 @@ function moveHand(p, i, rx, ry, t) {
   if (ok && state === 'play' && !held()) game.hand?.(p, h, x0, y0, h.x + h.vx * lead, h.y + h.vy * lead, fast);
 }
 const sliceSpeed = p => [1.7, 2.5, 3][lvl()] * clamp(useMouse ? 260 : reach(p).sw, 110, 330) * (sitting() || oneHand() ? .8 : 1);
+// Players side by side: their place in the row, and the middle of their share of the screen
+const lane = p => Math.max(0, players.indexOf(p)) - (players.length - 1) / 2, column = p => W * (.5 + lane(p) / players.length), many = () => players.length > 2;
 function reach(p) { // the player's shoulder centre and shoulder width, in world units
-  if (useMouse || !p.vb) return { x: W * (players.length > 1 ? (p.i ? .72 : .28) : .5), y: 560, sw: Math.min(230, W / 7) };
+  if (useMouse || !p.vb) return { x: column(p), y: 560, sw: Math.min(230, W / 7) };
   const [x, y] = toWorld(p.vb.x, p.vb.y); return { x, y, sw: p.vb.sw * view.s };
 }
 // A spot beside the player's body, kept on screen and on their own side
 function spot(p, dx, dy, edge = 110) {
   const c = reach(p); let a = edge, b = W - edge;
   if (sitting()) { dx = clamp(dx, -1.4, 1.4); dy = Math.max(dy, -1.25); } else if (save.way === 2 && dx > .6 || save.way === 3 && dx < -.6) dx = -dx; // keep targets where this player can reach
-  if (players.length > 1) { const mid = clamp((reach(players[0]).x + reach(players[1]).x) / 2, W * .3, W * .7), left = c.x < mid; if (left) b = mid - 20; else a = mid + 20; }
+  if (players.length > 1) { // stay between the neighbours
+    let l = -1e9, r = 1e9; for (const q of players) if (q !== p) { const x = reach(q).x; if (x < c.x || x === c.x && q.i < p.i) l = Math.max(l, x); else r = Math.min(r, x); }
+    if (l > -1e9) a = Math.max(a, clamp((l + c.x) / 2, W * .1, W * .9) + 20); if (r < 1e9) b = Math.min(b, clamp((r + c.x) / 2, W * .1, W * .9) - 20); if (b < a) a = b = (a + b) / 2;
+  }
   return [clamp(c.x + dx * c.sw, a, b), clamp(c.y + dy * c.sw, 210, 890)];
 }
 function joint(p, i) { const j = p.joints?.[i]; if (!j) return null; const [x, y] = j.rx === undefined ? toWorld(j.x, j.y) : toWorld(j.rx, j.ry); return { x, y, v: j.v, z: (j.z || 0) * view.s }; }
@@ -635,6 +699,8 @@ function inWorld(q, x, y, z, { back = true, phase = null, crouch = 0, tall = 1, 
   if (back) { const j = {}; for (const i in out.j) j[SWAP[i] || i] = out.j[i]; out.j = j; } return out;
 }
 const gauge = (x, y, w, k, col, h = 30) => { g.fillStyle = INK; g.beginPath(); g.roundRect(x - 8, y - 8, w + 16, h + 16, h / 2 + 8); g.fill(); if (k > 0) { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, Math.max(h, w * clamp(k, 0, 1)), h, h / 2); g.fill(); } };
+// Eases toward a value at the same speed however fast the screen is drawing
+let drawStep = 1 / 60; const ease = (a, b, k) => lerp(a, b, 1 - (1 - k) ** (drawStep * 60));
 const mix3 = (a, b, k) => { a = World.hue(a); b = World.hue(b); return [0, 1, 2].map(i => lerp(a[i], b[i], k)); };
 // Draws up to four moves on the ready screen, so nobody has to read instructions
 function coach(list, T) {
@@ -656,7 +722,7 @@ function sense(p, t, dt) {
   b.y += (cy - b.y) * Math.min(1, dt * (young ? 6 : off > .22 ? .14 : .9)); b.x += (cx - b.x) * Math.min(1, dt * (young ? 6 : .05));
   const y0 = m.y; m.x = (cx - b.x) / sw; m.y = (b.y - cy) / sw; m.vy = lerp(m.vy, (m.y - y0) / dt, .5);
   const h1 = J[23], h2 = J[24], seen = h1.v > .5 && h2.v > .5; m.lean = lerp(m.lean, seen ? clamp((cx - (h1.x + h2.x) / 2) / sw, -1, 1) : 0, .5); m.steer = clamp(m.x + m.lean * .9, -2, 2);
-  if (m.y > .22 && m.vy > .7) m.jumped = now(); if (m.y < -.36) m.ducked = now();
+  if (m.y > lerp(.15, .23, clamp(m.run * 2.5, 0, 1)) && m.vy > .7) m.jumped = now(); if (m.y < -.31) m.ducked = now();
   const l = J[15], r = J[16], S = [J[11], J[12]], sure = l.v > .25 && r.v > .25;
   // Running on the spot shows up in the knees, the arms and the bounce of the shoulders. Use whichever is clearest
   const knees = J[25].v > .5 && J[26].v > .5 ? cadence(m.step.k ||= {}, (J[25].y - J[26].y) / sw, .13, t) : 0, swingA = sure ? cadence(m.step.a ||= {}, (l.y - r.y) / sw, .22, t) : 0; m.mid = lerp(m.mid ?? cy, cy, Math.min(1, dt * 5));
@@ -695,7 +761,7 @@ const LOOKS = [
 LOOKS.push({ ...LOOKS[0], name: 'Leo', who: 2 }, { ...LOOKS[1], name: 'Zoe', who: 3 }, { ...LOOKS[0], name: 'Royal', who: 1, gear: 'crown' }, { ...LOOKS[1], name: 'Royal', who: 0, gear: 'crown' });
 // Draws a player in 3D where the device can, or as a flat cartoon where it cannot
 const drawBody = (pose, look, shirt, T, o = {}) => { if (P3.ready) P3.add(pose, look, shirt, o); else drawFigure(pose, look, shirt, T, o); };
-const lookOf = p => LOOKS[(save.looks || [0, 1])[p.i] % LOOKS.length];
+const lookOf = p => LOOKS[save.looks[p.i] % LOOKS.length];
 // A pose is { sw, j: { jointNumber: {x, y} } }
 function poseOf(p) {
   if (!p.joints || !p.vb || now() - p.seen > 700) return null; const j = {}, sw = reach(p).sw; for (const i of USED) { const q = joint(p, i); if (q && q.v > .25) j[i] = q; }
@@ -905,7 +971,7 @@ GAMES.push({
       const k = clamp((o.beat - B) / AHEAD, 0, 1); g.globalAlpha = clamp((1 - k) * 4, 0, 1);
       circle(x, y, 78, INK + 'aa'); circle(x, y, 66 * (1 - k * .55), col); ring(x, y, 78, '#fff', 8); ring(x, y, 78 + k * 170, players.length > 1 ? COLORS[o.p.i] : col, 10); g.globalAlpha = 1;
     }
-    for (const p of players) if (p.chain >= 10) { text('x' + Math.min(3, 1 + Math.floor(p.chain / 10)), p.i ? W - 50 : 50, 175, 66 + pulse * 12, COLORS[p.i], p.i ? 'right' : 'left'); }
+    for (const p of players) if (p.chain >= 10) { text('x' + Math.min(3, 1 + Math.floor(p.chain / 10)), many() ? scoreAt(p) : p === players[0] ? 50 : W - 50, many() ? 150 : 175, (many() ? 44 : 66) + pulse * 12, COLORS[p.i], many() ? 'center' : p === players[0] ? 'left' : 'right'); }
   },
   summary: p => p.hits + ' of ' + p.notes + ' beats, longest streak ' + p.best,
   icon(x, y, k, T) { const q = (T / 900) % 1; [[-62, 26, 0], [62, 26, 3], [0, -52, 5]].forEach(([dx, dy, c], i) => { circle(x + dx * k, y + dy * k, 40 * k, LANE[c]); ring(x + dx * k, y + dy * k, 40 * k, '#fff', 6 * k); if (i === Math.floor(T / 900) % 3) ring(x + dx * k, y + dy * k, (40 + (1 - q) * 36) * k, '#fff', 5 * k); }); },
@@ -972,11 +1038,11 @@ GAMES.push({
   draw() {
     if (!wall) return; const k = clamp(wall.t / wall.total, 0, 1), near = 1 / (1 + (1 - k) * 3.2), two = players.length > 1;
     for (const p of players) {
-      const c = reach(p), z = c.sw / 100 * near, x = lerp(two ? W * (p.i ? .74 : .26) : W / 2, c.x, near), y = lerp(330, c.y, near);
+      const c = reach(p), z = c.sw / 100 * near, x = lerp(column(p), c.x, near), y = lerp(330, c.y, near);
       g.globalAlpha = clamp(k * 6, 0, 1) * lerp(.95, .72, k); g.drawImage(art, x - 320 * z, y - 240 * z, 640 * z, 560 * z); g.globalAlpha = 1;
       if (p.m) {
         [[11, 13, 15], [12, 14, 16]].forEach((ids, i) => { const j = ids.map(n => joint(p, n)); if (j.some(q => !q)) return; for (const n of [0, 1]) { if (armOff(i)) continue; const v = p.m.part[(oneHand() ? 0 : i * 2) + n]; for (const [col, w] of [[INK, 30], [v > .7 ? '#7be04a' : v > .3 ? '#ffd21f' : '#ff5a66', 18]]) { g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = w; g.beginPath(); g.moveTo(j[n].x, j[n].y); g.lineTo(j[n + 1].x, j[n + 1].y); g.stroke(); } } });
-        const w = 300, mx = clamp(c.x, w / 2 + 30, W - w / 2 - 30); g.fillStyle = INK; g.beginPath(); g.roundRect(mx - w / 2 - 8, 912, w + 16, 46, 23); g.fill(); g.fillStyle = p.m.all >= rule().ok ? '#7be04a' : '#ffd21f'; g.beginPath(); g.roundRect(mx - w / 2, 920, Math.max(30, w * p.m.all), 30, 15); g.fill();
+        const w = Math.min(300, W / players.length - 50), mx = clamp(c.x, w / 2 + 30, W - w / 2 - 30); g.fillStyle = INK; g.beginPath(); g.roundRect(mx - w / 2 - 8, 912, w + 16, 46, 23); g.fill(); g.fillStyle = p.m.all >= rule().ok ? '#7be04a' : '#ffd21f'; g.beginPath(); g.roundRect(mx - w / 2, 920, Math.max(30, w * p.m.all), 30, 15); g.fill();
       }
     }
     fit(wall.pose[0].replace(' flip', ''), 190, 74, '#fff', W / 2, W * .4);
@@ -1013,7 +1079,7 @@ GAMES.push({
     if (phase === 'dance') {
       const beat = 1 - (music.beat() % 1 + 1) % 1; for (let i = 0; i < 6; i++) { g.globalAlpha = .1 + (i % 2 ? beat : 1 - beat) * .13; g.fillStyle = ['#ffd21f', '#35e0ff', '#7be04a'][i % 3]; const x = W * (i + .5) / 6, s = Math.sin(lights * 1.6 + i) * 260; g.beginPath(); g.moveTo(x - 20, 0); g.lineTo(x + 20, 0); g.lineTo(x + s + 170, H); g.lineTo(x + s - 170, H); g.fill(); } g.globalAlpha = 1;
       fit('Dance!', 210, 100 + beat * 16, '#fff');
-      for (const p of players) { const c = reach(p), w = 300, k = clamp((p.energy - .5) / 2.2, 0, 1) || 0, x = clamp(c.x, w / 2 + 30, W - w / 2 - 30); g.fillStyle = INK; g.beginPath(); g.roundRect(x - w / 2 - 8, 912, w + 16, 46, 23); g.fill(); g.fillStyle = k > .7 ? '#7be04a' : COLORS[p.i]; g.beginPath(); g.roundRect(x - w / 2, 920, Math.max(30, w * k), 30, 15); g.fill(); }
+      for (const p of players) { const c = reach(p), w = Math.min(300, W / players.length - 50), k = clamp((p.energy - .5) / 2.2, 0, 1) || 0, x = clamp(c.x, w / 2 + 30, W - w / 2 - 30); g.fillStyle = INK; g.beginPath(); g.roundRect(x - w / 2 - 8, 912, w + 16, 46, 23); g.fill(); g.fillStyle = k > .7 ? '#7be04a' : COLORS[p.i]; g.beginPath(); g.roundRect(x - w / 2, 920, Math.max(30, w * k), 30, 15); g.fill(); }
     } else {
       g.fillStyle = '#7fe3ff'; g.globalAlpha = .3; g.fillRect(0, 0, W, H); g.globalAlpha = 1; g.fillStyle = '#e8fbff'; const drop = Math.min(1, t * 5);
       g.beginPath(); g.moveTo(0, 0); for (let i = 0; i <= 24; i++) { g.lineTo(W * i / 24, (i % 2 ? 40 + (i * 37 % 60) : 12) * drop); } g.lineTo(W, 0); g.fill(); fit('Freeze!', 230, 170, '#fff');
@@ -1049,7 +1115,7 @@ const LIST = [
   { say: 'Do NOT clap!', two: 1, trap: 1, demo: t => { const k = .4 + Math.abs(beat(t / 2)) * .7; return [[[-k, .25], [k, .25]]]; } },
 ];
 LIST.splice(3, 0, { say: 'Touch your nose!', test: p => wr(p).some(w => D(w, head(p)) < reach(p).sw * .62), demo: () => [[[-.12, -.62], hang[1]]] });
-const apart = () => Math.abs(reach(players[0]).x - reach(players[1]).x) / Math.max(reach(players[0]).sw, reach(players[1]).sw);
+const apart = () => { const c = players.map(reach).sort((a, b) => a.x - b.x); return Math.min(...c.slice(1).map((q, i) => (q.x - c[i].x) / Math.max(q.sw, c[i].sw))); };
 const fits = c => !(c.legs && sitting()) && !(c.side && players.length > 1 && apart() < 5) && !(c.two && oneHand()) && !(c.arm !== undefined && armOff(c.arm)); // only ask for moves this player can make
 let now_, last, t, len, rest, round;
 function next() {
@@ -1084,7 +1150,7 @@ GAMES.push({
     if (!now_) return; const c = now_, k = clamp(1 - t / len, 0, 1), z = 1 + Math.max(0, .25 - t) * 2; fit(c.say, 205, 118 * z, c.trap ? '#ff9aa5' : '#fff');
     g.fillStyle = INK; g.beginPath(); g.roundRect(W / 2 - 310, 278, 620, 34, 17); g.fill(); g.fillStyle = k < .3 ? '#ff5a66' : '#ffd21f'; g.beginPath(); g.roundRect(W / 2 - 304, 284, Math.max(22, 608 * k), 22, 11); g.fill();
     // show the move, so nobody needs to read
-    const x = players.length > 1 ? W / 2 : 190, y = players.length > 1 ? 480 : 560, d = c.demo(t); g.globalAlpha = .92; if (P3.ready) P3.add(madePose(x, y - 10, 66, ...d), LOOKS[8], '#4fae2f', {}); else { circle(x, y + 55, 165, INK + 'b0'); g.save(); g.beginPath(); g.arc(x, y + 55, 165, 0, TAU); g.clip(); drawFigure(madePose(x, y + (d[2] < 0 ? 25 : -5), 62, ...d), LOOKS[7], '#7be04a', T); g.restore(); } if (c.trap) { g.strokeStyle = '#ff3340'; g.lineWidth = 18; g.beginPath(); g.moveTo(x - 110, y - 55); g.lineTo(x + 110, y + 165); g.stroke(); } if (!P3.ready) ring(x, y + 55, 165, '#fff', 8); g.globalAlpha = 1;
+    const x = many() ? W * .09 : players.length > 1 ? W / 2 : 190, y = many() ? 300 : players.length > 1 ? 480 : 560, d = c.demo(t); g.globalAlpha = .92; if (P3.ready) P3.add(madePose(x, y - 10, 66, ...d), LOOKS[8], '#4fae2f', {}); else { circle(x, y + 55, 165, INK + 'b0'); g.save(); g.beginPath(); g.arc(x, y + 55, 165, 0, TAU); g.clip(); drawFigure(madePose(x, y + (d[2] < 0 ? 25 : -5), 62, ...d), LOOKS[7], '#7be04a', T); g.restore(); } if (c.trap) { g.strokeStyle = '#ff3340'; g.lineWidth = 18; g.beginPath(); g.moveTo(x - 110, y - 55); g.lineTo(x + 110, y + 165); g.stroke(); } if (!P3.ready) ring(x, y + 55, 165, '#fff', 8); g.globalAlpha = 1;
   },
   summary: p => p.wins + ' of ' + round + ' done, best streak ' + p.best,
   icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 90, '#ffd21f'); g.save(); g.beginPath(); g.arc(0, 0, 90, 0, TAU); g.clip(); if (photos) showPhoto(photos.quick, T / 1100); else drawFigure(madePose(0, -8, 38, ...LIST[[0, 2, 11, 6][Math.floor(T / 1100) % 4]].demo(T / 1000 % 1.1)), LOOKS[7], '#e0457b', T); g.restore(); ring(0, 0, 90, '#fff', 8); g.restore(); },
@@ -1108,7 +1174,7 @@ const FX = [
   ['Magic hands', (q, p, T, D) => { D(q); for (const i of [15, 16]) if (q.j[i] && Math.random() < .8) { const a = rnd(0, TAU), v = rnd(40, 240); drops.push({ x: q.j[i].x, y: q.j[i].y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 260, r: rnd(6, 17), col: `hsl(${T / 6 % 360},95%,65%)`, life: rnd(.4, 1) }); } if (drops.length > 240) drops.splice(0, 20); }],
   ['Super stretch', (q, p, T, D) => { const m = mid(q), k = 1 + (Math.sin(T / 420) * .5 + .5) * .9; D(bend(q, (x, y) => [m.x + (x - m.x) / Math.sqrt(k), m.y + q.sw + (y - m.y - q.sw) * k])); }],
 ];
-function change() { fx = (fx + 1 + Math.floor(Math.random() * (FX.length - 1))) % FX.length; since = 0; tried++; for (const p of players) { save.looks[p.i] = (save.looks[p.i] + 1 + Math.floor(Math.random() * (LOOKS.length - 2))) % LOOKS.length; p.score = tried; const c = reach(p); splash(c.x, c.y, '#fff', 26, 1.5); } if (players[1] && save.looks[0] === save.looks[1]) save.looks[1] = (save.looks[1] + 1) % LOOKS.length; sfx.gold(); }
+function change() { fx = (fx + 1 + Math.floor(Math.random() * (FX.length - 1))) % FX.length; since = 0; tried++; for (const p of players) { save.looks[p.i] = (save.looks[p.i] + 1 + Math.floor(Math.random() * (LOOKS.length - 2))) % LOOKS.length; p.score = tried; const c = reach(p); splash(c.x, c.y, '#fff', 26, 1.5); } players.forEach((p, i) => { while (players.slice(0, i).some(q => save.looks[q.i] === save.looks[p.i])) save.looks[p.i] = (save.looks[p.i] + 1) % LOOKS.length; }); sfx.gold(); }
 GAMES.push({
   id: 'mirror', title: 'Magic Mirror', line: 'Clap to change what you look like', tip: () => 'Your last look stays with you', bg: ['#0f766e', '#138a80'], tint: '#0f766ee8', stars: [[2, 4, 7], [2, 4, 7], [2, 4, 7]], needsBody: true, noParty: true, seconds: 90, ownPeople: true,
   begin() { fx = Math.floor(Math.random() * FX.length); since = 0; tried = 1; apart = {}; for (const p of players) { p.score = 1; p.past = []; p.pastT = 0; } },
@@ -1138,7 +1204,8 @@ const ZONES = [
 ];
 const REGION = 260;
 let dist, speed, rows, nextAt, last, effort, stumble, zoneSeen;
-const rule = () => [{ gap: 2.35, v: 8.5, two: .15 }, { gap: 1.75, v: 10.5, two: .45 }, { gap: 1.4, v: 12.5, two: .7 }][lvl()], cx = p => players.length > 1 ? (p.i ? 3.1 : -3.1) : 0, flash2 = p => now() < p.hurt && Math.floor(now() / 90) % 2;
+const rule = () => [{ gap: 2.35, v: 8.5, two: .15 }, { gap: 1.75, v: 10.5, two: .45 }, { gap: 1.4, v: 12.5, two: .7 }][lvl()], sq = () => many() ? .7 : 1, cx = p => lane(p) * 6.2 * sq(), hx = p => cx(p) + p.rx * sq(), // narrower tracks when there are many
+  flash2 = p => now() < p.hurt && Math.floor(now() / 90) % 2;
 function add() { // the same course for both players, so races are fair
   const early = timeLeft > SECONDS - 9, R = rule(), kinds = sitting() ? ['rock', 'coins', 'rock', 'gem', 'rock'] : early ? ['coins', 'rock', 'log', 'gate'] : ['rock', 'log', 'gate', 'rock', 'coins', 'log', 'gate', 'gem', 'arc'];
   let k; do k = pick(kinds); while (k === last && k !== 'rock'); last = k; const d = nextAt, lane = Math.floor(rnd(-1, 2));
@@ -1150,13 +1217,13 @@ function add() { // the same course for both players, so races are fair
   if (k === 'gem') rows.push({ k, d, x: 0 });
   nextAt += R.gap / pace() * speed * rnd(.9, 1.15) + (['coins', 'arc'].includes(k) ? 9 : 0);
 }
-const say3 = (p, s, col, size = 70) => { const a = World.at(cx(p) + p.rx, 2.5, 0); pop(a.x, a.y - 30, s, col, size); };
-function crash(p) { p.hurt = now() + 1500; p.chain = 0; p.bumps++; p.score = Math.max(0, p.score - 3); mark(p, false); stumble = players.length > 1 ? .75 : .5; shake = Math.max(shake, .7); sfx.boom(); say3(p, pick(['Oof!', 'Bonk!', 'Crash!']) + ' -3', '#ff9aa5', 84); const a = World.at(cx(p) + p.rx, 1, 0); splash(a.x, a.y, '#ffe45c', 22, 1.3); }
+const say3 = (p, s, col, size = 70) => { if (many()) size *= .62; const a = World.at(hx(p), 2.5, 0); pop(a.x, a.y - 30, s, col, size); };
+function crash(p) { p.hurt = now() + 1500; p.chain = 0; p.bumps++; p.score = Math.max(0, p.score - 3); mark(p, false); stumble = players.length > 1 ? .75 : .5; shake = Math.max(shake, .7); sfx.boom(); say3(p, pick(['Oof!', 'Bonk!', 'Crash!']) + ' -3', '#ff9aa5', 84); const a = World.at(hx(p), 1, 0); splash(a.x, a.y, '#ffe45c', 22, 1.3); }
 function clear(p, pts, s) { mark(p, true); p.cleared++; p.chain++; p.best = Math.max(p.best, p.chain); const extra = p.chain % 5 === 0 ? 5 : 0; p.score += pts + extra; if (extra) { sfx.combo(p.chain); say3(p, p.chain + ' in a row! +' + (pts + extra), '#ffe45c', 84); } else { sfx.pass(); say3(p, s + ' +' + pts, COLORS[p.i]); } }
 GAMES.push({
-  id: 'dash', title: 'Jungle Dash', line: 'Run on the spot, jump, duck and step aside', tip: () => 'Run faster to score more', bg: ['#1f7a3a', '#26893f'], tint: '#0b3a1755', stars: [[70, 130, 200], [90, 170, 265], [105, 200, 320]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 75,
+  id: 'dash', title: 'Jungle Dash', line: () => sitting() ? 'Pump your arms, lean aside and reach up' : 'Run on the spot, jump, duck and step aside', tip: () => sitting() ? 'Pump faster to score more' : 'Run faster to score more', bg: ['#1f7a3a', '#26893f'], tint: '#0b3a1755', stars: [[70, 130, 200], [90, 170, 265], [105, 200, 320]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 75,
   coach: () => sitting() ? [['Pump your arms', t => { const s = Math.sin(t * 11) * .5; return [[[-.7, .7 + s], [.7, .7 - s]]]; }], ['Lean aside', t => [HANG, Math.sin(t * 3) * .5]], ['Reach for gems', () => [[[-.4, -1.6], HANG[1]]]]] : [['Run on the spot', t => { const s = Math.sin(t * 11) * .5; return [[[-.7, .7 + s], [.7, .7 - s]], 0, -Math.abs(s) * .2]; }], ['Step aside', t => [HANG, Math.sin(t * 3) * .8]], ['Jump the logs', t => [HANG, 0, -Math.max(0, Math.sin(t * 6)) * .6]], ['Duck the gates', t => [HANG, 0, .5 - .5 * Math.cos(t * 4)]]],
-  begin() { dist = 0; speed = 8; rows = []; nextAt = 26; last = ''; effort = .4; stumble = 1; zoneSeen = 0; for (const p of players) Object.assign(p, { rx: 0, jy: 0, jt: 9, hurt: 0, bumps: 0, cleared: 0, coins: 0, legs: 0, fuel: 0, run: 0 }); },
+  begin() { dist = 0; speed = 8; rows = []; nextAt = 26; last = ''; effort = .4; stumble = 1; zoneSeen = 0; for (const p of players) Object.assign(p, { rx: 0, jy: 0, jt: 9, gems: 0, hurt: 0, bumps: 0, cleared: 0, coins: 0, legs: 0, fuel: 0, run: 0 }); },
   update(dt) {
     const R = rule(), done = 1 - timeLeft / SECONDS; effort = lerp(effort, players.reduce((a, p) => a + (p.mv?.run || 0), 0) / players.length, dt * 2); stumble = Math.min(1, stumble + dt * .45);
     speed = lerp(speed, R.v * (1 + done * .3) * (.8 + effort * .45) * stumble, Math.min(1, dt * 4)); dist += speed * dt; while (nextAt < dist + 100 && nextAt < dist + (timeLeft - .5) * speed) add(); music.rate = .94 + effort * .14;
@@ -1170,7 +1237,7 @@ GAMES.push({
       const at = o.d - dist; if (at > 2.2 || at < -2.4) continue; o.who ||= {};
       for (const p of players) {
         const q = o.who[p.i] ||= {}, safe = now() < p.hurt; if (q.done || !p.mv) continue; const up = p.jy > .3, near = Math.abs((o.x || 0) - p.rx);
-        if (o.k === 'coin') { if (at < .6 && at > -.9 && (o.wide || near < 1.0 * aid(p)) && (!o.air || up)) { q.done = true; p.coins++; p.score++; p.pit = now() - (p.pitT || 0) < 700 ? p.pit + 1 : 0; p.pitT = now(); sfx.coin(p.pit); const a = World.at(cx(p) + o.x, o.y, 0); splash(a.x, a.y, '#ffe45c', 5, .5); } continue; }
+        if (o.k === 'coin') { if (at < .6 && at > -.9 && (o.wide || near < 1.0 * aid(p)) && (!o.air || up)) { q.done = true; p.coins++; p.score++; p.pit = now() - (p.pitT || 0) < 700 ? p.pit + 1 : 0; p.pitT = now(); sfx.coin(p.pit); const a = World.at(cx(p) + o.x * sq(), o.y, 0); splash(a.x, a.y, '#ffe45c', 5, .5); } continue; }
         if (o.k === 'log' && at < 1.3) q.ok ||= up; if (o.k === 'gate' && at < 1.3) q.ok ||= p.low;
         if (o.k === 'gem' && at < 1.6) { const n = joint(p, 0); if (n && [15, 16].some(i => { const w = joint(p, i); return w && w.v > .2 && w.y < n.y - reach(p).sw * .3; })) { q.done = true; p.gems = (p.gems || 0) + 1; clear(p, 5, 'Gem!'); } else if (at < -.9) q.done = true; continue; }
         if (o.k === 'rock') { if (Math.abs(at) < .45 && near < .98 / aid(p) && p.jy < .9) { q.done = true; if (!safe) crash(p); } else if (at < -.6) { q.done = true; if (near < LANE * 1.6) { mark(p, true); p.cleared++; p.score++; } } continue; }
@@ -1181,28 +1248,28 @@ GAMES.push({
   },
   scene() {
     const two = players.length > 1, z = dist / REGION, i = Math.floor(z), k = clamp((z - i - .8) / .2, 0, 1), a = ZONES[i % 4], b = ZONES[(i + 1) % 4], M = n => mix3(a[n], b[n], k), px = two ? 0 : players[0].rx, c = World.cam;
-    Object.assign(c, { x: lerp(c.x, px * .55, .15), y: (two ? 4 : 3.1) + players[0].jy * (two ? 0 : .22), z: two ? 8.2 : 5.6, pitch: -.2, yaw: 0, roll: two ? 0 : lerp(c.roll, -px * .012, .1), fov: 58 + (speed - 9) * .9 });
+    Object.assign(c, { x: ease(c.x, px * .55, .15), y: (many() ? 3.4 + players.length * .42 : two ? 4 : 3.1) + players[0].jy * (two ? 0 : .22), z: many() ? 3.4 + players.length * 1.75 : two ? 8.2 : 5.6, pitch: -.2, yaw: 0, roll: two ? 0 : lerp(c.roll, -px * .012, .1), fov: 58 + (speed - 9) * .9 });
     World.sky = { top: M('top'), low: M('low'), sun: [.35, .42, -.8], glow: M('sun') }; World.fog = [38, 105]; World.look();
     World.put('box', 0, -.12, -60, { s: [160, .1, 80], col: M('land'), alt: M('land2'), mode: 2, slide: -dist, every: 9 });
-    for (const x of two ? [-3.1, 3.1] : [0]) { World.put('box', x, -.09, -60, { s: [2.75, .1, 80], col: M('path'), alt: M('path2'), mode: 2, slide: -dist, every: 4 }); for (const s of [-1, 1]) World.put('box', x + s * 2.8, .02, -60, { s: [.12, .1, 80], col: '#fff6dc', alt: '#e8d5b0', mode: 2, slide: -dist, every: 4 }); }
-    const n0 = Math.floor(dist / 5); for (let n = n0 - 1; n < n0 + 21; n++) for (const s of [-1, 1]) { const h = hash(n * 2 + s), h2 = hash(n * 5 + s * 3), zone = ZONES[Math.floor((n * 5 + hash(n) * 40) / REGION) % 4], kind = zone.set[Math.floor(h * 6)], big = kind === 'peak' ? 3.4 : 1.05 + h2 * .75; World.put(kind, s * ((two ? 8.4 : 5.4) + h2 * 8 + (kind === 'peak' ? 14 : 0)), 0, dist - n * 5 - h * 3, { s: big, ry: h * 6.28 }); }
+    const z1 = sq(); for (const x of players.map(cx)) { World.put('box', x, -.09, -60, { s: [2.75 * z1, .1, 80], col: M('path'), alt: M('path2'), mode: 2, slide: -dist, every: 4 }); for (const s of [-1, 1]) World.put('box', x + s * 2.8 * z1, .02, -60, { s: [.12, .1, 80], col: '#fff6dc', alt: '#e8d5b0', mode: 2, slide: -dist, every: 4 }); }
+    const n0 = Math.floor(dist / 5); for (let n = n0 - 1; n < n0 + 21; n++) for (const s of [-1, 1]) { const h = hash(n * 2 + s), h2 = hash(n * 5 + s * 3), zone = ZONES[Math.floor((n * 5 + hash(n) * 40) / REGION) % 4], kind = zone.set[Math.floor(h * 6)], big = kind === 'peak' ? 3.4 : 1.05 + h2 * .75; World.put(kind, s * ((players.length * 3.1 * z1 + 2.3) + h2 * 8 + (kind === 'peak' ? 14 : 0)), 0, dist - n * 5 - h * 3, { s: big, ry: h * 6.28 }); }
     for (let n = 0; n < 5; n++) { const q = hash(Math.floor(n + 40)); World.put('cloud', (n - 2) * 34 + q * 14 - px * 2, 22 + q * 9, -95, { s: 4.5 + q * 3, glow: .5 }); }
     for (const o of rows) {
       const at = o.d - dist; if (at > 100) continue; const zz = -at;
       for (const p of players) {
         const x = cx(p); if (o.who?.[p.i]?.done && ['coin', 'gem'].includes(o.k)) continue; const front = zz > .8;
-        if (o.k === 'coin') World.put('coin', x + o.x, o.y + Math.sin(stateT * 4 + o.d) * .06, zz, { ry: stateT * 4 + o.d * .3, s: 1.15, front, glow: .25 });
-        else if (o.k === 'log') { World.put('log', x, 0, zz, { s: [2.55, 1.35, 1.35], front }); } else if (o.k === 'gate') World.put('gate', x, 0, zz, { s: [2.5, .98, 1.3], front });
+        if (o.k === 'coin') World.put('coin', x + o.x * z1, o.y + Math.sin(stateT * 4 + o.d) * .06, zz, { ry: stateT * 4 + o.d * .3, s: 1.15, front, glow: .25 });
+        else if (o.k === 'log') { World.put('log', x, 0, zz, { s: [2.55 * z1, 1.35, 1.35], front }); } else if (o.k === 'gate') World.put('gate', x, 0, zz, { s: [2.5 * z1, .98, 1.3], front });
         else if (o.k === 'gem') { World.put('gem', x, 3 + Math.sin(stateT * 3) * .08, zz, { s: 1.7, ry: stateT * 2.5, col: '#ff5fd2', glow: .35, front }); World.put('ball', x, 3, zz, { s: .95, col: '#ff9ae6', a: .22, glow: 1, front }); }
-        else { World.put('rock', x + o.x, 0, zz, { s: [.95, 1.1, .95], ry: o.d, front }); World.shadow(x + o.x, zz, 1.2, .025); }
+        else { World.put('rock', x + o.x * z1, 0, zz, { s: [.95 * z1, 1.1, .95 * z1], ry: o.d, front }); World.shadow(x + o.x * z1, zz, 1.2 * z1, .025); }
       }
     }
-    for (const p of players) { const q = poseOf(p); World.shadow(cx(p) + p.rx, 0, .62 - p.jy * .16, .03); if (q && !flash2(p)) drawBody(inWorld(q, cx(p) + p.rx, p.jy, 0, { phase: p.jy > .05 ? null : p.legs, tuck: p.jy > .05 ? 1 : 0, crouch: clamp(p.low ? Math.max(.75, -p.mv.y) : -p.mv.y * .6, 0, 1), tilt: clamp((p.mv.steer * 2.1 * LANE - p.rx) * .16, -.25, .25) }), lookOf(p), COLORS[p.i], 0, { back: true }); }
+    for (const p of players) { const q = poseOf(p); World.shadow(hx(p), 0, .62 - p.jy * .16, .03); if (q && !flash2(p)) drawBody(inWorld(q, hx(p), p.jy, 0, { phase: p.jy > .05 ? null : p.legs, tuck: p.jy > .05 ? .45 : 0, crouch: clamp(p.low ? Math.max(.75, -p.mv.y) : -p.mv.y * .6, 0, 1), tilt: clamp((p.mv.steer * 2.1 * LANE - p.rx) * .16, -.25, .25) }), lookOf(p), COLORS[p.i], 0, { back: true }); }
   },
   draw() {
     this.scene(); const next = rows.find(o => o.d - dist > 0 && o.d - dist < speed * 1.25 && ['log', 'gate', 'gem'].includes(o.k)), two = players.length > 1;
     if (next) { const k = 1 + Math.sin(stateT * 16) * .04; fit({ log: 'Jump!', gate: 'Duck!', gem: 'Reach up!' }[next.k], 205, 130 * k, { log: '#ffe45c', gate: '#ff9aa5', gem: '#ff9ae6' }[next.k]); } else if (fitNote[1] > 0) fit(fitNote[0], 205, 104, '#fff');
-    for (const p of players) { const w = 300, x = two ? (p.i ? W - w - 45 : 45) : W / 2 - w / 2, r = p.mv?.run || 0; gauge(x, 935, w, r, r > .7 ? '#ff8a1f' : COLORS[p.i]); text(r < .2 ? 'Run!' : r > .7 ? 'Turbo!' : 'Running', x + w / 2, 895, 40, r > .7 ? '#ffe45c' : '#fff'); }
+    for (const p of players) { const w = many() ? Math.min(230, W / players.length - 60) : 300, x = many() ? column(p) - w / 2 : two ? (p === players[0] ? 45 : W - w - 45) : W / 2 - w / 2, r = p.mv?.run || 0; gauge(x, 935, w, r, r > .7 ? '#ff8a1f' : COLORS[p.i]); text(r < .2 ? (sitting() ? 'Pump your arms!' : 'Run!') : r > .7 ? 'Turbo!' : 'Running', x + w / 2, 895, 40, r > .7 ? '#ffe45c' : '#fff'); }
   },
   summary: p => `${p.coins} coins, ${p.cleared} obstacles cleared, ${p.bumps} bumps`,
   icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 92, '#8fe0ff'); g.save(); g.beginPath(); g.arc(0, 0, 92, 0, TAU); g.clip(); g.fillStyle = '#4fa85a'; g.fillRect(-100, 25, 200, 80); g.fillStyle = '#d8a565'; g.beginPath(); g.moveTo(-14, 25); g.lineTo(14, 25); g.lineTo(70, 100); g.lineTo(-70, 100); g.fill(); const h = -Math.max(0, Math.sin(T / 260)) * 26; if (photos) { g.translate(0, h); showPhoto(photos.dash, T / 170); } else drawFigure(madePose(0, -20 + h, 34, [[-.8, .5], [.8, .1]]), LOOKS[0], COLORS[0], T); g.restore(); ring(0, 0, 92, '#fff', 8); g.restore(); },
@@ -1219,12 +1286,12 @@ const RIVALS = [
 ];
 const CUE = { jab: ['Block!', '#35e0ff'], hook: ['Duck!', '#ffe45c'], smash: ['Dodge!', '#ff9aa5'] };
 const rule = () => [{ wind: 1.5, rest: [2.2, 3.2], hp: .8 }, { wind: 1.1, rest: [1.5, 2.5], hp: 1 }, { wind: .8, rest: [1, 1.8], hp: 1.15 }][lvl()];
-const px = p => players.length > 1 ? (p.i ? 1.05 : -1.05) : 0, STRIKE = .2;
+const px = p => lane(p) * (many() ? 1.6 : 2.1), small = () => many() ? .55 : 1, STRIKE = .2;
 function rival(p) { const r = RIVALS[p.beaten % RIVALS.length], more = 1 + Math.floor(p.beaten / RIVALS.length) * .4; p.foe = { ...r, max: r.hp * rule().hp * more, hp: r.hp * rule().hp * more, st: 'enter', t: 0, wait: 2.2, low: false, sw: 1.6, hit: 0, hx: 0, side: 1, combo: 0 }; }
 function strike(p) { // was the player doing the right thing in time?
   const f = p.foe, ok = f.safe; const a = World.at(px(p), 1.5, 0);
-  if (ok) { mark(p, true); p.dodged++; f.st = 'open'; f.t = 0; f.len = 1.9; p.chain++; p.best = Math.max(p.best, p.chain); p.score += 3; sfx.pass(); pop(a.x, 330, { jab: 'Blocked!', hook: 'Ducked!', smash: 'Dodged!' }[f.move] + ' +3', '#7be04a', 90); }
-  else { mark(p, false); f.st = 'rest'; f.t = 0; f.wait = rnd(...rule().rest); p.taken++; p.chain = 0; p.ouch = 1; p.score = Math.max(0, p.score - 4); shake = Math.max(shake, .9); sfx.boom(); pop(a.x, 420, 'Ouch! -4', '#ff5a66', 100); }
+  if (ok) { mark(p, true); p.dodged++; f.st = 'open'; f.t = 0; f.len = 1.9; p.chain++; p.best = Math.max(p.best, p.chain); p.score += 3; sfx.pass(); pop(a.x, 400, { jab: 'Blocked!', hook: 'Ducked!', smash: 'Dodged!' }[f.move] + ' +3', '#7be04a', 90 * small()); }
+  else { mark(p, false); f.st = 'rest'; f.t = 0; f.wait = rnd(...rule().rest); p.taken++; p.chain = 0; p.ouch = 1; p.score = Math.max(0, p.score - 4); shake = Math.max(shake, .9); sfx.boom(); pop(a.x, 420, 'Ouch! -4', '#ff5a66', 100 * small()); }
 }
 const defends = (p, move) => { const m = p.mv; return move === 'jab' ? m.guard || oneHand() && m.handsUp : move === 'hook' ? m.y < -.3 || sitting() && m.y < -.16 : Math.abs(m.steer) > (sitting() ? .28 : .42); };
 function pose(p) { // the rival's body for this moment, as hands around the shoulders. depth is toward the player
@@ -1248,10 +1315,10 @@ GAMES.push({
   punch(p, i, q) {
     const f = p.foe; if (!f) return; p.fist[i] = { t: 0, low: q.low }; if (f.st === 'down' || f.st === 'enter') { sfx.whoosh(); return; }
     const open = f.st === 'open', shut = !open && f.st !== 'wind' && (q.low === f.low), kind = q.up ? 'Uppercut' : q.side ? 'Hook' : 'Jab', a = World.at(px(p), q.low ? 1.1 : 1.62, .1); f.hx = (i ? -1 : 1) * (shut ? .25 : .8) * (q.side ? 1.3 : 1); f.back = shut ? .3 : 1;
-    if (shut) { f.hp -= 1; sfx.punch(.4); if (!f.nagged || now() - f.nagged > 1600) { f.nagged = now(); pop(a.x, 480, f.low ? 'Blocked! Go high' : 'Blocked! Go low', '#cfd6e6', 60); } return; }
+    if (shut) { f.hp -= 1; sfx.punch(.4); if (!f.nagged || now() - f.nagged > 1600) { f.nagged = now(); pop(a.x, 480, f.low ? 'Blocked! Go high' : 'Blocked! Go low', '#cfd6e6', 60 * small()); } return; }
     const n = Math.round((open ? 9 : 5) * (q.up ? 1.3 : 1) * clamp(q.power, .8, 1.3)); f.hp -= n; p.landed++; f.combo = now() - (f.comboT || 0) < 900 ? f.combo + 1 : 1; f.comboT = now(); const pts = (open ? 3 : 2) + (f.combo >= 3 ? 1 : 0); p.score += pts; sfx.punch(open ? 1.2 : 1); splash(a.x + f.hx * -40, a.y, open ? '#ffe45c' : '#fff', open ? 16 : 8, 1.1); shake = Math.max(shake, open ? .28 : .14);
-    pops = pops.filter(q => q.who !== p); pop(a.x + (i ? 210 : -210) * (players.length > 1 ? .55 : 1), 470, f.combo >= 3 ? f.combo + ' hit combo! +' + pts : kind + ' +' + pts, open ? '#ffe45c' : COLORS[p.i], f.combo >= 3 ? 78 : 58); pops[pops.length - 1].who = p; if (f.combo >= 3) sfx.combo(f.combo);
-    if (f.hp <= 0) { f.st = 'down'; f.t = 0; f.side = i ? -1 : 1; p.beaten++; const bonus = 20 + (p.beaten - 1) * 5; p.score += bonus; mark(p, true); sfx.bell(); sfx.cheer(); bigFlash(); pop(a.x, 380, 'Knockout! +' + bonus, '#ffe45c', 130); speak('Knockout!'); }
+    pops = pops.filter(q => q.who !== p); pop(a.x + (i ? 210 : -210) * (many() ? .2 : players.length > 1 ? .55 : 1), 470, f.combo >= 3 ? f.combo + ' hit combo! +' + pts : kind + ' +' + pts, open ? '#ffe45c' : COLORS[p.i], (f.combo >= 3 ? 78 : 58) * (many() ? .65 : 1)); pops[pops.length - 1].who = p; if (f.combo >= 3) sfx.combo(f.combo);
+    if (f.hp <= 0) { f.st = 'down'; f.t = 0; f.side = i ? -1 : 1; p.beaten++; const bonus = 20 + (p.beaten - 1) * 5; p.score += bonus; mark(p, true); sfx.bell(); sfx.cheer(); bigFlash(); pop(a.x, 380, 'Knockout! +' + bonus, '#ffe45c', 130 * small()); speak('Knockout!'); }
   },
   update(dt) {
     for (const p of players) {
@@ -1264,9 +1331,9 @@ GAMES.push({
     }
   },
   scene() {
-    const two = players.length > 1, m = players[0].mv || {}, c = World.cam; Object.assign(c, { x: lerp(c.x, two ? 0 : clamp(m.steer || 0, -1, 1) * .55, .2), y: lerp(c.y, two ? 1.6 : 1.58 + clamp(m.y || 0, -1, .5) * .42, .25), z: two ? 2.75 : 2.05, pitch: -.07, yaw: 0, roll: two ? 0 : lerp(c.roll, -clamp(m.steer || 0, -1, 1) * .05, .15), fov: 60 });
+    const two = players.length > 1, m = players[0].mv || {}, c = World.cam; Object.assign(c, { x: ease(c.x, two ? 0 : clamp(m.steer || 0, -1, 1) * .55, .2), y: ease(c.y, two ? 1.6 : 1.58 + clamp(m.y || 0, -1, .5) * .42, .25), z: many() ? .55 + players.length * .82 : two ? 2.75 : 2.05, pitch: -.07, yaw: 0, roll: two ? 0 : lerp(c.roll, -clamp(m.steer || 0, -1, 1) * .05, .15), fov: 60 });
     World.sky = { top: '#0c0720', low: '#2a1440', sun: [.2, .8, .55], glow: '#000000' }; World.fog = [9, 34]; World.look();
-    World.put('box', 0, -.1, -1, { s: [4, .1, 4], col: '#d9e2f2', alt: '#cbd6ea', mode: 3, every: 2 }); World.put('plate', 0, .012, -.8, { s: [1.5, 1, 1.5], col: '#e0394c' }); World.put('plate', 0, .02, -.8, { s: [1.3, 1, 1.3], col: '#d9e2f2' });
+    World.put('box', 0, -.1, 0, { s: [4, .1, 5], col: '#d9e2f2', alt: '#cbd6ea', mode: 3, every: 2 }); World.put('plate', 0, .012, -.8, { s: [1.5, 1, 1.5], col: '#e0394c' }); World.put('plate', 0, .02, -.8, { s: [1.3, 1, 1.3], col: '#d9e2f2' });
     for (const s of [-1, 1]) { World.put('post', s * 3.9, 0, -4.9, { s: [.13, 1.75, .13], col: s < 0 ? '#ff4f5e' : '#35a6ff' }); for (const y of [.65, 1.1, 1.55]) World.put('box', s * 3.9, y, -1, { s: [.035, .035, 3.9], col: '#ffffff' }); }
     for (const [y, col] of [[.65, '#ff4f5e'], [1.1, '#ffffff'], [1.55, '#35a6ff']]) World.put('box', 0, y, -4.9, { s: [3.9, .04, .04], col });
     for (let i = -2; i < 3; i++) World.put('crowd', i * 6.2, -.3 + Math.abs(Math.sin(stateT * 3 + i)) * .1, -8.5 - Math.abs(i) * -.4, { s: 1.15, ry: -i * .14, col: '#a99cc8' }); for (const s of [-1, 1]) World.put('crowd', s * 8.2, -.3 + Math.abs(Math.sin(stateT * 3.3 + s)) * .1, -2, { ry: -s * 1.4, s: 1.1, col: '#a99cc8' });
@@ -1274,17 +1341,17 @@ GAMES.push({
     for (const p of players) {
       const f = p.foe; if (!f) continue; World.shadow(px(p), -.35, .62); const [q, gloves] = pose(p); drawBody(q, LOOKS[f.look], f.shirt, 0, { gloves, deep: .13 });
       // the player's own gloves, exactly where their hands are, shooting forward on a punch
-      const cxs = reach(p), sx = two ? W * (p.i ? .75 : .25) : W / 2, k = clamp((two ? 95 : 150) / cxs.sw, .5, 1.6);
-      [15, 16].forEach((n, i) => { if (armOff(i)) return; const w = joint(p, n), z = p.fist[i], out = z.t < .26 ? Math.sin(z.t / .26 * Math.PI) : 0; if (!w || w.v < .15) return; const t = World.at(px(p), z.low ? 1.12 : 1.6, .1), side = i ? 1 : -1, x = lerp(sx + side * Math.max(two ? 62 : 95, (w.x - cxs.x) * k * side), t.x + side * 34, out * .85), y = lerp(690 + (w.y - cxs.y) * k * .9, t.y, out * .85), far = lerp(1.05, two ? 2.3 : 1.7, out), v = World.from(x, y, far); World.put('glove', ...v, { s: two ? .1 : .115, rz: clamp((sx - x) / 900, -.6, .6), ry: i ? 0 : Math.PI, rx: -.5 - out * .6, col: COLORS[p.i], front: true }); });
+      const cxs = reach(p), sx = many() ? World.at(px(p), 1, 0).x : column(p), wee = many() ? 2.1 / players.length : 1, k = clamp((two ? 95 * wee : 150) / cxs.sw, .3, 1.6);
+      [15, 16].forEach((n, i) => { if (armOff(i)) return; const w = joint(p, n), z = p.fist[i], out = z.t < .26 ? Math.sin(z.t / .26 * Math.PI) : 0; if (!w || w.v < .15) return; const t = World.at(px(p), z.low ? 1.12 : 1.6, .1), side = i ? 1 : -1, x = lerp(sx + side * Math.max(two ? 62 * wee : 95, (w.x - cxs.x) * k * side), t.x + side * 34 * wee, out * .85), y = lerp((many() ? 730 : 690) + (w.y - cxs.y) * k * .9, t.y, out * .85), far = lerp(1.05, many() ? World.cam.z : two ? 2.3 : 1.7, out), v = World.from(x, y, far); World.put('glove', ...v, { s: two ? .1 * (out > .2 && many() ? 1.2 : Math.max(.55, wee)) : .115, rz: clamp((sx - x) / 900, -.6, .6), ry: i ? 0 : Math.PI, rx: -.5 - out * .6, col: COLORS[p.i], front: true }); });
     }
   },
   draw() {
     this.scene(); const two = players.length > 1;
     for (const p of players) {
-      const f = p.foe, x = two ? W * (p.i ? .75 : .25) : W / 2, w = two ? 420 : 620; if (!f) continue; gauge(x - w / 2, 172, w, f.hp / f.max, f.hp < f.max * .3 ? '#ff5a66' : '#7be04a', 26); text(f.name, x, 138, 46);
-      if (f.st === 'wind') { const k = f.t / f.len, [s, col] = CUE[f.move]; text(s, x, 285, 125 * (1 + Math.sin(stateT * 18) * .04), col); const a = World.at(px(p), 1.45, 0); ring(a.x, a.y, 90 + (1 - k) * 230, col, 10); }
-      if (f.st === 'open') text('Hit now!', x, 285, 110 + Math.sin(stateT * 20) * 8, '#7be04a'); if (f.st === 'rest' && f.t > .35) text(f.low ? 'Hit the head!' : 'Hit the body!', x, 268, 70, '#ffffff'); if (f.st === 'enter') fit((p.beaten ? 'Next up: ' : 'First up: ') + f.name, 300, 92, '#ffe45c', x, two ? W * .46 : W * .9);
-      if (p.ouch > 0 && !calm) { const q = g.createRadialGradient(x, 500, 200, x, 500, two ? 560 : 1000); q.addColorStop(0, '#ff204000'); q.addColorStop(1, '#ff2040'); g.globalAlpha = p.ouch * .6; g.fillStyle = q; g.fillRect(two ? (p.i ? W / 2 : 0) : 0, 0, two ? W / 2 : W, H); g.globalAlpha = 1; }
+      const f = p.foe, x = many() ? World.at(px(p), 1.5, 0).x : two ? World.at(px(p), 1.5, 0).x + lane(p) * 120 : W / 2, w = many() ? Math.min(300, W / players.length - 50) : two ? 420 : 620, z = small(); if (!f) continue; gauge(x - w / 2, many() ? 182 : 172, w, f.hp / f.max, f.hp < f.max * .3 ? '#ff5a66' : '#7be04a', 26); text(f.name, x, many() ? 150 : 138, many() ? 34 : 46, two ? COLORS[p.i] : '#fff');
+      if (f.st === 'wind') { const k = f.t / f.len, [s, col] = CUE[f.move]; text(s, x, 285, z * 125 * (1 + Math.sin(stateT * 18) * .04), col); const a = World.at(px(p), 1.45, 0); ring(a.x, a.y, z * (90 + (1 - k) * 230), col, 10); }
+      if (f.st === 'open') text('Hit now!', x, 285, z * 110 + Math.sin(stateT * 20) * 8, '#7be04a'); if (f.st === 'rest' && f.t > .35) text(f.low ? 'Hit the head!' : 'Hit the body!', x, 268, many() ? 40 : 70, '#ffffff'); if (f.st === 'enter') fit((p.beaten ? 'Next up: ' : 'First up: ') + f.name, 300, 92, '#ffe45c', x, two ? W * .8 / players.length : W * .9);
+      if (p.ouch > 0 && !calm) { const q = g.createRadialGradient(x, 500, 200, x, 500, two ? 560 : 1000); q.addColorStop(0, '#ff204000'); q.addColorStop(1, '#ff2040'); g.globalAlpha = p.ouch * .6; g.fillStyle = q; g.fillRect(column(p) - W / 2 / players.length, 0, W / players.length, H); g.globalAlpha = 1; }
     }
   },
   summary: p => `${p.beaten} knocked out, ${p.landed} punches landed, ${p.dodged} dodged`,
@@ -1306,8 +1373,8 @@ function path(b) { // where the ball is now. It bounces once on the way to the p
   else y = lerp(b.a[1], b.b[1], k) + Math.sin(Math.min(1, k) * Math.PI) * b.h; return [x, Math.max(.12, y), z];
 }
 function toPlayer(from) { // the rival sends the ball to a spot this player can reach
-  turnI = players.length > 1 ? 1 - turnI : 0; const p = players[turnI] || players[0], R = rule(), s = oneHand() ? (save.way === 2 ? -1 : 1) : pick([-1, 1]), high = Math.random() < .22, [sx, sy] = spot(p, s * rnd(.8, 1.65), high ? -1.35 : rnd(-.45, .5), 150);
-  ball = { to: 'you', p, sx, sy, high, a: from, b: World.from(sx, sy, 2.3), t: 0, fly: R.fly * (1 - Math.min(.28, rally * .018)) / pace(), h: 1.5 + rnd(0, .7), bounce: true }; foe.swing = 0; sfx.pong();
+  turnI = (turnI + 1) % players.length; const p = players[turnI] || players[0], R = rule(), s = oneHand() ? (save.way === 2 ? -1 : 1) : pick([-1, 1]), high = Math.random() < .22, [sx, sy] = spot(p, s * rnd(.8, 1.65), high ? -1.35 : rnd(-.45, .5), 150);
+  ball = { to: 'you', p, sx, sy, high, a: from, b: World.from(sx, sy, 2.3), t: 0, fly: R.fly * (many() ? .68 : players.length > 1 ? .8 : 1) * (1 - Math.min(.28, rally * .018)) / pace(), h: 1.5 + rnd(0, .7), bounce: true }; foe.swing = 0; sfx.pong();
 }
 function toFoe(p, vx, power, smash) {
   const from = path(ball), tx = clamp(vx, -3.6, 3.6); ball = { to: 'foe', p, a: from, b: [tx, 1.1, FAR], t: 0, fly: smash ? .62 : lerp(1.25, .8, clamp(power, 0, 1)), h: smash ? .1 : 1.3 - clamp(power, 0, 1) * .7, bounce: false, smash }; foe.aim = tx + rnd(-.25, .25); foe.late = smash ? .2 : .08;
@@ -1323,7 +1390,7 @@ GAMES.push({
     const dx = x1 - x0, dy = y1 - y0, k = clamp(((ball.sx - x0) * dx + (ball.sy - y0) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (Math.hypot(ball.sx - x0 - dx * k, ball.sy - y0 - dy * k) > R.r * aid(p)) return;
     const power = clamp((sp - 2.5) / 6, 0, 1), smash = ball.high && h.vy > Math.abs(h.vx) * .5 || power > .92, sweet = Math.abs(late) < W2 * .4; rally++; longest = Math.max(longest, rally); p.hits++; p.chain++; p.best = Math.max(p.best, p.chain); p.sw2[i] = 0; mark(p, true);
     const pts = 1 + (sweet ? 1 : 0) + (smash ? 2 : 0) + Math.min(3, Math.floor(rally / 5)); p.score += pts; sfx.pong(); if (smash) { sfx.punch(1); shake = Math.max(shake, .35); } splash(ball.sx, ball.sy, smash ? '#ff8a1f' : '#d9ff4a', smash ? 24 : 10, 1.1);
-    pop(ball.sx, ball.sy - 90, (smash ? 'Smash!' : sweet ? 'Sweet hit!' : late < 0 ? 'Early' : 'Late') + ' +' + pts, smash ? '#ff8a1f' : sweet ? '#ffe45c' : COLORS[p.i], smash ? 100 : 66); toFoe(p, clamp(h.vx / sw * .55, -3.2, 3.2) + (sweet ? 0 : late * 4), power, smash);
+    pop(ball.sx, ball.sy - 90, (smash ? 'Smash!' : sweet ? 'Sweet hit!' : late < 0 ? 'Early' : 'Late') + ' +' + pts, smash ? '#ff8a1f' : sweet ? '#ffe45c' : COLORS[p.i], (smash ? 100 : 66) * (many() ? .7 : 1)); toFoe(p, clamp(h.vx / sw * .55, -3.2, 3.2) + (sweet ? 0 : late * 4), power, smash);
   },
   update(dt) {
     const R = rule(); foe.swing += dt; foe.sad = Math.max(0, foe.sad - dt); for (const p of players) p.sw2 = (p.sw2 || [9, 9]).map(v => v + dt);
@@ -1340,11 +1407,11 @@ GAMES.push({
     if (fitWin[1] > 0) fitWin[1] -= dt;
   },
   scene() {
-    const c = World.cam, m = players.length > 1 ? 0 : clamp(players[0].mv?.steer || 0, -1, 1); Object.assign(c, { x: lerp(c.x, m * .35, .12), y: 2.15, z: 2.3, pitch: -.075, yaw: 0, roll: 0, fov: 56 });
+    const c = World.cam, m = players.length > 1 ? 0 : clamp(players[0].mv?.steer || 0, -1, 1); Object.assign(c, { x: ease(c.x, m * .35, .12), y: 2.15, z: 2.3, pitch: -.075, yaw: 0, roll: 0, fov: 56 });
     World.sky = { top: '#2a7be6', low: '#cfeaff', sun: [-.4, .6, .5], glow: '#fff2c0' }; World.fog = [45, 120]; World.look();
     World.put('box', 0, -.13, -10, { s: [60, .1, 50], col: '#2f9e64', alt: '#2b945d', mode: 2, every: 6 }); World.put('box', 0, -.1, -5.6, { s: [5.6, .1, 9], col: '#2b62d9' }); for (const x of [-4.4, 4.4, -3.3, 3.3]) World.put('box', x, .012, -5.6, { s: [.05, .01, 7.9], col: '#ffffff', glow: .4 }); for (const z of [-13.5, -9.6, -1.6, 2.3]) World.put('box', 0, .012, z, { s: [z === -9.6 || z === -1.6 ? 3.3 : 4.4, .01, .05], col: '#ffffff', glow: .4 }); World.put('box', 0, .012, -5.6, { s: [.05, .01, 4], col: '#ffffff', glow: .4 });
     for (const x of [-2.4, 2.4]) World.put('net', x, 0, NETZ, { s: [1.2, 1, 1] }); for (const s of [-1, 1]) World.put('post', s * 4.85, 0, NETZ, { s: [.07, 1.1, .07], col: '#1f2937' });
-    const yay = foe.sad > 0 ? .3 : .05; for (let i = -2; i < 3; i++) World.put('crowd', i * 6.4, .5 + Math.abs(Math.sin(stateT * 5 + i)) * yay, -18.5, { s: 1.25 }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) World.put('crowd', s * 11, .5 + Math.abs(Math.sin(stateT * 5.5 + i)) * yay, -3 - i * 6, { s: 1.25, ry: -s * Math.PI / 2 }); World.put('box', 0, .35, -17.2, { s: [16, .5, .1], col: '#1e3a8a' }); for (const s of [-1, 1]) World.put('box', s * 9.6, .35, -9, { s: [.1, .5, 14], col: '#1e3a8a' });
+    const yay = foe.sad > 0 ? .3 : .05; for (let i = -2; i < 3; i++) World.put('crowd', i * 6.4, .5 + Math.abs(Math.sin(stateT * 5 + i)) * yay, -18.5, { s: 1.25, col: '#aeb4cc' }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) World.put('crowd', s * 11, .5 + Math.abs(Math.sin(stateT * 5.5 + i)) * yay, -3 - i * 6, { s: 1.25, ry: -s * Math.PI / 2, col: '#aeb4cc' }); World.put('box', 0, .35, -17.2, { s: [16, .5, .1], col: '#1e3a8a' }); for (const s of [-1, 1]) World.put('box', s * 9.6, .35, -9, { s: [.1, .5, 14], col: '#1e3a8a' });
     for (let i = 0; i < 4; i++) World.put('cloud', (i - 1.5) * 30, 19 + hash(i) * 6, -85, { s: 5, glow: .5 });
     // rival
     const f = FOES[foe.i], sw = foe.swing, k = sw < .4 ? sw / .4 : 1, L = foe.sad ? [-.5, -.75] : [-.75, .55], R = foe.sad ? [.5, -.75] : k < 1 ? [lerp(1.7, -.4, k), lerp(.2, -.5, k)] : [1.05, .35]; { const body = madePose(0, 0, 100, [L, R]); drawBody(inWorld(body, foe.x, 0, FAR, { back: false, phase: foe.sad ? null : foe.legs, tall: 1.12 }), LOOKS[f.look], f.shirt, 0, { racket: k < 1 ? 1.2 - k * 2.2 : -.5 }); World.shadow(foe.x, FAR, .6); }
@@ -1352,10 +1419,10 @@ GAMES.push({
       const b = path(ball), front = b[2] > -10; trail.forEach((q, i) => World.put('dot', ...q, { s: .05 + i * .008, col: ball.smash ? '#ff8a1f' : '#eaff8a', a: i / trail.length * .4, glow: 1, front: true })); World.put('ball', ...b, { s: ball.to === 'you' ? .15 : .17, col: '#d9ff4a', glow: .3, front }); World.shadow(b[0], b[2], .22, .03);
     }
     // each player's rackets follow their hands
-    for (const p of players) p.hands.forEach((h, i) => { if (armOff(i) || !fresh(h)) return; const e = joint(p, 13 + i), x = h.rx ?? h.x, y = h.ry ?? h.y, a = e ? Math.atan2(x - e.x, e.y - y) : 0, v = World.from(x, y, 1.9); World.put('racket', ...v, { s: .62, rz: -clamp(a, -1.25, 1.25), rx: -.25, ry: clamp(h.vx / 3000, -.7, .7), col: COLORS[p.i], front: true }); });
+    for (const p of players) p.hands.forEach((h, i) => { if (armOff(i) || !fresh(h)) return; const e = joint(p, 13 + i), x = h.rx ?? h.x, y = h.ry ?? h.y, a = e ? Math.atan2(x - e.x, e.y - y) : 0, v = World.from(x, y, 1.9); World.put('racket', ...v, { s: many() ? (ball && ball.p === p ? .46 : .2) : .62, rz: -clamp(a, -1.25, 1.25), rx: -.25, ry: clamp(h.vx / 3000, -.7, .7), col: COLORS[p.i], front: true }); });
   },
   draw() {
-    this.scene(); if (ball && ball.to === 'you' && !ball.gone) { const k = clamp(ball.t / ball.fly, 0, 1), col = COLORS[ball.p.i], ready = Math.abs(ball.t - ball.fly) < rule().win * .6; g.globalAlpha = clamp(k * 4, 0, 1); circle(ball.sx, ball.sy, 74, ready ? '#7be04a66' : col + '30'); ring(ball.sx, ball.sy, 74, ready ? '#7be04a' : '#fff', 8); ring(ball.sx, ball.sy, 74 + (1 - k) * 200, col, 10); g.globalAlpha = 1; if (ready) text(ball.high ? 'Smash!' : 'Swing!', ball.sx, ball.sy + 120, 56, '#7be04a'); }
+    this.scene(); if (ball && ball.to === 'you' && !ball.gone) { const k = clamp(ball.t / ball.fly, 0, 1), col = COLORS[ball.p.i], ready = Math.abs(ball.t - ball.fly) < rule().win * .6; g.globalAlpha = clamp(k * 4, 0, 1); circle(ball.sx, ball.sy, 74, ready ? '#7be04a66' : col + '30'); ring(ball.sx, ball.sy, 74, ready ? '#7be04a' : '#fff', 8); ring(ball.sx, ball.sy, 74 + (1 - k) * 200, col, 10); g.globalAlpha = 1; if (players.length > 1 && !ready) text(NAMES[ball.p.i] + '!', ball.sx, ball.sy - 125, 62, col); if (ready) text(ball.high ? 'Smash!' : 'Swing!', ball.sx, ball.sy + 120, 56, '#7be04a'); }
     if (fitWin[1] > 0) fit(fitWin[0], 230, 140, fitWin[2]); else if (rally >= 3) fit('Rally ' + rally, 200, 76 + Math.min(40, rally * 2), '#ffe45c'); else if (!ball && timeLeft > 3) fit('Get ready. ' + FOES[foe.i].name + ' to serve', 220, 70);
   },
   summary: p => `${p.hits} hits, ${p.wins} winners, longest rally ${longest}`,
@@ -1372,7 +1439,7 @@ const rule = () => [{ gap: 1.35, hp: 1, fire: 5.2, orb: 2.6 }, { gap: 1, hp: 1.5
 const TYPES = { drone: { hp: 2, pts: 1, r: 1.4, v: 9 }, brute: { hp: 6, pts: 3, r: 1.9, v: 5.5 }, rock: { hp: 3, pts: 2, r: 1.5, v: 13 }, boss: { hp: 70, pts: 30, r: 3.6, v: 5 } };
 function spawn(k) { // each invader heads for a spot that one of the players can point at
   const s = TYPES[k], stop = k === 'boss' ? -19 : k === 'brute' ? -13 : -10 - rnd(0, 4); side = -side; turnP++; const [sx, sy] = spot(players[turnP % players.length], side * rnd(.45, 2.1), rnd(-1.5, .25), 140), v = World.vp ? World.from(sx, sy, -stop) : [side * 4, 2]; if (k === 'boss') { v[0] = 0; v[1] = 3.5; }
-  foes.push({ k, x: v[0] * 2.2 + side * rnd(3, 12), y: v[1] + rnd(0, 8), z: -75, tx: v[0], ty: v[1], stop: k === 'rock' ? 4 : stop, hp: s.hp * rule().hp * (k === 'boss' ? (players.length > 1 ? 1.6 : 1) : 1), max: s.hp * rule().hp * (k === 'boss' ? (players.length > 1 ? 1.6 : 1) : 1), t: rnd(0, 6), fire: rnd(1.5, 3), life: 0, hit: 0, ry: rnd(0, 6) }); }
+  foes.push({ k, x: v[0] * 2.2 + side * rnd(3, 12), y: v[1] + rnd(0, 8), z: -75, tx: v[0], ty: v[1], stop: k === 'rock' ? 4 : stop, hp: s.hp * rule().hp * (k === 'boss' ? (1 + (players.length - 1) * .6) : 1), max: s.hp * rule().hp * (k === 'boss' ? (1 + (players.length - 1) * .6) : 1), t: rnd(0, 6), fire: rnd(1.5, 3), life: 0, hit: 0, ry: rnd(0, 6) }); }
 function boom(o, size = 1) { booms.push({ x: o.x, y: o.y, z: o.z, t: 0, s: size }); }
 function hurt(o, n, p) {
   if (o.dead) return; o.hp -= n; o.hit = 1; if (o.hp > 0) return; o.dead = true; const s = TYPES[o.k], a = World.at(o.x, o.y, o.z); kills++; p.kills++; p.chain = now() - (p.chainT || 0) < 1500 ? p.chain + 1 : 1; p.chainT = now(); p.best = Math.max(p.best, p.chain); const pts = s.pts + (p.chain >= 4 ? 1 : 0); p.score += pts; mark(p, true); boom(o, s.r); splash(a.x, a.y, o.k === 'brute' ? '#c77dff' : '#4df3ff', o.k === 'boss' ? 60 : 14, o.k === 'boss' ? 2 : 1);
@@ -1380,13 +1447,13 @@ function hurt(o, n, p) {
 }
 const mids = p => { const [a, b] = p.hands; return { x: ((a.rx ?? a.x) + (b.rx ?? b.x)) / 2, y: ((a.ry ?? a.y) + (b.ry ?? b.y)) / 2 }; };
 GAMES.push({
-  id: 'hero', title: 'Star Guardian', line: 'Point your hands to fire at the invaders', tip: () => oneHand() ? 'Keep your hand on the target!' : 'Hands together: charge. Pull apart: blast!', bg: ['#2a1a6e', '#33207f'], tint: '#0a052a66', stars: [[60, 120, 190], [75, 150, 245], [90, 180, 300]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 90,
-  coach: () => oneHand() ? [['Point to fire', t => { const s = Math.sin(t * 2.5); return [[[-1.2, -.5 + s * .5], [1.2, -.5 - s * .5]]]; }]] : [['Point to fire', t => { const s = Math.sin(t * 2.5); return [[[-1.3, -.5 + s * .5], [1.3, -.5 - s * .5]]]; }], ['Hands together', t => { const s = .1 + Math.sin(t * 25) * .03; return [[[-s, .1], [s, .1]]]; }], ['Pull apart: blast!', t => { const s = .12 + Math.max(0, Math.sin(t * 4)) * 1.6; return [[[-s, -.1], [s, -.1]]]; }], ['Cross arms: shield', () => [[[.4, .2], [-.4, .2]]]]],
+  id: 'hero', title: 'Star Guardian', line: () => oneHand() ? 'Point your hand to fire at the invaders' : 'Point your hands to fire at the invaders', tip: () => oneHand() ? 'Shoot down the red orbs before they reach you!' : 'Hands together: charge. Pull apart: blast!', bg: ['#2a1a6e', '#33207f'], tint: '#0a052a66', stars: [[60, 120, 190], [75, 150, 245], [90, 180, 300]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 90,
+  coach: () => oneHand() ? [['Point to fire', t => { const s = Math.sin(t * 2.5); return [[[-1.2, -.5 + s * .5], [.75, 1.35]]]; }], ['Shoot the red orbs', t => { const s = Math.sin(t * 4); return [[[-.6 - s * .5, -.9], [.75, 1.35]]]; }]] : [['Point to fire', t => { const s = Math.sin(t * 2.5); return [[[-1.3, -.5 + s * .5], [1.3, -.5 - s * .5]]]; }], ['Hands together', t => { const s = .1 + Math.sin(t * 25) * .03; return [[[-s, .1], [s, .1]]]; }], ['Pull apart: blast!', t => { const s = .12 + Math.max(0, Math.sin(t * 4)) * 1.6; return [[[-s, -.1], [s, -.1]]]; }], ['Cross arms: shield', () => [[[.4, .2], [-.4, .2]]]]],
   begin() { foes = []; bolts = []; shots = []; booms = []; wait = .4; wave = 0; kills = 0; spin = fired = 0; boss = null; note = ['Defend the planet!', 2, '#fff']; for (const p of players) Object.assign(p, { kills: 0, charge: 0, blocks: 0, blasts: 0, cool: [0, 0], shield: 0, hurtT: 0 }); },
   update(dt) {
     const R = rule(), done = 1 - timeLeft / SECONDS; spin += dt; wait -= dt; if (note[1] > 0) note[1] -= dt;
     if (!boss && (wave === 0 && done > .42 || wave === 1 && done > .78)) { spawn('boss'); boss = foes[foes.length - 1]; boss.stage = wave; sfx.power(); note = ['Boss incoming!', 2.2, '#ff9aa5']; speak('Boss incoming!'); if (wave === 1) boss.hp = boss.max *= .8; }
-    if (wait < 0 && timeLeft > 3 && foes.length < 9) { const n = 1 + (Math.random() < done ? 1 : 0) + (players.length > 1 ? 1 : 0); for (let i = 0; i < n; i++) spawn(done > .12 && Math.random() < .2 ? 'brute' : done > .06 && Math.random() < .25 ? 'rock' : 'drone'); wait = R.gap * rnd(.9, 1.4) * (boss ? 2.6 : 1) * (1 - done * .25) / pace(); }
+    if (wait < 0 && timeLeft > 3 && foes.length < 7 + players.length * 2) { const n = 1 + (Math.random() < done ? 1 : 0) + Math.floor(players.length / 2); for (let i = 0; i < n; i++) spawn(done > .12 && Math.random() < .2 ? 'brute' : done > .06 && Math.random() < .25 ? 'rock' : 'drone'); wait = R.gap * rnd(.9, 1.4) * (boss ? 2.6 : 1) * (1 - done * .25) / pace(); }
     for (const o of foes) {
       o.t += dt; o.life += dt; o.hit = Math.max(0, o.hit - dt * 6); const s = TYPES[o.k];
       if (o.k === 'rock') { o.z += s.v * dt * 1.3; const k = clamp((o.z + 75) / 75, 0, 1); o.x = lerp(o.x, o.tx, dt * .7); o.y = lerp(o.y, o.ty * .6 + .5, dt * .7); if (o.z > -3.5) { o.dead = true; const p = [...players].sort((a, b) => Math.abs(World.at(o.x, o.y, -4).x - reach(a).x) - Math.abs(World.at(o.x, o.y, -4).x - reach(b).x))[0]; this.struck(p, o); } }
@@ -1400,10 +1467,11 @@ GAMES.push({
     for (const p of players) {
       const m = p.mv; if (!m) continue; const two = !oneHand() && p.hands.every(fresh); if (m.cross && two) { p.shield = now(); p.charge = Math.max(0, p.charge - dt); }
       const c0 = reach(p), q0 = mids(p), near = two && m.near && !m.cross && Math.abs(q0.x - c0.x) < c0.sw * .75 && q0.y > c0.y - c0.sw * .35; if (near) { const was = p.charge; p.charge = Math.min(1, p.charge + dt / .95); if (was === 0) sfx.power(); if (was < 1 && p.charge >= 1) sfx.gold(); p.full = p.charge >= .55 ? now() : p.full; }
-      else if (p.charge > .5 && two && m.spread > .75 && now() - (p.full || 0) < 700) { const k = p.charge, c = mids(p); p.charge = 0; p.blasts++; sfx.boom(); sfx.laser(); shake = Math.max(shake, .5); const v = World.from(c.x, c.y, 26); booms.push({ x: v[0], y: v[1], z: v[2], t: 0, s: 4 + k * 3, wave: true, col: COLORS[p.i], a: World.from(c.x, c.y, 3) }); let n = 0; for (const o of foes) { const a = World.at(o.x, o.y, o.z); if (Math.hypot(a.x - c.x, a.y - c.y) < 270 + k * 190 + TYPES[o.k].r * a.k) { n++; hurt(o, 9 * k, p); } } for (const s of shots) if (s.t > .25) s.dead = true; pop(c.x, c.y, n ? 'Power blast!' : 'Blast!', '#ffe45c', 110); }
+      else if (p.charge > .5 && two && m.spread > .75 && now() - (p.full || 0) < 700) { const k = p.charge, c = mids(p); p.charge = 0; p.blasts++; sfx.boom(); sfx.laser(); shake = Math.max(shake, .5); const v = World.from(c.x, c.y, 26); booms.push({ x: v[0], y: v[1], z: v[2], t: 0, s: (4 + k * 3) * (many() ? .5 : 1), wave: true, col: COLORS[p.i], a: World.from(c.x, c.y, 3) }); let n = 0; for (const o of foes) { const a = World.at(o.x, o.y, o.z); if (Math.hypot(a.x - c.x, a.y - c.y) < (270 + k * 190) * (many() ? .75 : 1) + TYPES[o.k].r * a.k) { n++; hurt(o, 9 * k, p); } } for (const s of shots) if (s.t > .25) s.dead = true; pop(c.x, c.y, n ? 'Power blast!' : 'Blast!', '#ffe45c', many() ? 52 : 110); }
       else if (!near) p.charge = Math.max(0, p.charge - dt * (now() - (p.full || 0) < 700 ? .2 : 2));
       p.hands.forEach((h, i) => { // a raised hand fires steadily at whatever it points to
         p.cool[i] -= dt; if (armOff(i) || !fresh(h) || near || m.cross || p.cool[i] > 0) return; const c = reach(p); if (h.y > c.y + c.sw * 1.05) return; p.cool[i] = .17; const x = h.rx ?? h.x, y = h.ry ?? h.y; let best = null, far = 1e9;
+        if (oneHand()) for (const s of shots) { if (!s.at || s.t < .2) continue; const a = World.at(...s.at), d = Math.hypot(a.x - x, a.y - y) - 90; if (d < 60 && !s.dead) { s.dead = true; p.blocks++; p.score += 2; sfx.save(); splash(a.x, a.y, '#ff8a5e', 16, 1.1); pop(a.x, a.y - 60, 'Shot down! +2', '#7be8ff', 64); } }
         for (const o of foes) { if (o.dead || o.z < -70) continue; const a = World.at(o.x, o.y, o.z), d = Math.hypot(a.x - x, a.y - y) - TYPES[o.k].r * a.k; if (d < 62 * aid(p) && d < far) { far = d; best = o; } }
         const v = World.from(x, y, 2.6), e = best ? null : World.from(x, y, 60); bolts.push({ p, x: v[0], y: v[1], z: v[2], to: best, e, n: 1 }); if (best) sfx.laser(); });
     }
@@ -1412,16 +1480,16 @@ GAMES.push({
   },
   struck(p, o) { p.score = Math.max(0, p.score - 3); p.chain = 0; p.hurtT = 1; mark(p, false); shake = Math.max(shake, .9); sfx.boom(); const c = reach(p); pop(c.x, c.y - c.sw, 'Hit! -3', '#ff5a66', 90); splash(c.x, c.y, '#ff8a1f', 20, 1.3); },
   scene() {
-    const c = World.cam; Object.assign(c, { x: lerp(c.x, (players.length > 1 ? 0 : clamp(players[0].mv?.steer || 0, -1, 1)) * 1.2, .08), y: 1.4, z: 0, pitch: .02, yaw: 0, roll: 0, fov: 60 }); World.sky = { top: '#070318', low: '#2b1458', sun: [.55, .5, .5], glow: '#000000' }; World.fog = [70, 260]; World.look();
+    const c = World.cam; Object.assign(c, { x: ease(c.x, (players.length > 1 ? 0 : clamp(players[0].mv?.steer || 0, -1, 1)) * 1.2, .08), y: 1.4, z: 0, pitch: .02, yaw: 0, roll: 0, fov: 60 }); World.sky = { top: '#070318', low: '#2b1458', sun: [.55, .5, .5], glow: '#000000' }; World.fog = [70, 260]; World.look();
     World.put('stars', c.x, 0, 0, { s: 50, glow: 1, nofog: 1, ry: spin * .012 }); World.put('globe', 38, 24, -150, { s: 21, col: '#ff9d5c', rz: .4 }); World.put('hoop', 38, 24, -150, { s: [34, 34, 6], rx: 1.25, ry: .3, col: '#ffd9a8' }); World.put('ball', -62, 10, -170, { s: 9, col: '#7be8ff' }); World.put('globe', 0, -126, -60, { s: 120, col: '#2f7de0', ry: spin * .004 }); for (let i = 0; i < 7; i++) World.put('cloud', (hash(i + 3) - .5) * 90, -9 - Math.abs(hash(i + 3) - .5) * 26, -70 - hash(i + 30) * 26, { s: [5, 1.2, 3], a: .3, glow: .6 });
     for (let i = 0; i < 26; i++) { const z = -((i * 7.3 + 400 - spin * 26 % 190) % 190); World.put('dot', (hash(i) - .5) * 70, hash(i + 60) * 34 - 9, z, { s: [.05, .05, 1.2], col: '#cfe8ff', glow: 1 }); }
     for (const o of foes) { const tint = o.hit > .3 ? '#ffffff' : o.k === 'brute' ? '#a56bff' : o.k === 'boss' ? '#b9a6ff' : o.k === 'rock' ? '#c9a48c' : '#7f8cff'; World.put(o.k, o.x, o.y, o.z, { s: o.k === 'rock' ? 1.7 : 1.6, col: tint, glow: o.hit * .7, rz: o.k === 'rock' ? o.t : Math.sin(o.t * 1.6) * .16, ry: o.k === 'rock' ? o.t * .7 : Math.sin(o.t) * .2, rx: o.k === 'boss' ? .22 : 0 }); }
     for (const b of bolts) if (b.go) { const col = b.big ? '#7be8ff' : COLORS[b.p.i], ry = Math.atan2(-b.go[0], -b.go[2]), rx = Math.asin(clamp(b.go[1], -1, 1)); World.put('dot', b.x, b.y, b.z, { s: [b.big ? .3 : .09, b.big ? .3 : .09, 1.5], rx, ry, col, glow: 1 }); World.put('dot', b.x, b.y, b.z, { s: [b.big ? .7 : .22, b.big ? .7 : .22, 2], rx, ry, col, glow: 1, a: .35, add: true }); }
-    for (const s of shots) { const k = s.t / s.fly, p = players.includes(s.p) ? s.p : players[0], q = reach(p), e = World.from(q.x, q.y, 3), v = lerp3(s.a, e, k * k * .5 + k * .5), z = s.big ? .7 : .45; World.put('dot', ...v, { s: z, col: '#ff4f5e', glow: 1 }); World.put('dot', ...v, { s: z * (1.6 + Math.sin(stateT * 20) * .2), col: '#ff8a5e', a: .4, add: true, glow: 1 }); }
+    for (const s of shots) { const k = s.t / s.fly, p = players.includes(s.p) ? s.p : players[0], q = reach(p), e = World.from(q.x, q.y, 3), v = lerp3(s.a, e, k * k * .5 + k * .5), z = s.big ? .7 : .45; s.at = v; World.put('dot', ...v, { s: z, col: '#ff4f5e', glow: 1 }); World.put('dot', ...v, { s: z * (1.6 + Math.sin(stateT * 20) * .2), col: '#ff8a5e', a: .4, add: true, glow: 1 }); }
     for (const b of booms) { const k = 1 - b.t; if (b.wave) { const v = lerp3(b.a, [b.x, b.y, b.z], Math.min(1, b.t * 1.8)); World.put('ball', ...v, { s: b.s * (.25 + b.t), col: b.col, a: k * .75, add: true, glow: 1 }); World.put('ball', ...v, { s: b.s * (.15 + b.t * .55), col: '#ffffff', a: k * .8, add: true, glow: 1 }); World.put('hoop', ...v, { s: b.s * (.4 + b.t * 1.5), col: '#ffffff', a: k, add: true, glow: 1 }); } else { World.put('dot', b.x, b.y, b.z, { s: b.s * (.5 + b.t * 1.5), col: '#ffb020', a: k * .8, add: true, glow: 1 }); World.put('dot', b.x, b.y, b.z, { s: b.s * (.3 + b.t * .7), col: '#ffffff', a: k * .8, add: true, glow: 1 }); } }
     // the hero in front, seen from behind, with glowing hands
     for (const p of players) {
-      const q = poseOf(p), two = players.length > 1; if (q) drawBody(inWorld(q, c.x * .6 + (two ? (p.i ? 1.9 : -1.9) : 0), -1.25 + Math.sin(stateT * 2 + p.i) * .06, -4.3, { tuck: .35, tilt: clamp(p.mv?.steer || 0, -1, 1) * .12 }), lookOf(p), COLORS[p.i], 0, { back: true });
+      const q = poseOf(p), back = many() ? -4.9 : -4.3; if (q) drawBody(inWorld(q, c.x * .6 + lane(p) * (many() ? 1.75 : 3.8), -1.25 + Math.sin(stateT * 2 + p.i) * .06, back, { tuck: .35, tilt: clamp(p.mv?.steer || 0, -1, 1) * .12 }), lookOf(p), COLORS[p.i], 0, { back: true });
     }
   },
   draw(T) {
@@ -1429,10 +1497,10 @@ GAMES.push({
     for (const p of players) {
       const m = p.mv || {}, c = reach(p), hs = p.hands.filter((h, i) => fresh(h) && !armOff(i)), sh = now() - p.shield < 200;
       if (sh) { g.globalAlpha = .28; circle(c.x, c.y + c.sw * .4, c.sw * 2.1, '#7be8ff'); g.globalAlpha = 1; ring(c.x, c.y + c.sw * .4, c.sw * 2.1, '#dffaff', 12); }
-      else if (p.charge > .02) { const q = mids(p), r = 22 + p.charge * 62 + Math.sin(T / 40) * 6; g.globalAlpha = .35; circle(q.x, q.y, r * 1.7, COLORS[p.i]); g.globalAlpha = .9; circle(q.x, q.y, r, COLORS[p.i]); circle(q.x, q.y, r * .6, '#fff'); g.globalAlpha = 1; if (p.charge >= .99) text('Pull apart!', q.x, q.y - 190, 70, '#ffe45c'); }
+      else if (p.charge > .02) { const q = mids(p), r = (22 + p.charge * 62) * (many() ? .7 : 1) + Math.sin(T / 40) * 6; g.globalAlpha = .35; circle(q.x, q.y, r * 1.7, COLORS[p.i]); g.globalAlpha = .9; circle(q.x, q.y, r, COLORS[p.i]); circle(q.x, q.y, r * .6, '#fff'); g.globalAlpha = 1; if (p.charge >= .99) text('Pull apart!', q.x, q.y - (many() ? 110 : 190), many() ? 40 : 70, '#ffe45c'); }
       else for (const h of hs) { const x = h.rx ?? h.x, y = h.ry ?? h.y; ring(x, y, 40, COLORS[p.i], 6); circle(x, y, 13, '#fff'); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + T / 900; g.strokeStyle = COLORS[p.i]; g.lineWidth = 7; g.beginPath(); g.moveTo(x + Math.cos(a) * 34, y + Math.sin(a) * 34); g.lineTo(x + Math.cos(a) * 56, y + Math.sin(a) * 56); g.stroke(); } }
-      if (p.hurtT > 0) { p.hurtT -= .03; if (!calm) { g.globalAlpha = Math.max(0, p.hurtT) * .3; g.fillStyle = '#ff2040'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; } }
-      const s = shots.filter(s => s.p === p).sort((a, b) => (a.fly - a.t) - (b.fly - b.t))[0]; if (s && s.fly - s.t < 1.5 && !sh) { ring(c.x, c.y, 120 + (s.fly - s.t) * 240, '#ff5a66', 9); text(oneHand() ? 'Look out!' : 'Shield!', c.x, clamp(c.y - c.sw * 1.9, 250, 800), 84, '#ff9aa5'); }
+      if (p.hurtT > 0) { p.hurtT -= drawStep * 1.8; if (!calm) { g.globalAlpha = Math.max(0, p.hurtT) * .3; g.fillStyle = '#ff2040'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; } }
+      const s = shots.filter(s => s.p === p).sort((a, b) => (a.fly - a.t) - (b.fly - b.t))[0]; if (s && s.fly - s.t < 1.5 && !sh) { ring(c.x, c.y, (120 + (s.fly - s.t) * 240) * (many() ? .6 : 1), '#ff5a66', 9); text(oneHand() ? 'Point at the red orb!' : 'Shield!', c.x, clamp(c.y - c.sw * 1.9, 250, 800), many() ? 50 : 84, '#ff9aa5'); }
     }
     if (boss) { gauge(W / 2 - 300, 172, 600, boss.hp / boss.max, '#c77dff', 26); text('Boss', W / 2, 138, 44); } if (note[1] > 0) fit(note[0], 285, 120, note[2]);
   },
@@ -1447,14 +1515,14 @@ const lerp3 = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
 {
 const V = [17, 21, 25];
 let dist, speed, rings, gap, n, lastR, boost;
-const rule = () => [{ gap: 34, r: 3.3, turn: 5 }, { gap: 32, r: 2.8, turn: 7 }, { gap: 30, r: 2.4, turn: 9 }][lvl()], X = 13, own = p => players.length > 1 ? (p.i ? 5.6 : -5.6) : 0, side = () => players.length > 1 ? 7 : X; // with two players, each has a line of rings
+const rule = () => [{ gap: 34, r: 3.3, turn: 5 }, { gap: 32, r: 2.8, turn: 7 }, { gap: 30, r: 2.4, turn: 9 }][lvl()], X = 13, own = p => lane(p) * (many() ? 5.4 : 11.2), side = () => many() ? 3.3 : players.length > 1 ? 7 : X; // with two players, each has a line of rings
 function addRing() {
-  const R = rule(), two = players.length > 1, a = { x: clamp(lastR.x + rnd(-1, 1) * R.turn, -side() + 2, side() - 2), y: clamp(lastR.y + rnd(-.6, .6) * R.turn, 5, 16) }; lastR = a; n++; const gold = n % 6 === 0; rings.push({ k: 'ring', d: gap, x: a.x, y: a.y, r: (two ? .92 : 1) * (gold ? R.r * .85 : R.r), gold });
+  const R = rule(), two = players.length > 1, a = { x: clamp(lastR.x + rnd(-1, 1) * R.turn, -side() + 2, side() - 2), y: clamp(lastR.y + rnd(-.6, .6) * R.turn, 5, 16) }; lastR = a; n++; const gold = n % 6 === 0; rings.push({ k: 'ring', d: gap, x: a.x, y: a.y, r: (many() ? .78 : two ? .92 : 1) * (gold ? R.r * .85 : R.r), gold });
   if (n > 3 && Math.random() < [.2, .4, .55][lvl()]) { const s = Math.random() < .5 ? -1 : 1; rings.push({ k: 'storm', d: gap + R.gap / 2, x: clamp(a.x + s * rnd(3.5, 6), -side(), side()), y: a.y + rnd(-1.5, 1.5), r: 1.9 }); }
   else if (Math.random() < .55) for (let i = 1; i < 4; i++) rings.push({ k: 'star', d: gap + i * 7, x: clamp(a.x + Math.sin(i + n) * 2.4, -side(), side()), y: a.y + Math.cos(i + n) * 1.4, r: 1.7 }); gap += R.gap;
 }
 GAMES.push({
-  id: 'sky', title: 'Sky Riders', line: 'Spread your arms and fly through the rings', tip: () => 'Tilt to turn. Arms high to climb, low to dive', bg: ['#0369a1', '#0878b5'], tint: '#04243a55', stars: [[40, 75, 115], [50, 95, 150], [55, 110, 180]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 75,
+  id: 'sky', title: 'Sky Riders', line: () => oneHand() ? 'Lean to turn and fly through the rings' : 'Spread your arms and fly through the rings', tip: () => oneHand() ? 'Hand high to climb, low to dive' : 'Tilt to turn. Arms high to climb, low to dive', bg: ['#0369a1', '#0878b5'], tint: '#04243a55', stars: [[40, 75, 115], [50, 95, 150], [55, 110, 180]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 75,
   coach: () => oneHand() ? [['Lean to turn', t => [[[-1.5, 0], [1.5, 0]], Math.sin(t * 2) * .5]], ['Hand high: climb', () => [[[-1.2, -1], [1.2, -1]]]], ['Hand low: dive', () => [[[-1.1, .9], [1.1, .9]]]]] : [['Tilt to turn', t => { const s = Math.sin(t * 2) * .7; return [[[-1.7, s], [1.7, -s]]]; }], ['Arms high: climb', () => [[[-1.3, -1.05], [1.3, -1.05]]]], ['Arms low: dive', () => [[[-1.15, .95], [1.15, .95]]]]],
   begin() { dist = 0; speed = V[lvl()]; rings = []; gap = 48; n = 0; lastR = { x: 0, y: 9 }; boost = 0; Object.assign(World.cam, { x: 0, y: 10 }); for (const p of players) Object.assign(p, { fx: 0, fy: 9, fvx: 0, fvy: 0, through: 0, stars: 0, zap: 0 }); },
   update(dt) {
@@ -1468,14 +1536,14 @@ GAMES.push({
       const at = o.d - dist; if (at > 1 || at < -3) continue; o.who ||= {};
       for (const p of players) {
         if (o.who[p.i]) continue; const d = Math.hypot(o.x - p.fx, o.y - p.fy - .2), a = World.at(o.x + own(p), o.y, 0), hit = d < o.r * (o.k === 'storm' ? .85 : aid(p)) + (o.k === 'ring' ? .25 : .5);
-        if (hit) { o.who[p.i] = 'hit'; if (o.k === 'storm') { p.zap = 1; p.chain = 0; p.score = Math.max(0, p.score - 3); shake = Math.max(shake, .7); sfx.boom(); pop(a.x, a.y, 'Zap! -3', '#ff9aa5', 90); } else if (o.k === 'star') { p.stars++; p.score++; sfx.coin(p.stars % 8); } else { mark(p, true); p.through++; p.chain++; p.best = Math.max(p.best, p.chain); const mid = d < o.r * .4, pts = (o.gold ? 5 : 2) + (mid ? 1 : 0) + (p.chain >= 5 ? 1 : 0); p.score += pts; boost = o.gold ? 2.2 : Math.max(boost, .5); o.gold ? sfx.gold() : sfx.pad(p.chain); splash(a.x, a.y, o.gold ? '#ffe45c' : '#fff', 18, 1.5); pop(a.x, a.y - 230, (o.gold ? 'Golden ring!' : mid ? 'Bullseye!' : p.chain >= 5 ? p.chain + ' in a row!' : 'Through!') + ' +' + pts, o.gold ? '#ffe45c' : COLORS[p.i], 70); } }
+        if (hit) { o.who[p.i] = 'hit'; if (o.k === 'storm') { p.zap = 1; p.chain = 0; p.score = Math.max(0, p.score - 3); shake = Math.max(shake, .7); sfx.boom(); pop(a.x, a.y, 'Zap! -3', '#ff9aa5', 90); } else if (o.k === 'star') { p.stars++; p.score++; sfx.coin(p.stars % 8); } else { mark(p, true); p.through++; p.chain++; p.best = Math.max(p.best, p.chain); const mid = d < o.r * .4, pts = (o.gold ? 5 : 2) + (mid ? 1 : 0) + (p.chain >= 5 ? 1 : 0); p.score += pts; boost = o.gold ? 2.2 : Math.max(boost, .5); o.gold ? sfx.gold() : sfx.pad(p.chain); splash(a.x, a.y, o.gold ? '#ffe45c' : '#fff', 18, 1.5); pop(a.x, a.y - 230, (o.gold ? 'Golden ring!' : mid ? 'Bullseye!' : p.chain >= 5 ? p.chain + ' in a row!' : 'Through!') + ' +' + pts, o.gold ? '#ffe45c' : COLORS[p.i], many() ? 44 : 70); } }
         else if (at < -2 && o.k === 'ring') { o.who[p.i] = 'miss'; mark(p, false); if (p.chain >= 5) pop(a.x, a.y, 'Streak lost', '#ff9aa5', 60); p.chain = 0; }
       }
     }
     rings = rings.filter(o => o.d > dist - 12);
   },
   scene() {
-    const two = players.length > 1, mx = players.reduce((a, p) => a + p.fx + own(p), 0) / players.length, my = players.reduce((a, p) => a + p.fy, 0) / players.length, wide = two ? Math.abs(players[0].fx - players[1].fx - 11.2) + Math.abs(players[0].fy - players[1].fy) : 0, c = World.cam; Object.assign(c, { x: lerp(c.x, mx * .9, .12), y: lerp(c.y, my * .92 + 1.7, .12), z: lerp(c.z, 7.2 + (two ? 2 : 0) + wide * .3 + (two ? 2 : 0), .1), pitch: -.1, yaw: 0, roll: two ? 0 : lerp(c.roll, -(players[0].bank || 0) * .16, .1), fov: 60 + clamp(speed - 20, 0, 12) * .9 });
+    const two = players.length > 1, mx = players.reduce((a, p) => a + p.fx + own(p), 0) / players.length, my = players.reduce((a, p) => a + p.fy, 0) / players.length, wide = two ? many() ? players.length * 1.6 : 11.2 + Math.abs(players[0].fy - players[1].fy) : 0, c = World.cam; Object.assign(c, { x: ease(c.x, mx * (many() ? .4 : .9), .12), y: ease(c.y, my * .92 + 1.7, .12), z: ease(c.z, 7.2 + (two ? 2 : 0) + wide * .3 + (two ? 2 : 0), .1), pitch: -.1, yaw: 0, roll: two ? 0 : lerp(c.roll, -(players[0].bank || 0) * .16, .1), fov: 60 + clamp(speed - 20, 0, 12) * .9 });
     const e = clamp(1 - timeLeft / SECONDS, 0, 1); World.sky = { top: mix3('#1f86ea', '#4a3aa8', e * e), low: mix3('#d6f1ff', '#ffb691', e * e), sun: [.25, lerp(.55, .2, e), -.8], glow: mix3('#fff6d0', '#ffce85', e) }; World.fog = [80, 210]; World.look();
     World.put('box', c.x, -.6, -120, { s: [300, .5, 160], col: mix3('#1c8fd6', '#5a5fc0', e * e), alt: mix3('#2399de', '#6a68c8', e * e), mode: 3, slide: -dist, every: 14 });
     const n0 = Math.floor(dist / 26); for (let i = n0 - 1; i < n0 + 9; i++) for (const s of [-1, 1]) { const h = hash(i * 3 + s), z = dist - i * 26 - h * 14, x = s * (18 + h * 34), q = 1.5 + hash(i + s * 9) * 1.8; World.put('isle', x, -.2, z, { s: q, ry: h * 6 }); World.put(h > .5 ? 'palm' : 'tree', x + q, q * 1.0, z + .5, { s: 1.6, ry: h * 9 }); World.put(h > .3 ? 'palm' : 'tree', x - q * .9, q * .8, z - .6, { s: 1.5, ry: h * 4 }); if (h > .72) World.put('peak', x + s * 9, -.5, z - 6, { s: 3 + h * 2 }); }
@@ -1491,7 +1559,7 @@ GAMES.push({
   },
   draw() {
     this.scene(); const o = rings.find(o => o.k === 'ring' && o.d > dist + 1); if (o) for (const p of players) { const dx = o.x - p.fx, dy = o.y - p.fy, a = World.at(p.fx + own(p), p.fy, 0); if (Math.hypot(dx, dy) > o.r * .9 && o.d - dist < 45) { const q = Math.atan2(-dy, dx), x = a.x + Math.cos(q) * 210, y = a.y + Math.sin(q) * 190; g.save(); g.translate(x, y); g.rotate(q); g.fillStyle = COLORS[p.i]; g.strokeStyle = INK; g.lineWidth = 9; g.lineJoin = 'round'; g.beginPath(); g.moveTo(38, 0); g.lineTo(-20, -32); g.lineTo(-6, 0); g.lineTo(-20, 32); g.closePath(); g.stroke(); g.fill(); g.restore(); } }
-    if (stateT < 6) fit(stateT < 3 ? 'Arms out wide!' : 'Follow the arrow to each ring', 200, 84, '#ffe45c');
+    if (stateT < 6) fit(stateT < 3 ? oneHand() ? 'Lean to turn!' : 'Arms out wide!' : 'Follow the arrow to each ring', 200, 84, '#ffe45c');
   },
   summary: p => `${p.through} rings, ${p.stars} stars, best streak ${p.best}`,
   icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 92, '#7fd0ff'); g.save(); g.beginPath(); g.arc(0, 0, 92, 0, TAU); g.clip(); for (const [a, b, r] of [[-50, 46, 26], [-20, 52, 30], [60, 60, 34]]) circle(a, b, r, '#ffffffcc'); g.restore(); ring(0, -8, 52, '#ff6a3d', 13); g.rotate(Math.sin(T / 420) * .3); g.fillStyle = '#ffd21f'; g.strokeStyle = INK; g.lineWidth = 6; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, -22); g.lineTo(76, 2); g.lineTo(22, 12); g.lineTo(0, 30); g.lineTo(-22, 12); g.lineTo(-76, 2); g.closePath(); g.stroke(); g.fill(); g.restore(); g.save(); g.translate(x, y); ring(0, 0, 92 * k, '#fff', 8 * k); g.restore(); },
@@ -1503,11 +1571,16 @@ GAMES.push({
 // The TV version has no camera picture, so it draws cartoon players instead (see link/tv.js)
 let cartoon = false, drawPeople = () => {}, linkTip = () => '', soundTip = () => '';
 let state = 'home', stateT = 0, game = null, tiles = [], timeLeft = 0, paused = false, lost = false, lastCount = 0, wantPlayers = 1, result = null, party = null, focus = -1, uiT = 0, switchT = 0, behind = [], lostT = 0, session = 0;
-const held = () => paused || lost, missing = () => !useMouse && players.some(p => now() - p.seen > 1500), PEOPLE = ['Auto', '1 player', '2 players'];
+const held = () => paused || lost, away = p => !useMouse && now() - p.seen > 1500;
+// One or two players: wait for everyone. In a group someone is always walking past, so keep going until half have left
+const missing = () => { const n = players.filter(away).length; return state === 'play' && many() ? n > players.length / 2 : n > 0; };
+// While someone is out of view, look for one more person than usual, in case an onlooker has taken their place
+const wantNow = () => wantPlayers > 2 && state === 'play' && players.some(away) ? wantPlayers + 1 : wantPlayers;
 const blocked = q => q.needsBody && useMouse ? 'Needs the camera' : q.needs3D && !(P3.ready && World.ready) ? (stateT < 9 ? 'Getting ready' : 'Needs a newer device') : '';
 let page = 0; // the menu has two pages: big adventures, then quick games
 const playable = () => GAMES.filter(q => !blocked(q)), here = () => useMouse ? 1 : save.people || players.filter(p => now() - p.seen < 1500).length || 1;
 function set(s) { state = s; stateT = uiT = 0; tiles = []; focus = -1; settled = s !== 'play'; for (const p of players) for (const h of p.hands) h.trail = []; }
+const crewLine = () => { const n = players.length, who = n === 1 ? '1 player' : n + ' players'; return save.people || n === MOST ? who : others.length ? who + '. To join, raise a hand!' : who + '. Friends can join by raising a hand'; };
 const tile = (x, y, w, h, act, face, o = {}) => ({ x, y, w, h, act, face, hold: 0, in: false, ...o });
 const label = (s, size, w, col) => () => fit(typeof s === 'string' ? s : s(), 2, size, col, 0, w - 26);
 function hub() {
@@ -1519,63 +1592,84 @@ function hub() {
     const st = save.stars[q.id] || 0; if (st) for (let s = 0; s < 3; s++) star(-w / 2 + 28 + s * 28, -h / 2 + 28, 11, s < st ? '#ffd21f' : '#ffffff40');
   }, { col: q.bg[0], game: q, off: !!blocked(q) })));
   if (big) tiles.push(tile(...at(5), w, h, turn(1), T => { [['juice', -78, -34], ['beat', 0, -34], ['shape', 78, -34]].forEach(([id, x, y], i) => { const q = GAMES.find(q => q.id === id); g.save(); g.translate(x, y + Math.sin(T / 400 + i) * 5); q.icon(0, 0, .4, T); g.restore(); }); fit('Quick games', 90, 38, '#fff', 0, w - 22); fit('7 more, plus Party mix', 46, 28, '#ffe45c', 0, w - 24); }, { col: '#c2410c' }));
-  else tiles.push(tile(...at(list.length), w, h, () => { const mix = q => q.map(q => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1]), ok = playable().filter(q => !q.noParty), order = mix([...mix(ok.filter(q => q.big)).slice(0, 3), ...mix(ok.filter(q => !q.big)).slice(0, 4)]); party = { order, i: 0, wins: [0, 0], stars: 0 }; join(party.order[0]); }, T => { for (let i = 0; i < 5; i++) star(Math.cos(i * TAU / 5 + T / 1500) * 58, -26 + Math.sin(i * TAU / 5 + T / 1500) * 58, 21, COLORS.concat('#ff4f79', '#7be04a', '#fff')[i]); fit('Party mix', 90, 38, '#fff', 0, w - 22); }, { col: '#c2410c' }));
+  else tiles.push(tile(...at(list.length), w, h, () => { const mix = q => q.map(q => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1]), ok = playable().filter(q => !q.noParty), order = mix([...mix(ok.filter(q => q.big)).slice(0, 3), ...mix(ok.filter(q => !q.big)).slice(0, 4)]); party = { order, i: 0, wins: Array(MOST).fill(0), stars: 0 }; join(party.order[0]); }, T => { for (let i = 0; i < 5; i++) star(Math.cos(i * TAU / 5 + T / 1500) * 58, -26 + Math.sin(i * TAU / 5 + T / 1500) * 58, 21, COLORS.concat('#ff4f79', '#7be04a', '#fff')[i]); fit('Party mix', 90, 38, '#fff', 0, w - 22); }, { col: '#c2410c' }));
   // settings row
-  const row = [[() => 'Level: ' + LEVELS[save.level], () => { save.level = (save.level + 1) % 4; }]]; if (!useMouse) row.unshift([() => 'Players: ' + (save.people || 'Auto'), () => { save.people = (save.people + 1) % 3; }], [() => WAYS[save.way], () => { save.way = (save.way + 1) % 4; }]);
+  const row = [[() => 'Level: ' + LEVELS[save.level], () => { save.level = (save.level + 1) % 4; }]]; if (!useMouse) row.unshift([() => 'Players: ' + (save.people || 'Auto'), () => { save.people = (save.people + 1) % (MOST + 1); }], [() => WAYS[save.way], () => { save.way = (save.way + 1) % 4; }]);
   if (!big && !useMouse) row.unshift([() => 'Adventures', turn(0)]);
-  const bw = (all - (row.length - 1) * 18) / row.length; row.forEach(([s, f], i) => tiles.push(tile(W / 2 - all / 2 + bw / 2 + i * (bw + 18), 764, bw, 104, () => { f(); keep(); }, label(s, 38, bw), { col: s() === 'Adventures' ? '#1c7a45' : '#4a1f5c', stay: s() !== 'Adventures' })));
+  if (big && (save.log || []).length) row.push([() => 'Report', report]);
+  const bw = (all - (row.length - 1) * 18) / row.length; row.forEach(([s, f], i) => tiles.push(tile(W / 2 - all / 2 + bw / 2 + i * (bw + 18), 764, bw, 104, () => { f(); keep(); }, label(s, 38, bw), { col: s() === 'Adventures' ? '#1c7a45' : '#4a1f5c', stay: !['Adventures', 'Report'].includes(s()), slow: ['Adventures', 'Report'].includes(s()) ? .75 : 1.3 })));
 }
+let sorted = false;
 function lineUp(n) { // decide who is who, left to right
-  wantPlayers = useMouse ? 1 : save.people || 2; const first = players[0], same = players.length === n && players.every(p => p.vb && now() - p.seen < 1500); if (!same) { players = [first]; first.i = 0; if (n > 1) players.push(player(1)); }
+  wantPlayers = useMouse ? 1 : save.people || MOST; const first = players[0], same = players.length === n && players.every(p => p.vb && now() - p.seen < 1500); if (!same) { players = [first]; first.i = 0; for (let i = 1; i < n; i++) players.push(player(i)); } sorted = same;
   for (const p of players) Object.assign(p, { score: 0, form: .8, best: 0, chain: 0, chainT: -1e9 }); if (n > 1 && !same) players.forEach(p => { p.vb = p.joints = null; p.seen = -1e9; }); switchT = 0;
 }
 function addPlayer(f) { // whoever stands on the left is Yellow
-  const p = player(1); p.vb = { x: f.x, y: f.y, sw: f.sw }; p.seen = now(); players.push(p); players.sort((a, b) => a.vb.x - b.vb.x).forEach((q, i) => { q.i = i; }); raisedAt = 0; raiser = null; sfx.choose(); speak('Player two is in!'); stateT = Math.min(stateT, 1.8);
+  const p = player(players.length); p.vb = { x: f.x, y: f.y, sw: f.sw }; p.rawX = f.x; p.rawY = f.y; p.seen = now(); p.at = now() - 60; players.push(p); players.sort((a, b) => a.vb.x - b.vb.x).forEach((q, i) => { q.i = i; }); raisedAt = 0; raiser = null; sfx.choose(); speak('Player ' + players.length + ' is in!'); stateT = Math.min(stateT, 1.8);
 }
+const lineOf = q => typeof q.line === 'function' ? q.line() : q.line;
 const J = () => game && game.coach ? 4.6 : 2.6; // how long the ready screen lasts before the countdown
-function join(q) { if (q) game = q; set('join'); lastCount = 9; SECONDS = party ? PARTY_SECONDS : game.seconds || 60; lineUp(here()); music.stop(); speak(game.line); confetti = []; }
-function start() { set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; for (const p of players) p.mv = freshMoves(); music.start(game.id); game.begin(); sfx.go(); speak('Go!'); }
+function join(q) { if (q) game = q; set('join'); lastCount = 9; SECONDS = party ? PARTY_SECONDS : game.seconds || 60; lineUp(here()); music.stop(); speak(lineOf(game)); confetti = []; }
+function start() { set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; for (const p of players) p.mv = freshMoves(); music.start(game.id); game.begin(); sfx.go(); speak('Go!'); meter = { frames: 0, time: 0, away: 0 }; }
 // Active minutes, kept only on this device
 let active = 0; const dayKey = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'); };
 function logTime() { const k = dayKey(); save.days[k] = (save.days[k] || 0) + active; active = 0; const ks = Object.keys(save.days); if (ks.length > 60) delete save.days[ks[0]]; }
 function activity() { const m = Math.round(((save.days[dayKey()] || 0) + active) / 60); let run = 0; while (save.days[dayKey(run)] > 30) run++; return m < 1 ? '' : `${m} active ${m === 1 ? 'minute' : 'minutes'} today` + (run > 1 ? `, ${run} days in a row` : ''); }
+// ---- Player feedback: a thumbs up or down after each round, plus how well it ran. Kept on this device; the report shows it ----
+let meter = { frames: 0, time: 0, away: 0 }, entry = null;
+function note() {
+  entry = { g: game.title, n: players.length, l: LEVELS[save.level] + (save.way ? ', ' + WAYS[save.way] : ''), s: players.map(p => p.score).join(' and '), st: result.stars, d: Math.round(meter.frames / Math.max(1, meter.time)), t: Math.round(stats.fps), lag: Math.round(stats.lag), away: Math.round(meter.away), sum: game.summary(players[0]), r: 0 };
+  save.log = [...(save.log || []), entry].slice(-30);
+}
+const logLines = n => (save.log || []).slice(-n).reverse().map(e => [`${e.g}: ${['no vote', 'FUN', 'NOT FUN'][e.r]}, ${e.n === 1 ? '1 player' : e.n + ' players'}, ${e.l}, score ${e.s}, ${e.st} of 3 stars`, `${e.sum}. Screen ${e.d}/s, tracking ${e.t}/s, delay ${e.lag} ms, out of view ${e.away} s`]);
+function report() {
+  set('report'); game = null; const w = Math.min(330, W * .24), copy = navigator.clipboard && self.isSecureContext; let said = '';
+  tiles.push(tile(W * .97 - w / 2, 95, w, 130, hub, label('All games', 46, w), { col: '#1c7a45' }));
+  if (copy) tiles.push(tile(W * .03 + w / 2, 95, w, 130, () => { navigator.clipboard.writeText('Wave Arcade report\n' + logLines(30).map(l => l.join('\n  ')).join('\n')).then(() => { said = 'Copied!'; }, () => { said = 'Click me with a mouse'; }); }, label(() => said || 'Copy the text', 46, w), { col: '#4a1f5c', stay: true }));
+}
+function votes() { // big enough to choose by hand, and out of the way of the main buttons
+  if (W < 1250) return; const mine = entry; [[-1, 1, 'Fun!', '#1c7a45'], [1, 2, 'Not fun', '#9f1239']].forEach(([s, r, say, col]) => tiles.push(tile(W / 2 + s * 455, 540, 210, 190, () => { mine.r = r; keep(); sfx.pass(); }, () => {
+    const on = mine.r === r; g.globalAlpha *= mine.r && !on ? .35 : 1; circle(0, -22, 48, '#ffd21f'); eyes(0, -28, 48); g.strokeStyle = INK; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); if (r === 1) g.arc(0, -20, 24, .3, Math.PI - .3); else g.arc(0, 14, 22, Math.PI + .5, -.5); g.stroke(); fit(on ? 'Thanks!' : say, 62, 38, '#fff', 0, 190);
+  }, { col, stay: true })));
+}
 function finish() {
   logTime();
   set('over'); music.stop(); sfx.end(); const top = Math.max(...players.map(p => p.score)), goals = game.stars[lvl()].map(n => n * (SECONDS / 60) ** 1.1), stars = goals.filter(n => top >= n).length;
   const key = [game.id, save.level, players.length].join('-'), old = party ? Infinity : save.best[key] || 0; result = { best: Math.max(old, top), fresh: top > old, stars, shown: 0 };
   if (auto() && !game.noParty) save.skill[game.id] = clamp((save.skill[game.id] ?? .4) + [-.5, -.15, .25, .6][stars], 0, 2);
   const before = session; session += SECONDS; result.rest = Math.floor(before / 1200) !== Math.floor(session / 1200);
-  if (!party) save.best[key] = result.best; save.stars[game.id] = Math.max(save.stars[game.id] || 0, stars); keep();
-  const [a, b] = players; if (party) { party.stars += stars; if (b && a.score !== b.score) party.wins[a.score > b.score ? 0 : 1]++; party.i++; }
+  if (!party) save.best[key] = result.best; save.stars[game.id] = Math.max(save.stars[game.id] || 0, stars); note(); keep();
+  const firsts = players.filter(p => p.score === top), solo = players.length === 1; if (party) { party.stars += stars; if (!solo && firsts.length === 1) party.wins[firsts[0].i]++; party.i++; }
   if (result.fresh || stars === 3 || party && party.i === party.order.length) partyTime();
-  if (game.noParty) speak('Looking good!'); else if (b) speak(a.score === b.score ? "It's a tie!" : NAMES[a.score > b.score ? 0 : 1] + ' wins!'); else speak(top + (top === 1 ? ' point!' : ' points!'));
+  if (game.noParty) speak('Looking good!'); else if (!solo) speak(firsts.length > 1 ? "It's a tie!" : NAMES[firsts[0].i] + ' wins!'); else speak(top + (top === 1 ? ' point!' : ' points!'));
 }
 const partyTime = () => confettiRain();
 function useTiles(dt) { // hold a hand over a tile to choose it
   uiT += dt;
   for (const t of tiles.slice()) {
-    if (t.off) continue; const inside = players.flatMap(p => p.hands).some(h => fresh(h) && Math.abs(h.x - t.x) < t.w / 2 && Math.abs(h.y - t.y) < t.h / 2) && !useMouse && uiT > .8;
-    if (inside && !t.in) sfx.hover(); t.in = inside; t.hold = inside ? t.hold + dt / .75 : Math.max(0, t.hold - dt * 3);
-    if (t.hold >= 1) { sfx.choose(); t.hold = 0; t.act(); if (t.stay) t.hold = -.5; return; }
+    if (t.off) continue; const inside = players.some(p => p.hands.some((h, i) => fresh(h) && !resting(p, i, h) && Math.abs(h.x - t.x) < t.w / 2 && Math.abs(h.y - t.y) < t.h / 2)) && !useMouse && uiT > .8;
+    if (inside && !t.in) sfx.hover(); t.in = inside; t.hold = inside ? t.hold + dt / (t.slow || .75) : Math.max(0, t.hold - dt * 3);
+    if (t.hold >= 1) { sfx.choose(); t.hold = 0; t.act(); if (t.stay) t.hold = -1; return; }
   }
 }
 function update(dt) {
-  effects(dt); const gone = missing(); lost = state === 'play' && gone;
+  guide(dt);   effects(dt); const gone = missing(); lost = state === 'play' && gone;
   if (lost) { // someone walked off: offer a way on without needing the remote
     lostT += dt; const stay = players.filter(p => now() - p.seen < 1500);
-    if (lostT > 4 && !tiles.length && stay.length) { const w = Math.min(380, W * .42); tiles = [tile(W / 2 - w / 2 - 14, 700, w, 200, () => { for (const p of players) if (!stay.includes(p)) game.drop?.(p); players = stay; stay[0].i = 0; wantPlayers = 1; tiles = []; lostT = 0; }, label('Play on alone', 50, w), { col: '#1c7a45' }), tile(W / 2 + w / 2 + 14, 700, w, 200, hub, label('All games', 50, w), { col: '#4a1f5c' })]; uiT = 0; }
+    if (lostT > 4 && !tiles.length && stay.length) { const w = Math.min(380, W * .42); tiles = [tile(W / 2 - w / 2 - 14, 770, w, 170, () => { for (const p of players) if (!stay.includes(p)) game.drop?.(p); players = stay; if (stay.length === 1 && !party) stay[0].i = 0; wantPlayers = stay.length; tiles = []; lostT = 0; }, label(stay.length > 1 ? 'Play on' : 'Play on alone', 50, w), { col: '#1c7a45' }), tile(W / 2 + w / 2 + 14, 770, w, 170, hub, label('All games', 50, w), { col: '#4a1f5c' })]; uiT = 0; }
     if (tiles.length) useTiles(dt); if (lostT > 120) hub(); return;
   }
   if (lostT && state === 'play') { lostT = 0; tiles = []; }
   if (state !== 'hub' && state !== 'play' && gone) { lostT += dt; if (lostT > 90) { hub(); return; } } else lostT = 0; // everyone left: back to the menu
   stateT += dt; for (const t of tiles) if (t.game) t.off = !!blocked(t.game);
   if (state === 'play' && blocked(game)) { hub(); return; }
-  if (state === 'hub' && raiser && now() - raisedAt > 700 && !players[0].hands.some(h => fresh(h) && h.y < reach(players[0]).y + 60)) { const f = raiser; players = [player(0)]; players[0].vb = { x: f.x, y: f.y, sw: f.sw }; players[0].seen = now(); raisedAt = 0; raiser = null; sfx.hover(); }
+  if (state === 'hub' && raiser && now() - raisedAt > 700 && !players[0].hands.some(h => fresh(h) && h.y < reach(players[0]).y + 60)) { const f = raiser; players = [player(0)]; players[0].vb = { x: f.x, y: f.y, sw: f.sw }; players[0].rawX = f.x; players[0].rawY = f.y; players[0].at = now() - 60; players[0].seen = now(); raisedAt = 0; raiser = null; sfx.hover(); }
   if (tiles.length) useTiles(dt);
   if (state === 'join') {
     // A second player joins by raising a hand, any time before the countdown ends
-    if (!useMouse && !save.people && players.length === 1 && raiser && now() - raisedAt > 350) addPlayer(raiser);
+    if (!useMouse && !save.people && players.length < MOST && raiser && now() - raisedAt > 350) addPlayer(raiser);
     if (!save.people && players.length > 1 && gone && stateT < J()) { switchT += dt; if (switchT > 4) { players = players.filter(p => now() - p.seen < 1500); if (!players.length) players = [player(0)]; players[0].i = 0; switchT = 0; } } else switchT = 0;
+    if (!sorted && !missing() && players.length > 1 && players.some((p, i) => i && p.vb.x < players[i - 1].vb.x)) players.sort((a, b) => a.vb.x - b.vb.x).forEach((p, i) => { p.i = i; }); // number everyone from left to right
     if (missing()) stateT = Math.min(stateT, 1.6); const n = 3 - Math.floor(stateT - J()); if (stateT > J() && n !== lastCount && n > 0) { lastCount = n; sfx.tick(); } if (stateT > J() + 3) start();
   } else if (state === 'play') {
     if (players.some(p => p.cross && now() - p.cross > 1000)) { togglePause(); return; }
@@ -1584,12 +1678,16 @@ function update(dt) {
   } else if (state === 'over') {
     if (result.shown < result.stars && stateT > .6 + result.shown * .45) sfx.star(result.shown++);
     const more = party && party.i < party.order.length; if (more && stateT > 9) { join(party.order[party.i]); return; }
-    if (stateT > 2.2 && !tiles.length) { const w = Math.min(330, W * .4); for (const [i, s, f, col] of [[-1, more ? () => 'Next game: ' + Math.ceil(9 - stateT) : 'Play again', more ? () => join(party.order[party.i]) : () => { if (party) { party.i = 0; party.wins = [0, 0]; party.stars = 0; join(party.order[0]); } else join(); }, game.bg[0]], [1, 'All games', hub, '#4a1f5c']]) tiles.push(tile(W / 2 + i * (w / 2 + 14), 810, w, 160, f, label(s, 46, w), { col })); uiT = 0; }
+    if (stateT > 2.2 && !tiles.length) { const w = Math.min(330, W * .4); for (const [i, s, f, col] of [[-1, more ? () => 'Next game: ' + Math.ceil(9 - stateT) : 'Play again', more ? () => join(party.order[party.i]) : () => { if (party) { party.i = 0; party.wins = Array(MOST).fill(0); party.stars = 0; join(party.order[0]); } else join(); }, game.bg[0]], [1, 'All games', hub, '#4a1f5c']]) tiles.push(tile(W / 2 + i * (w / 2 + 14), 810, w, 160, f, label(s, 46, w), { col })); votes(); uiT = 0; }
   }
+}
+// Start tracking afresh: both hands on, everyone found again, and the camera engine restarted
+function resetTracking() {
+  save.way = 0; keep(); for (const p of players) { p.joints = p.top = null; p.hands = [hand(), hand()]; p.mv = freshMoves(); p.both = 0; } self.restartTracking?.(); say2('Tracking restarted. Stand in the center'); if (paused) togglePause();
 }
 function togglePause() {
   if (state === 'home') return; paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; for (const p of players) p.cross = 0;
-  if (paused) { behind = tiles; const w = Math.min(360, W * .42); tiles = [tile(W / 2 - w / 2 - 14, 640, w, 220, togglePause, label('Keep playing', 52, w), { col: '#1c7a45' }), tile(W / 2 + w / 2 + 14, 640, w, 220, () => { togglePause(); hub(); }, label('All games', 52, w), { col: '#4a1f5c' })]; } else { tiles = behind; behind = []; }
+  if (paused) { behind = tiles; const w = Math.min(360, W * .42); tiles = [tile(W / 2 - w / 2 - 14, 590, w, 190, togglePause, label('Keep playing', 52, w), { col: '#1c7a45' }), tile(W / 2 + w / 2 + 14, 590, w, 190, () => { togglePause(); hub(); }, label('All games', 52, w), { col: '#4a1f5c' })]; if (!useMouse) tiles.push(tile(W / 2, 790, w * 2 + 28, 150, resetTracking, label('Fix tracking', 50, w * 2), { col: '#9a3412', slow: 1.2 })); } else { tiles = behind; behind = []; }
   uiT = 0; focus = -1;
 }
 
@@ -1610,8 +1708,8 @@ function drawTiles(T, only) {
   }
 }
 function advice() { // the most useful thing to fix about the room, if anything
-  if (useMouse) return ''; if (linkTip()) return linkTip(); const p = players[0], [vw] = vid(); if (now() - p.seen > 1500) return 'Step into view of the camera';
-  if (light < 42) return 'It is dark. Turn on a light to help the camera'; if (p.vb.sw / vw > .34) return 'Move back a little so your arms fit'; if (p.vb.sw / vw < .035) return 'Come a little closer'; return '';
+  if (useMouse) return ''; if (linkTip()) return linkTip(); const p = players[0], [vw] = vid(); if (now() - p.seen > 1500) return 'Stand in the center so the camera can see you';
+  if (light < 42) return 'It is dark. Turn on a light to help the camera'; if (p.vb.sw / vw < .035) return 'Come a little closer'; return '';
 }
 function draw(T) {
   g.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
@@ -1622,31 +1720,60 @@ function draw(T) {
   const two = players.length > 1, tip = advice(); g.save(); if (shake) g.translate(rnd(-22, 22) * shake, rnd(-22, 22) * shake);
   if (state === 'play') { game.draw(T); drawDrops(); if (!game.ownPeople) drawHands(T, game.blades); drawPops(); } g.restore();
   if (flash) { g.fillStyle = `rgba(255,255,255,${flash * .75})`; g.fillRect(0, 0, W, H); }
-  if (state === 'hub') { fit('Wave Arcade', 78, 92); fit(tip || (useMouse ? 'Click a game' : 'Hold your hand over a game'), 162, 42, '#ffe45c'); if (activity()) fit(activity(), 862, 38); if (soundTip()) fit(soundTip(), 925, 38, '#ffe45c'); }
+  if (state === 'hub') { fit('Wave Arcade', 78, 92); fit(tip || (useMouse ? 'Click a game' : oneHand() ? 'Playing with the ' + WAYS[save.way].toLowerCase() + ' only. Change it below' : 'Hold your hand over a game'), 162, 42, oneHand() && !tip ? '#ff9aa5' : '#ffe45c'); if (activity()) fit(activity(), 862, 38); if (soundTip()) fit(soundTip(), 925, 38, '#ffe45c'); }
   if (state === 'join') {
-    if (missing()) { fit(two ? 'Both players, step into view' : 'Step into view of the camera', 430, 84); if (two) fit(players.filter(p => now() - p.seen < 1500).length + ' of 2 found. Stand side by side', 540, 56, '#ffe45c'); }
+    if (missing()) { fit(two ? (many() ? 'Everyone, step into view' : 'Both players, step into view') : 'Stand in the center, in view of the camera', 200, 80); if (two) fit(players.filter(p => !away(p)).length + ' of ' + players.length + ' found. Stand side by side', 290, 54, '#ffe45c'); cameraMap(W / 2, 350, Math.min(760, W * .6)); }
     else if (stateT > J()) text(clamp(3 - Math.floor(stateT - J()), 1, 3), W / 2, 480, 300);
-    else if (game.coach) { fit((party ? 'Game ' + (party.i + 1) + ' of ' + party.order.length + ': ' : '') + game.title, 95, 104); fit(game.line, 190, 58); coach(game.coach(), T); fit(game.tip(), 868, 48, '#ffe45c'); fit(two ? '2 players' : save.people ? '1 player' : others.length ? 'Second player: raise a hand to join' : '1 player. A friend can raise a hand to join', 940, 42, !two && others.length ? '#7be04a' : '#fff'); }
-    else { if (party) fit('Game ' + (party.i + 1) + ' of ' + party.order.length, 70, 50, '#ffe45c'); game.icon(W / 2, 290, 1.5, T); fit(game.title, 520, 110); fit(game.line, 630, 66); fit(game.tip(), 715, 50, '#ffe45c'); if (!useMouse) fit(two ? '2 players' : save.people ? '1 player' : others.length ? 'Second player: raise a hand to join' : '1 player. A friend can raise a hand to join', 830, 50, !two && others.length ? '#7be04a' : '#fff'); }
-    if (two && !missing() && !(game.coach && stateT < J())) { tags(); const [a, b] = players.map(reach); if (Math.abs(a.x - b.x) < Math.max(a.sw, b.sw) * 2.6) fit('Spread out a little so you do not bump', 910, 46, '#ff9aa5'); }
+    else if (game.coach) { fit((party ? 'Game ' + (party.i + 1) + ' of ' + party.order.length + ': ' : '') + game.title, 95, 104); fit(lineOf(game), 190, 58); coach(game.coach(), T); fit(game.tip(), 868, 48, '#ffe45c'); fit(crewLine(), 940, 42, !save.people && others.length && players.length < MOST ? '#7be04a' : '#fff'); }
+    else { if (party) fit('Game ' + (party.i + 1) + ' of ' + party.order.length, 70, 50, '#ffe45c'); game.icon(W / 2, 290, 1.5, T); fit(game.title, 520, 110); fit(lineOf(game), 630, 66); fit(game.tip(), 715, 50, '#ffe45c'); if (!useMouse) fit(crewLine(), 830, 50, !save.people && others.length && players.length < MOST ? '#7be04a' : '#fff'); }
+    if (two && !missing() && !(game.coach && stateT < J())) { tags(); const cs = players.map(reach).sort((a, b) => a.x - b.x); if (cs.some((c, i) => i && c.x - cs[i - 1].x < Math.max(c.sw, cs[i - 1].sw) * (many() ? 2 : 2.6))) fit('Spread out a little so you do not bump', 910, 46, '#ff9aa5'); }
   }
   if (state === 'play') {
-    text(players[0].score, 50, 75, 110, COLORS[0], 'left'); if (two) text(players[1].score, W - 50, 75, 110, COLORS[1], 'right');
-    const c = Math.max(0, Math.ceil(timeLeft)); text(c, W / 2, 68, 84, c <= 10 ? '#ff7a85' : '#fff'); if (two && stateT < 4) tags();
-    if (lost) { g.fillStyle = INK + 'b0'; g.fillRect(0, 0, W, H); fit(two ? 'Waiting for both players to be in view' : 'Paused: step back into view', 430, 80); }
+    if (!many()) { text(players[0].score, 50, 75, 110, COLORS[players[0].i], 'left'); if (two) text(players[1].score, W - 50, 75, 110, COLORS[players[1].i], 'right'); }
+    else { const lead = Math.max(...players.map(p => p.score)); for (const p of players) { const x = scoreAt(p), up = lead > 0 && p.score === lead; if (away(p)) g.globalAlpha = .4; text(p.score, x, 62, up ? 88 : 72, COLORS[p.i]); if (up) star(x, 118, 13, '#ffd21f'); g.globalAlpha = 1; if (away(p)) { const k = column(p); text(NAMES[p.i] + ', step into the center!', clamp(k, 260, W - 260), 860, 40, COLORS[p.i]); } } }
+    const c = Math.max(0, Math.ceil(timeLeft)); text(c, W / 2, 68, 84, c <= 10 ? '#ff7a85' : '#fff'); if (two && stateT < 4 && !game.big) tags();
+    if (lost) { g.fillStyle = INK + 'b0'; g.fillRect(0, 0, W, H); fit(many() ? 'Waiting for more players' : two ? NAMES[(players.find(away) || players[0]).i] + ', come back into view' : 'I lost you!', 120, 92); fit('Stand in the center, where the camera can see your whole body', 205, 50, '#ffe45c'); cameraMap(W / 2, 250, Math.min(640, W * .6)); }
+  }
+  if (state === 'report') {
+    fit('Your last rounds', 70, 76, '#fff', W / 2, W * .4); fit('Take a photo of this screen to share it', 140, 40, '#ffe45c', W / 2, W * .4); g.fillStyle = INK + 'd0'; g.beginPath(); g.roundRect(W / 2 - W * .47, 180, W * .94, 740, 30); g.fill();
+    logLines(8).forEach(([a, b], i) => { fit(a, 226 + i * 87, 38, /NOT FUN/.test(a) ? '#ff9aa5' : /FUN/.test(a) ? '#7be04a' : '#fff', W / 2, W * .9); fit(b, 264 + i * 87, 29, '#e9ddf5', W / 2, W * .9); });
   }
   if (state === 'over') {
     g.fillStyle = INK + 'a0'; g.fillRect(0, 0, W, H);
-    if (two) { const [a, b] = players, ended = party && party.i === party.order.length, sa = ended ? party.wins[0] : a.score, sb = ended ? party.wins[1] : b.score, tie = sa === sb, w = sa > sb ? a : b; fit(game.noParty ? 'Looking good!' : tie ? (ended ? 'The party is a tie!' : "It's a tie!") : NAMES[w.i] + (ended ? ' wins the party!' : ' wins!'), 120, 130, tie ? '#fff' : COLORS[w.i]); players.forEach((p, i) => { const x = W / 2 + (i ? 1 : -1) * Math.min(330, W * .25); text(p.score, x, 290, 190, COLORS[i]); fit(game.summary(p), 415, 38, '#fff', x, W * .42); }); }
-    else { fit(game.noParty ? 'Looking good!' : "Time's up!", 95, 90); text(players[0].score, W / 2, 255, 210, COLORS[0]); fit(game.summary(players[0]), 410, 50); }
+    if (many()) podium(); else if (two) { const [a, b] = players, ended = party && party.i === party.order.length, sa = ended ? party.wins[a.i] : a.score, sb = ended ? party.wins[b.i] : b.score, tie = sa === sb, w = sa > sb ? a : b; fit(game.noParty ? 'Looking good!' : tie ? (ended ? 'The party is a tie!' : "It's a tie!") : NAMES[w.i] + (ended ? ' wins the party!' : ' wins!'), 120, 130, tie ? '#fff' : COLORS[w.i]); players.forEach((p, i) => { const x = W / 2 + (i ? 1 : -1) * Math.min(330, W * .25); text(p.score, x, 290, 190, COLORS[p.i]); fit(game.summary(p), 415, 38, '#fff', x, Math.min(630, W * .47)); }); }
+    else { fit(game.noParty ? 'Looking good!' : "Time's up!", 95, 90); text(players[0].score, W / 2, 255, 210, COLORS[players[0].i]); fit(game.summary(players[0]), 410, 50); }
     for (let i = 0; i < 3; i++) { const on = i < result.shown, k = on ? 1 + .3 * Math.max(0, 1 - (stateT - .6 - i * .45) * 4) : 1; star(W / 2 + (i - 1) * 140, 530, 56 * k, on ? '#ffd21f' : '#6a5575'); }
-    fit(party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? `Rounds won: Yellow ${party.wins[0]}, Blue ${party.wins[1]}` : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 650, 48, '#ffe45c'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 708, 38, '#bdf4ff');
+    fit(party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? 'Rounds won: ' + players.map(p => NAMES[p.i] + ' ' + party.wins[p.i]).join(', ') : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 650, 48, '#ffe45c'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 708, 38, '#bdf4ff');
   }
   if (paused) { g.fillStyle = INK + 'c0'; g.fillRect(0, 0, W, H); fit('Paused', 300, 180); if (!useMouse) fit('Tip: cross your arms above your head to pause', 460, 44, '#ffe45c'); }
-  drawTiles(T); if (state !== 'play' && state !== 'join' || paused || lost) drawHands(T); drawConfetti();
+  drawGuide(); drawTiles(T); if (state !== 'play' && state !== 'join' || paused || lost) drawHands(T); drawConfetti();
   if (showStats) text(`Tracking ${stats.fps.toFixed(0)} per second, ${stats.ms.toFixed(0)} ms, ${stats.mode}, delay ${stats.lag.toFixed(0)} ms, light ${light.toFixed(0)}`, 30, 975, 26, '#fff', 'left');
 }
-function tags() { for (const p of players) if (p.vb) { const c = reach(p); text(NAMES[p.i], c.x, clamp(c.y - c.sw * 1.75, 210, 900), 46, COLORS[p.i]); } }
+// Where each score goes when there are three or more: along the top, either side of the clock
+const scoreAt = p => { const n = players.length, i = players.indexOf(p), l = Math.ceil(n / 2), gap = Math.min(190, (W / 2 - 130) / l); return i < l ? W / 2 - 150 - (l - 1 - i) * gap : W / 2 + 150 + (i - l) * gap; };
+function podium() { // results for three or more
+  const ended = party && party.i === party.order.length, val = p => ended ? party.wins[p.i] : p.score, list = [...players].sort((a, b) => val(b) - val(a)), top = val(list[0]), firsts = list.filter(p => val(p) === top), gap = Math.min(330, W * .9 / list.length);
+  fit(game.noParty ? 'Looking good!' : firsts.length > 1 ? (ended ? 'The party is a tie!' : "It's a tie!") : NAMES[firsts[0].i] + (ended ? ' wins the party!' : ' wins!'), 110, 124, firsts.length > 1 ? '#fff' : COLORS[firsts[0].i]);
+  list.forEach((p, i) => { const x = W / 2 + (i - (list.length - 1) / 2) * gap, first = val(p) === top; text(val(p), x, 270, first ? 165 : 120, COLORS[p.i]); fit(NAMES[p.i], 375, 46, '#fff', x, gap - 16); if (first && top > 0) star(x, 175, 24, '#ffd21f'); });
+}
+// A small map of what the camera sees, so it is obvious which way to move
+function cameraMap(x, y, w) {
+  const [vw, vh] = vid(), h = w * vh / vw, k = w / vw; g.fillStyle = INK + 'e0'; g.beginPath(); g.roundRect(x - w / 2, y, w, h, 22); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke();
+  g.fillStyle = '#7be04a30'; g.strokeStyle = '#7be04a'; g.lineWidth = 5; g.setLineDash([16, 12]); g.beginPath(); g.roundRect(x - w * .3, y + h * .1, w * .6, h * .86, 18); g.fill(); g.stroke(); g.setLineDash([]);
+  g.save(); g.beginPath(); g.roundRect(x - w / 2, y, w, h, 22); g.clip(); for (const p of players) if (p.vb) { const b = p.vb, a = away(p), s = Math.max(16, b.sw * k), bx = x - w / 2 + b.x * k, by = y + b.y * k; g.globalAlpha = a ? .35 + Math.sin(now() / 160) * .2 : 1; circle(bx, by - s * .72, s * .36, COLORS[p.i]); g.fillStyle = COLORS[p.i]; g.beginPath(); g.roundRect(bx - s * .5, by - s * .2, s, s * 1.8, s * .3); g.fill(); g.globalAlpha = 1; } g.restore();
+}
+let badFor = 0, hint = null;
+function guide(dt) { // one calm message at a time, and only once a problem has lasted a moment
+  if (state !== 'play' || paused || lost || useMouse) { badFor = 0; hint = null; return; } let found = null;
+  for (const p of players) { if (away(p)) continue; const q = placing(p); if (q) { found = [p, ...q]; break; } }
+  if (!found && !many()) for (const p of players) if (!away(p)) p.hands.forEach((h, i) => { if (!armOff(i) && now() - h.t > 3000 && !found) found = [p, `I can't see your ${i ? 'right' : 'left'} hand. Step back a little`, 0]; });
+  if (found) { badFor += dt; if (badFor > 1.1) hint = found; } else { badFor = Math.max(0, badFor - dt * 2); if (!badFor) hint = null; }
+}
+function drawGuide() {
+  if (hint) { const [p, s, way] = hint, t = (players.length > 1 ? NAMES[p.i] + ': ' : '') + s; g.font = '50px Lilita, sans-serif'; const w = Math.min(W - 60, g.measureText(t).width + (way ? 200 : 80)), y = 830; g.fillStyle = INK + 'e0'; g.beginPath(); g.roundRect(W / 2 - w / 2, y - 48, w, 96, 48); g.fill(); g.strokeStyle = COLORS[p.i]; g.lineWidth = 6; g.stroke(); fit(t, y + 2, 50, '#fff', W / 2, w - (way ? 170 : 50)); if (way) { const x = W / 2 + way * (w / 2 - 48) + Math.sin(now() / 150) * 8 * way; g.fillStyle = COLORS[p.i]; g.beginPath(); g.moveTo(x + way * 26, y); g.lineTo(x - way * 16, y - 28); g.lineTo(x - way * 16, y + 28); g.fill(); } }
+  if (now() < notice[1]) fit(notice[0], 940, 54, '#7be04a');
+}
+function tags() { for (const p of players) if (p.vb) { const c = reach(p); text(NAMES[p.i], c.x, clamp(c.y - c.sw * 1.75, 210, 900), many() ? 38 : 46, COLORS[p.i]); } }
 let prev = now(), showStats = false;
 const coaching = () => state === 'join' && game.coach && !missing() && stateT <= J();
 function show3D() {
@@ -1654,7 +1781,7 @@ function show3D() {
 }
 function loop() {
   requestAnimationFrame(loop); // first, so one bad frame can never stop the game
-  const T = now(), dt = Math.min(.05, (T - prev) / 1000); prev = T; if (tracking && !useMouse) frameView(dt);
+  const T = now(), was = prev, dt = Math.min(.05, (T - prev) / 1000); prev = T; drawStep = dt; if (state === 'play' && !paused) { meter.frames++; meter.time += (T - was) / 1000; if (lost) meter.away += dt; } if (tracking && !useMouse) frameView(dt);
   glide(dt); if (!paused) update(dt); else useTiles(dt); music.sync(held()); draw(T); show3D();
 }
 
@@ -1701,7 +1828,8 @@ const Tracker = {
     this.engine = me; const was = this.saved(); me.send({ files: this.files, prefer: was.where === where ? was.delegate : '' }); await up; this.busy = false; this.up = true;
   },
   // Players far from the camera are only a few pixels tall, so send a bigger picture if there is time for it
-  sharpen({ poses, ms, mode }) {
+  sharpen({ poses, ms, mode, group }) {
+    if (group) { this.side = 1280; this.small = .99; return; }
     if (!poses.length) return; const p = poses[0], far = Math.hypot(p[11][0] - p[23][0], p[11][1] - p[23][1]) < .24; this.slow = (this.slow || ms) * .95 + ms * .05;
     this.small = clamp01(this.small + (far && mode.startsWith('GPU') && this.slow < 16 ? .02 : -.02)); if (this.small === 1) this.side = 1120; else if (this.small === 0) this.side = 640;
   },
@@ -1744,9 +1872,10 @@ const Tracker = {
 };
 // ---- Startup for the page with its own camera ----
 const say = t => { $('msg').textContent = t; };
-Object.assign(Tracker, { want: () => wantPlayers, active: () => tracking, onPose: m => { light = Tracker.light; onPoses(m); }, onProgress: k => { if ($('go').disabled && k < 1) say('Getting ready: ' + Math.round(k * 100) + '%'); } });
+Object.assign(Tracker, { want: () => wantNow(), active: () => tracking, onPose: m => { light = Tracker.light; onPoses(m); }, onProgress: k => { if ($('go').disabled && k < 1) say('Getting ready: ' + Math.round(k * 100) + '%'); } });
 if (self.ASSETS) Tracker.load().catch(() => {});
 P3.load(async () => self.ASSETS ? Tracker.keep(ASSETS.PEOPLE[0]) : new Response(new Blob([Uint8Array.from(atob($('d-PEOPLE').textContent.trim()), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).catch(e => console.warn('Flat players instead', e));
+const restartTracking = () => { if (Tracker.up) Tracker.boot(Tracker.where).catch(e => Tracker.failed(e)); }; self.restartTracking = restartTracking;
 async function openCamera(id) {
   const track = await Tracker.camera(id ? { deviceId: { exact: id } } : { facingMode: 'user' }), cur = track.getSettings().deviceId;
   track.onended = () => { tracking = false; video.style.display = 'none'; $('home').hidden = false; $('bar').classList.remove('on'); $('go').disabled = false; music.stop(); if (paused) togglePause(); set('home'); say('The camera was disconnected. Plug it back in, then start again.'); };
@@ -1779,7 +1908,7 @@ const toggleFull = () => document.fullscreenElement ? document.exitFullscreen() 
 const goHub = () => { if (state !== 'home') { if (paused) togglePause(); hub(); } };
 $('hub').onclick = goHub; $('pause').onclick = togglePause; $('music').onclick = () => toggle('music'); $('mute').onclick = () => toggle('sound'); $('full').onclick = toggleFull;
 for (const b of document.querySelectorAll('#bar button')) b.addEventListener('click', () => b.blur());
-addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (e.ctrlKey || e.metaKey || e.target.tagName === 'SELECT') return; if (k === 'p') togglePause(); if (k === 'g') goHub(); if (k === 'm') toggle('music'); if (k === 'f') toggleFull(); if (k === 't') showStats = !showStats; const t = tiles[+k - 1]; if (t && !t.off) { t.act(); return; }
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (e.ctrlKey || e.metaKey || e.target.tagName === 'SELECT') return; if (k === 'p') togglePause(); if (k === 'r' && state !== 'home') resetTracking(); if (k === 'g') goHub(); if (k === 'm') toggle('music'); if (k === 'f') toggleFull(); if (k === 't') showStats = !showStats; const t = tiles[+k - 1]; if (t && !t.off) { t.act(); return; }
   // TV remotes send arrow keys, OK and Back
   const way = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k], cur = tiles[focus];
   if (way && tiles.length) { e.preventDefault(); let best = -1, score = 1e9; tiles.forEach((t, i) => { if (t.off || i === focus) return; const dx = t.x - (cur ? cur.x : W / 2), dy = t.y - (cur ? cur.y : 200), on = dx * way[0] + dy * way[1], off = Math.abs(dx * way[1]) + Math.abs(dy * way[0]); if (on > 5 && on + off * 2.5 < score) { score = on + off * 2.5; best = i; } }); focus = best >= 0 ? best : cur ? focus : tiles.findIndex(t => !t.off); }
