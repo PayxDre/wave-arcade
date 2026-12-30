@@ -110,7 +110,7 @@ function createTracker(post, load) {
       }
       if (data.bmp) {
         want = data.n; if (!lm) { current = want; await choose(data.bmp); since = performance.now(); }
-        if (!want) want = 1; const group = want > 2 || away > 0; if (want !== current) { if (!group && Math.min(2, current) !== want) { await lm.setOptions({ numPoses: want }); recent.length = 0; } if (!group) folk = []; current = want; }
+        if (!want) want = 1; const group = want > 2 || away > 0; if (!group && lm.looks !== want) { if (lm.looks !== undefined || Math.min(2, current) !== want) { await lm.setOptions({ numPoses: want }); recent.length = 0; } lm.looks = want; } if (want !== current) { if (!group) folk = []; current = want; } // the quick engine remembers how many it was last told to find
         if (group && !one) { post({ wait: 1 }); one = await make(mode.slice(0, 3), 'MODEL', true); }
         const a = performance.now(), r = group ? null : run(lm, data.bmp, data.t), poses = group ? crowd(data.bmp, want) : r.landmarks.map(p => p.map(q => [q.x, q.y, q.visibility ?? 1, q.z || 0])), ms = performance.now() - a; r?.close?.();
         post({ poses, tops: want > 1 ? poses.map(p => shirt(data.bmp, p)) : [], t: data.t, ms, mode, group }); if (!group) await upgrade(ms, data.bmp); // Nobody found for a while: they may be too far off for the quick way, so look closer
@@ -136,9 +136,9 @@ const pick = a => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a
 const MOST = 5, COLORS = ['#ffd21f', '#35e0ff', '#ff6fae', '#7be04a', '#ff8f2e'], NAMES = ['Yellow', 'Blue', 'Pink', 'Green', 'Orange'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
 
 // ---- Saved settings and best scores ----
-let save = { level: 3, way: 0, skill: {}, people: 0, looks: [0, 1, 8, 9, 10], days: {}, music: true, sound: true, best: {}, stars: {} };
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
 try { save = { ...save, ...JSON.parse(localStorage.waveArcade || '{}') }; } catch {}
-while (save.looks.length < MOST) save.looks.push([0, 1, 8, 9, 10][save.looks.length]);
+if (!save.picked || save.looks.length < MOST) save.looks = [3, 4, 6, 11, 14]; // Kitty, Dino, Bunny, Puppy and Fox until people choose for themselves
 const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } catch {} };
 
 // ---- Fitting the game to the player ----
@@ -479,7 +479,7 @@ const stamp = (s, scale = 1) => g.drawImage(s, -s.half * scale, -s.half * scale,
 
 // ---- 3D players. People are built by tools/people.py from public domain data; this file poses and draws them ----
 const P3 = {
-  ready: false, list: [], people: [], had: false,
+  ready: false, list: [], people: [], toys: {}, had: false,
   async load(get) {
     const el = $('people'), gl = this.gl = el && el.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' }); if (!gl || gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) < 70) return;
     const buf = await get(), n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), at = ([o, l]) => new Uint8Array(buf, 4 + n + o, l); this.bones = head.bones;
@@ -501,14 +501,15 @@ const P3 = {
     const put = (kind, d) => { const x = gl.createBuffer(); gl.bindBuffer(kind, x); gl.bufferData(kind, d, gl.STATIC_DRAW); return x; };
     for (const q of head.people) this.people.push({ ...q, vb: put(gl.ARRAY_BUFFER, at(q.v)), ib: put(gl.ELEMENT_ARRAY_BUFFER, at(q.i)), n: q.i[1] / 2, low: { vb: put(gl.ARRAY_BUFFER, at(q.low.v)), ib: put(gl.ELEMENT_ARRAY_BUFFER, at(q.low.i)), n: q.low.i[1] / 2, scale: q.low.scale }, tex: await tex(q.face, 0) });
     await tex(head.eye, 1); gl.uniform1i(this.u.face, 0); gl.uniform1i(this.u.eye, 1); gl.enable(gl.DEPTH_TEST); this.gear = Object.fromEntries(Object.entries(GEAR).map(([k, f]) => { const g = solid(f); return [k, { vb: put(gl.ARRAY_BUFFER, g.v), ib: put(gl.ELEMENT_ARRAY_BUFFER, g.i), n: g.i.length }]; }));
-    el.addEventListener('webglcontextlost', () => { this.ready = false; }); try { World.init(this); } catch (e) { console.warn('No 3D worlds', e); } this.ready = true; try { snapMenus(); } catch (e) { console.warn(e); }
+    el.addEventListener('webglcontextlost', () => { this.ready = false; }); for (const [k, f] of Object.entries(TOYS)) { const g = solid(f); this.toys[k] = { joints: TOY, vb: put(gl.ARRAY_BUFFER, g.v), ib: put(gl.ELEMENT_ARRAY_BUFFER, g.i), n: g.i.length, scale: 1 / 8000, tex: this.people[0].tex }; }
+    try { World.init(this); } catch (e) { console.warn('No 3D worlds', e); } this.ready = true; try { snapMenus(); } catch (e) { console.warn(e); }
   },
   add(pose, look, shirt, o) { this.list.push({ pose, look, shirt, o }); },
   flush() {
     if (!this.ready) return; const gl = this.gl, el = gl.canvas; const world = World.on && !this.fixed; if (!this.list.length && !this.had && !world) return; this.had = this.list.length > 0 || world;
     if (!this.fixed && (el.width !== canvas.width || el.height !== canvas.height)) { el.width = canvas.width; el.height = canvas.height; } gl.viewport(0, 0, el.width, el.height);
     const bg = this.clear || [0, 0, 0, 0]; gl.clearColor(bg[0] * bg[3], bg[1] * bg[3], bg[2] * bg[3], bg[3]); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (world) World.draw(false); gl.uniform4f(this.u.v, 2 / W, 2 / H, 1 / 4000, 0);
-    for (const q of this.list) { gl.clear(gl.DEPTH_BUFFER_BIT); const man = this.people[q.look.who % this.people.length], b = solve(q.pose, man, q.o), sk = q.look.tint || [0, 0, 0, 0], f = q.o.alpha ?? 1; gl.uniform3fv(this.u.shirt, rgb(q.shirt)); gl.uniform4fv(this.u.skin, sk); gl.uniform4f(this.u.fade, ...(world ? World.hue(World.sky.low) : this.back || [.2, .1, .3]), 1 - f); { const a = q.pose.j[11], c = q.pose.j[12]; gl.uniform4f(this.u.pc, (a.x + c.x) / 2, -(a.y + c.y) / 2, q.o.deep ? q.o.deep / q.pose.sw : 0, 0); } gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, man.tex); const m0 = !this.fixed && (q.pose.sw * S * dpr < 62 || dpr < .55 || this.list.length > 4) ? man.low : man; this.mesh(m0, b, m0.scale);
+    for (const q of this.list) { gl.clear(gl.DEPTH_BUFFER_BIT); const man = q.look.toy ? this.toys[q.look.toy] : this.people[q.look.who % this.people.length], b = solve(q.pose, man, q.look.big && !q.o.head ? { ...q.o, big: q.look.big } : q.o), sk = q.look.tint || [0, 0, 0, 0], f = q.o.alpha ?? 1; gl.uniform3fv(this.u.shirt, rgb(q.shirt)); gl.uniform4fv(this.u.skin, sk); gl.uniform4f(this.u.fade, ...(world ? World.hue(World.sky.low) : this.back || [.2, .1, .3]), 1 - f); { const a = q.pose.j[11], c = q.pose.j[12]; gl.uniform4f(this.u.pc, (a.x + c.x) / 2, -(a.y + c.y) / 2, q.o.deep ? q.o.deep / q.pose.sw : 0, 0); } gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, man.tex); const m0 = q.look.toy ? man : !this.fixed && (q.pose.sw * S * dpr < 62 || dpr < .55 || this.list.length > 4) ? man.low : man; this.mesh(m0, b, m0.scale);
       const w = q.look.gear && this.gear[q.look.gear]; if (w) { const h = b.subarray(4 * 12, 5 * 12), e = man.joints, m = place(h, 0, e.eye[1], e.head[2] + .2), all = new Float32Array(204); for (let i = 0; i < 17; i++) all.set(m, i * 12); this.mesh(w, all, 1 / 8000); }
       if (q.o.gloves) for (const [i, k, n] of [[0, 10, -1], [1, 7, 1]]) { const h = b.subarray(k * 12, k * 12 + 12), w = man.joints.wrL, v = man.joints.elL, e = w.map((x, i) => x + (x - v[i]) * .3), m = place(h, e[0] * n, e[1], e[2]), z = q.pose.sw * .3 * (q.o.gloves[i] || 1), all = new Float32Array(204); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) m[r * 4 + c] = r === c ? z : 0; for (let j = 0; j < 17; j++) all.set(m, j * 12); this.mesh(this.gear.glove, all, 1 / 8000); }
       if (q.o.racket) { const h = b.subarray(84, 96), e = man.joints.wrL, m = place(h, e[0], e[1], e[2]), z = q.pose.sw * 1.5, c = Math.cos(q.o.racket), s = Math.sin(q.o.racket), all = new Float32Array(204); m.set([c * z, -s * z, 0], 0); m.set([s * z, c * z, 0], 4); m.set([0, 0, z], 8); for (let j = 0; j < 17; j++) all.set(m, j * 12); this.mesh(this.gear.bat, all, 1 / 8000); } }
@@ -557,7 +558,7 @@ function solve({ sw, j }, man, o) {
   }
   // head: tilt and turn from the ears and nose, sitting on the neck
   const e1 = at(7), e2 = at(8), nose = at(0), tilt = e1 && e2 && Math.abs(e2[0] - e1[0]) > sw * .12 ? [e2[0] - e1[0], e2[1] - e1[1], 0] : [away, 0, 0]; if (e1 && e2 && nose) tilt[2] = -clamp((nose[0] - (e1[0] + e2[0]) / 2) / Math.max(sw * .2, Math.abs(e2[0] - e1[0]) * .6), -.9, .9) * Math.hypot(tilt[0], tilt[1]);
-  const Rh = frame(tilt, unit(plus(up, [0, 1, 0], .8))), n0 = Q.neck, N = plus(top, turn(Rc, sub(n0, c0)), S), hs = S * 1.05 * (o.head ? o.head * .8 : 1); bone(out, 4, Rh, hs, n0, N); for (let i = 0; i < 12; i++) out[36 + i] = lerp(out[24 + i], out[48 + i], .5);
+  const Rh = frame(tilt, unit(plus(up, [0, 1, 0], .8))), n0 = Q.neck, N = plus(top, turn(Rc, sub(n0, c0)), S), hs = S * 1.05 * (o.head ? o.head * .8 : o.big || 1); bone(out, 4, Rh, hs, n0, N); for (let i = 0; i < 12; i++) out[36 + i] = lerp(out[24 + i], out[48 + i], .5);
   return out;
 }
 // ---- Things to wear, made of simple solids. Sizes are around the eyes, in the same units as the head ----
@@ -573,8 +574,10 @@ const GEAR = {
   crown: a => { a.tube([0, 1.0, 0], 1.0, .34, '#ffc928'); for (let i = 0; i < 9; i++) { const t = i * TAU / 9; a.cone([Math.sin(t) * .98, 1.3, Math.cos(t) * .98], [Math.sin(t) * 1.05, 1.78, Math.cos(t) * 1.05], .22, '#ffc928'); a.ball([Math.sin(t) * 1.06, 1.8, Math.cos(t) * 1.06], [.09, .09, .09], i % 2 ? '#ff4f79' : '#35c9ff'); } },
 };
 function solid(make) {
-  const P = [], N = [], C = [], I = [], grid = (nu, nv, f, col) => { const o = P.length, c = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)); for (let i = 0; i <= nu; i++) for (let k = 0; k <= nv; k++) { const [p, n] = f(i / nu, k / nv); P.push(p); N.push(unit(n)); C.push(c); } for (let i = 0; i < nu; i++) for (let k = 0; k < nv; k++) { const a = o + i * (nv + 1) + k; I.push(a, a + nv + 1, a + 1, a + 1, a + nv + 1, a + nv + 2); } };
+  const P = [], N = [], C = [], I = [], B = []; let part = { m: 5, i: 4, j: 4, w: () => 1 }; const grid = (nu, nv, f, col) => { const o = P.length, c = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)); for (let i = 0; i <= nu; i++) for (let k = 0; k <= nv; k++) { const [p, n] = f(i / nu, k / nv); P.push(p); N.push(unit(n)); C.push(c); B.push([part.m, clamp(part.w(p), 0, 1) * 255, part.i, part.j]); } for (let i = 0; i < nu; i++) for (let k = 0; k < nv; k++) { const a = o + i * (nv + 1) + k; I.push(a, a + nv + 1, a + 1, a + 1, a + nv + 1, a + nv + 2); } };
   const api = {
+    on: (i, m = 5, j = i, w = () => 1) => { part = { m, i, j, w }; }, // what follows belongs to bone i, shading toward bone j
+    rope: (pts, r, col) => grid((pts.length - 1) * 3, 6, (u, v) => { const x = u * (pts.length - 1), k = Math.min(pts.length - 2, Math.floor(x)), t = x - k, p = plus(pts[k], sub(pts[k + 1], pts[k]), t), d = unit(sub(pts[k + 1], pts[k])), a = unit(cross(d, [0, 0, 1])), b = cross(d, a), n = plus([a[0] * Math.cos(v * TAU), a[1] * Math.cos(v * TAU), a[2] * Math.cos(v * TAU)], b, Math.sin(v * TAU)); return [plus(p, n, r), n]; }, col),
     ball: (c, r, col, lean = 0, fine = 1) => grid(18 * fine, 12 * fine, (u, v) => { const a = u * TAU, b = v * Math.PI, d = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)], x = d[0] * r[0], y = d[1] * r[1], co = Math.cos(lean), si = Math.sin(lean); return [[c[0] + x * co - y * si, c[1] + x * si + y * co, c[2] + d[2] * r[2]], [d[0] / r[0], d[1] / r[1], d[2] / r[2]]]; }, col),
     cone: (a, b, r, col) => { const d = unit(sub(b, a)), x = unit(cross(d, Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), y = cross(d, x); grid(14, 4, (u, v) => { const t = u * TAU, n = plus([x[0] * Math.cos(t), x[1] * Math.cos(t), x[2] * Math.cos(t)], y, Math.sin(t)); return [plus(plus(a, sub(b, a), v), n, r * (1 - v * .94)), plus(n, d, .3)]; }, col); },
     lump: (c, r, col) => grid(9, 6, (u, v) => { const a = u * TAU, b = v * Math.PI, d = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)]; return [[c[0] + d[0] * r[0], c[1] + d[1] * r[1], c[2] + d[2] * r[2]], [d[0] / r[0], d[1] / r[1], d[2] / r[2]]]; }, col),
@@ -587,8 +590,52 @@ function solid(make) {
     ring: (c, r, w, col) => grid(36, 8, (u, v) => { const a = u * TAU, b = v * TAU, d = [Math.cos(a), Math.sin(a), 0]; return [[c[0] + d[0] * (r + w * Math.cos(b)), c[1] + d[1] * (r + w * Math.cos(b)), c[2] + .86 + w * Math.sin(b)], [d[0] * Math.cos(b), d[1] * Math.cos(b), Math.sin(b)]]; }, col),
     shell: (c, r, col) => grid(30, 18, (u, v) => { const a = u * TAU, b = 1.0 + v * (Math.PI - 1.0), d = [Math.cos(a) * Math.sin(b), Math.sin(a) * Math.sin(b), Math.cos(b)]; return [plus(c, d, r), d]; }, col),
   };
-  make(api); const v = new ArrayBuffer(P.length * 20), d = new DataView(v); P.forEach((p, i) => { const o = i * 20; for (let k = 0; k < 3; k++) { d.setInt16(o + k * 2, clamp(p[k] * 8000, -32767, 32767), true); d.setInt8(o + 8 + k, N[i][k] * 127); d.setUint8(o + 12 + k, C[i][k]); } d.setUint8(o + 6, 5); d.setUint8(o + 7, 255); d.setUint8(o + 11, 4); d.setUint8(o + 15, 4); }); return { v, i: new Uint16Array(I) };
+  make(api); const v = new ArrayBuffer(P.length * 20), d = new DataView(v); P.forEach((p, i) => { const o = i * 20; for (let k = 0; k < 3; k++) { d.setInt16(o + k * 2, clamp(p[k] * 8000, -32767, 32767), true); d.setInt8(o + 8 + k, N[i][k] * 127); d.setUint8(o + 12 + k, C[i][k]); } const [m, w, a, b] = B[i]; d.setUint8(o + 6, m); d.setUint8(o + 7, w); d.setUint8(o + 11, a); d.setUint8(o + 15, b); }); return { v, i: new Uint16Array(I) };
 }
+
+// ---- Cartoon characters: chunky toy figures with big heads, made from simple solids on the same skeleton as the people ----
+// Joints for the character's left side; the right side is a mirror image. One unit is about 1.6 heads wide
+const TOY = { shL: [.6, .85, 0], elL: [1.5, .85, 0], wrL: [2.35, .85, 0], hpL: [.36, -.95, 0], knL: [.4, -2.1, 0], anL: [.4, -3.15, 0], neck: [0, 1.0, 0], eye: [0, 1.95, 0], head: [0, 2.8, 1] };
+const HEAD = [0, 1.95, .02], toy = o => a => {
+  const R = o.wide || 1, sk = o.skin, sk2 = o.belly || sk, on = (x, y, k = .86) => { const u = x / (1.0 * R), v = (y - HEAD[1]) / k, q = Math.sqrt(Math.max(.05, 1 - u * u - v * v)); return HEAD[2] + .88 * q; }; // on() finds the front of the face
+  const dot2 = (x, y, r, col, lift = 0, tall = 1) => a.ball([x, y, on(x, y) + lift], [r, r * tall, r * .55], col);
+  // body: one soft shape that bends between hips and chest, wearing a shirt in the player's colour
+  const bend2 = p => clamp((p[1] + 1.15) / 1.7, 0, 1); a.on(2, o.bare ? 5 : 2, 0, bend2); a.ball([0, -.02, 0], [.74 * R, 1.12, .6], o.bare ? sk : '#f4f4f4'); a.on(2, 5, 0, bend2); if (o.belly && o.bare) a.ball([0, -.24, .2], [.56 * R, .82, .5], sk2);
+  if (o.body) o.body(a, bend2); a.on(0, 5); a.ball([0, -.98, 0], [.68 * R, .5, .56], o.pants || sk); if (o.tail) o.tail(a);
+  if (o.bare) { a.on(2, 2); a.ring([0, .86, -.86], .02, .02, '#f4f4f4'); a.ball([0, .82, .02], [.6 * R, .17, .52], '#f4f4f4'); a.ball([.22, .5, .56], [.15, .32, .07], '#f4f4f4'); } // a scarf keeps the player's colour in view
+  for (const s of [-1, 1]) {
+    const [up, low, hand] = s > 0 ? [5, 6, 7] : [8, 9, 10], [th, sh, ft] = s > 0 ? [11, 12, 13] : [14, 15, 16], r = o.arm || .25;
+    a.on(up, o.bare ? 5 : 2); a.ball([s * .6, .85, 0], [r * 1.35, r * 1.35, r * 1.3], o.bare ? sk : '#f4f4f4'); a.roll([s * .6, .85, 0], [s * 1.1, .85, 0], r * 1.18, o.bare ? sk : '#f4f4f4'); a.on(up, 5); a.roll([s * 1.0, .85, 0], [s * 1.5, .85, 0], r, sk); a.ball([s * 1.5, .85, 0], [r, r, r], sk);
+    a.on(low, 5); a.roll([s * 1.5, .85, 0], [s * 2.35, .85, 0], r * .95, sk); a.on(hand, 5); a.ball([s * 2.55, .85, 0], [.34, .3, .3], o.paw || sk); a.ball([s * 2.48, 1.08, .12], [.14, .2, .14], o.paw || sk);
+    const l = o.leg || .3; a.on(th, 5); a.ball([s * .36, -.98, 0], [l * 1.15, l * 1.1, l * 1.15], o.pants || sk); a.roll([s * .36, -.95, 0], [s * .4, -2.1, 0], l, o.pants || sk); a.ball([s * .4, -2.1, 0], [l, l, l], o.pants || sk); a.on(sh, 5); a.roll([s * .4, -2.1, 0], [s * .4, -3.1, 0], l * .92, o.socks || o.pants || sk); a.on(ft, 5); a.ball([s * .42, -3.28, .16], [.36, .26, .54], o.shoes || '#ffffff'); if (o.shoes) a.ball([s * .42, -3.45, .16], [.38, .12, .56], '#ffffff');
+  }
+  a.on(4, 5); if (o.head) o.head(a, on, dot2); else a.ball(HEAD, [1.0 * R, .86, .88], sk);
+  if (!o.noFace) { // big friendly eyes, cheeks and a smile
+    const e = o.eyes || .2, ex = o.gap || .37, ey = o.eyeY || 2.05; for (const s of [-1, 1]) { if (o.patch) dot2(s * ex, ey - .03, e * 1.65, o.patch, -.06, 1.1); dot2(s * ex, ey, e, '#ffffff', 0, 1.25); a.on(4, 4); dot2(s * (ex - .02), ey - .01, e * .68, o.iris || '#2b1a3a', e * .3, 1.25); a.on(4, 5); dot2(s * ex - .05, ey + e * .45, e * .24, '#ffffff', e * .62); if (o.cheek !== 0) dot2(s * .62, 1.72, .13, o.cheek || '#ff9fb0', -.045, .75); }
+    if (o.muzzle) { a.ball([0, 1.66, .82], [.4, .29, .3], o.muzzle); a.ball([0, 1.8, 1.1], [.13, .1, .09], o.nose || '#2b1a2a'); a.rope([[-.17, 1.6, 1.07], [-.09, 1.54, 1.1], [0, 1.6, 1.12], [.09, 1.54, 1.1], [.17, 1.6, 1.07]], .026, '#2b1a2a'); }
+    else if (o.mouth !== 0) a.rope([-.3, -.18, 0, .18, .3].map(x => [x, 1.55 + x * x * 1.5, on(x, 1.55 + x * x * 1.5) + .015]), .035, o.mouth || '#5a2030');
+  }
+  if (o.extra) o.extra(a, on, dot2);
+};
+const ears = (kind, col, inner) => a => { for (const s of [-1, 1]) { if (kind === 'point') { a.cone([s * .6, 2.55, 0], [s * .86, 3.45, 0], .36, col); a.cone([s * .61, 2.58, .16], [s * .82, 3.2, .1], .22, inner); } if (kind === 'round') { a.ball([s * .74, 2.68, 0], [.34, .34, .2], col); a.ball([s * .74, 2.68, .13], [.2, .2, .12], inner); } if (kind === 'long') { a.ball([s * .4, 3.2, -.05], [.22, .8, .15], col, s * -.14); a.ball([s * .4, 3.2, .06], [.12, .62, .09], inner, s * -.14); } if (kind === 'flop') { a.ball([s * 1.0, 2.05, .05], [.2, .6, .34], col, s * .2); } } };
+const TOYS = {
+  cat: toy({ skin: '#f39a3d', belly: '#ffe7c7', muzzle: '#fff1dd', nose: '#ff7a9c', pants: '#3b6fd4', shoes: '#ff5470', iris: '#2f8f4a', extra: (a, on, d) => { ears('point', '#f39a3d', '#ffc2cf')(a); for (const x of [-.22, 0, .22]) a.ball([x, 2.62 - Math.abs(x) * .4, .52 - Math.abs(x) * .3], [.06, .2, .1], '#c96f1c'); for (const s of [-1, 1]) for (const k of [-.06, .1]) a.rope([[s * .42, 1.66 + k * .5, .98], [s * 1.12, 1.68 + k * 2, .78]], .017, '#ffffff'); }, tail: a => a.rope([[0, -1, -.45], [.1, -.9, -1.0], [.25, -.4, -1.3], [.2, .2, -1.25], [0, .5, -1.1]], .12, '#f39a3d') }),
+  dog: toy({ skin: '#c98a52', belly: '#fff0dc', muzzle: '#fff0dc', pants: '#2fa36b', shoes: '#ffb020', patch: '#8a5a30', extra: a => { ears('flop', '#7a4b26')(a); a.ball([.0, 1.47, 1.06], [.12, .17, .06], '#ff7d96'); }, tail: a => a.rope([[0, -.9, -.45], [.05, -.6, -.9], [.1, -.1, -1.05]], .13, '#c98a52') }),
+  bunny: toy({ skin: '#f6edf5', belly: '#ffffff', muzzle: '#ffffff', nose: '#ff7a9c', pants: '#8b6be0', shoes: '#ff8fc0', iris: '#8a3fc0', extra: a => { ears('long', '#f6edf5', '#ffb3cf')(a); for (const x of [-.055, .055]) a.box([x, 1.47, 1.07], [.05, .09, .025], '#ffffff'); }, tail: a => a.ball([0, -.95, -.6], [.26, .26, .26], '#ffffff') }),
+  panda: toy({ skin: '#fbfbfd', paw: '#23232e', bare: 1, muzzle: '#ffffff', pants: '#23232e', shoes: '#23232e', patch: '#23232e', wide: 1.1, arm: .29, leg: .34, extra: ears('round', '#23232e', '#4a4a5a'), body: (a, w) => { a.on(2, 5, 0, w); a.ball([0, .52, 0], [.8, .42, .63], '#23232e'); } }),
+  bear: toy({ skin: '#8f5a34', belly: '#e8c39a', muzzle: '#e8c39a', bare: 1, wide: 1.12, arm: .3, leg: .35, extra: ears('round', '#8f5a34', '#e8c39a'), shoes: '#7a4a28', tail: a => a.ball([0, -.95, -.6], [.18, .18, .18], '#8f5a34') }),
+  fox: toy({ skin: '#ee6f2d', belly: '#fff4e6', muzzle: '#ffffff', pants: '#34495e', shoes: '#f4d03f', paw: '#3a2a2a', extra: (a, on, d) => { ears('point', '#ee6f2d', '#3a2a2a')(a); for (const s of [-1, 1]) d(s * .66, 1.62, .27, '#ffffff', -.12, .8); }, tail: a => { a.ball([.15, -.55, -.95], [.3, .62, .3], '#ee6f2d', -.35); a.ball([.36, .02, -1.0], [.2, .3, .2], '#ffffff', -.35); } }),
+  tiger: toy({ skin: '#ff9f2e', belly: '#fff3df', muzzle: '#fff6ea', nose: '#ff7a9c', pants: '#1f7a8c', shoes: '#ffffff', extra: (a, on, d) => { ears('round', '#ff9f2e', '#fff3df')(a); for (const [x, y] of [[-.2, 2.6], [0, 2.66], [.2, 2.6], [-.82, 2.1], [.82, 2.1], [-.86, 1.85], [.86, 1.85]]) a.ball([x, y, on(x, y) - .02], [Math.abs(x) > .5 ? .16 : .05, Math.abs(x) > .5 ? .045 : .17, .07], '#2a1a14'); }, tail: a => a.rope([[0, -1, -.45], [.1, -.9, -1.0], [.3, -.3, -1.3], [.2, .3, -1.2]], .12, '#ff9f2e') }),
+  frog: toy({ skin: '#57bf4b', belly: '#dff7b8', bare: 1, eyes: .001, wide: 1.12, cheek: '#8fdc7a', mouth: '#1f5a24', shoes: '#ffa62b', extra: a => { for (const s of [-1, 1]) { a.ball([s * .5, 2.72, .2], [.36, .36, .34], '#57bf4b'); a.ball([s * .5, 2.75, .42], [.25, .27, .18], '#ffffff'); a.on(4, 4); a.ball([s * .48, 2.75, .56], [.14, .18, .09], '#1c2a1a'); a.on(4, 5); a.ball([s * .44, 2.83, .63], [.05, .05, .04], '#ffffff'); } } }),
+  dino: toy({ skin: '#3fb68b', belly: '#fff2b0', bare: 1, iris: '#5a2a7a', cheek: '#ff9f80', shoes: '#ffcf3f', arm: .22, extra: a => { for (let i = 0; i < 5; i++) { const t = -.35 + i * .5; a.cone([0, 1.95 + Math.cos(t) * .8, -Math.sin(t) * .8], [0, 1.95 + Math.cos(t) * 1.35, -Math.sin(t) * 1.3], .24, i % 2 ? '#ff7f50' : '#ffb03a'); } for (const x of [-.12, .12]) a.cone([x, 1.56, .86], [x, 1.42, .9], .06, '#ffffff'); }, tail: a => { a.rope([[0, -.9, -.4], [0, -1.15, -1.0], [0, -1.2, -1.6]], .3, '#3fb68b'); a.cone([0, -1.2, -1.5], [0, -1.0, -2.4], .3, '#3fb68b'); } }),
+  unicorn: toy({ skin: '#fdf6ff', belly: '#ffffff', muzzle: '#ffe3f1', nose: '#ff9fc6', pants: '#b388ff', shoes: '#ffd54a', iris: '#5b3fd0', extra: a => { ears('point', '#fdf6ff', '#ffc4e1')(a); a.cone([0, 2.62, .45], [0, 3.75, .8], .2, '#ffd54a'); const c = ['#ff6fae', '#ffb347', '#ffe45c', '#6fdc8c', '#5cc8ff', '#a98bff']; c.forEach((q, i) => { const t = -.1 + i * .42; a.ball([.05, 1.95 + Math.cos(t) * .92, -Math.sin(t) * .95], [.26, .3, .3], q); }); }, tail: a => ['#ff6fae', '#ffe45c', '#5cc8ff'].forEach((q, i) => a.ball([(i - 1) * .16, -1.2 - i * .1, -.75], [.15, .62, .18], q, .1)) }),
+  penguin: toy({ skin: '#27395e', belly: '#ffffff', bare: 1, wide: 1.08, arm: .26, paw: '#27395e', shoes: '#ffa62b', mouth: 0, cheek: '#ffb3c1', extra: (a, on, d) => { a.cone([0, 1.78, .8], [0, 1.68, 1.3], .2, '#ffa62b'); }, head: a => { a.ball(HEAD, [1.08, .86, .88], '#27395e'); for (const s of [-1, 1]) a.ball([s * .36, 1.98, .3], [.46, .56, .62], '#ffffff'); a.ball([0, 1.6, .32], [.62, .38, .6], '#ffffff'); } }),
+  shark: toy({ skin: '#5b8fb9', belly: '#f2f8fc', bare: 1, mouth: 0, cheek: 0, iris: '#16324a', shoes: '#3f6f96', extra: (a, on) => { a.cone([0, 2.6, -.1], [0, 3.6, -.55], .38, '#4b7ea8'); a.ball([0, 1.58, .5], [.6, .26, .46], '#7a1f38'); for (let i = -3; i <= 3; i++) { const x = i * .15, z = .5 + .46 * Math.sqrt(1 - (x / .62) ** 2); a.cone([x, 1.76 - Math.abs(x) * .1, z], [x, 1.58, z + .03], .075, '#ffffff'); } }, tail: a => { a.cone([0, -.9, -.3], [0, -.9, -1.5], .4, '#5b8fb9'); a.cone([0, -.95, -1.3], [0, -.2, -1.8], .2, '#4b7ea8'); a.cone([0, -.95, -1.3], [0, -1.6, -1.7], .16, '#4b7ea8'); } }),
+  skeleton: toy({ skin: '#f7f3e6', pants: '#2b2540', socks: '#f7f3e6', shoes: '#7c4dff', noFace: 1, arm: .15, leg: .2, extra: a => { for (let i = 0; i < 4; i++) { a.on(2, 5); for (const s of [-1, 1]) a.rope([[s * .08, .5 - i * .24, .62 - i * .015], [s * .32, .54 - i * .24, .55], [s * .52, .48 - i * .24, .36]], .045, '#f7f3e6'); } a.ball([0, .15, .6], [.06, .5, .05], '#f7f3e6'); }, head: (a, on) => { a.ball([0, 2.08, 0], [1.0, .82, .86], '#f7f3e6'); a.ball([0, 1.5, .16], [.62, .36, .6], '#f7f3e6'); a.on(4, 4); for (const s of [-1, 1]) { a.ball([s * .38, 2.05, .66], [.27, .31, .24], '#2b2540'); a.ball([s * .38, 2.05, .85], [.1, .11, .08], '#7be8ff'); } a.on(4, 5); a.ball([0, 1.78, .82], [.08, .12, .08], '#2b2540'); a.rope([-.36, -.18, 0, .18, .36].map(x => [x, 1.43 + x * x * .7, .76 - x * x * .55]), .035, '#2b2540'); for (const x of [-.24, -.08, .08, .24]) a.box([x, 1.46 + x * x * .5, .745 - x * x * .5], [.016, .085, .03], '#2b2540'); } }),
+  robot: toy({ skin: '#b9c6d6', pants: '#6b7c93', shoes: '#ff7043', noFace: 1, arm: .2, paw: '#ff7043', extra: a => { a.on(2, 5); a.box([0, .2, .56], [.3, .2, .08], '#26364a'); a.ball([-.14, .2, .65], [.07, .07, .04], '#7be04a'); a.ball([.1, .2, .65], [.07, .07, .04], '#ffd21f'); }, head: a => { a.box([0, 1.95, 0], [.95, .74, .74], '#b9c6d6'); a.box([0, 2.0, .74], [.76, .42, .05], '#1d2b3a'); a.on(4, 4); for (const s of [-1, 1]) a.ball([s * .32, 2.06, .8], [.16, .2, .05], '#4df3ff'); a.on(4, 5); a.rope([[-.2, 1.76, .81], [0, 1.7, .82], [.2, 1.76, .81]], .035, '#4df3ff'); for (const s of [-1, 1]) a.ball([s * 1.0, 1.95, 0], [.16, .3, .3], '#ff7043'); a.roll([0, 2.65, 0], [0, 3.2, 0], .06, '#6b7c93'); a.ball([0, 3.3, 0], [.18, .18, .18], '#ff4f5e'); } }),
+  alien: toy({ skin: '#9b6bff', belly: '#d9c7ff', pants: '#3a2a6e', shoes: '#7be04a', noFace: 1, extra: (a, on) => { a.on(4, 4); a.ball([0, 2.08, on(0, 2.08)], [.42, .46, .22], '#ffffff'); a.ball([0, 2.06, on(0, 2.06) + .15], [.24, .28, .12], '#1d5f3a'); a.ball([-.08, 2.17, on(0, 2.1) + .24], [.07, .07, .05], '#ffffff'); a.on(4, 5); a.rope([-.3, 0, .3].map(x => [x, 1.5 + x * x * 1.4, on(x, 1.5 + x * x * 1.4) + .02]), .04, '#4a1f8a'); for (const s of [-1, 1]) { a.rope([[s * .4, 2.65, 0], [s * .62, 3.1, .02], [s * .7, 3.4, .1]], .06, '#7a4be0'); a.ball([s * .72, 3.5, .12], [.19, .19, .19], '#7be04a'); } } }),
+  pumpkin: toy({ skin: '#3f7d3a', pants: '#5a3d7a', shoes: '#2b2540', noFace: 1, head: (a, on) => { for (let i = 0; i < 9; i++) { const t = i * TAU / 9; a.ball([Math.sin(t) * .42, 1.95, Math.cos(t) * .4], [.56, .84, .54], i % 2 ? '#f07d1a' : '#ff8f2e'); } a.rope([[0, 2.7, 0], [.03, 3.0, 0], [.18, 3.2, .02]], .11, '#4b7a2f'); a.ball([.34, 2.85, .1], [.3, .06, .18], '#5fa03c'); a.on(4, 4); for (const s of [-1, 1]) { a.cone([s * .36, 1.96, .82], [s * .34, 2.36, .8], .2, '#ffe45c'); } a.on(4, 5); a.rope([-.42, -.25, -.08, .08, .25, .42].map((x, i) => [x, 1.6 + x * x * .7 + (i % 2 ? .05 : -.05), .96 - x * x * .6]), .07, '#ffe45c'); } }),
+};
 
 // ---- 3D worlds. Games place simple solids each frame; the players' bodies are drawn among them by people3d.js ----
 // Distances are in metres: x right, y up, and the camera looks toward -z
@@ -704,7 +751,7 @@ let drawStep = 1 / 60; const ease = (a, b, k) => lerp(a, b, 1 - (1 - k) ** (draw
 const mix3 = (a, b, k) => { a = World.hue(a); b = World.hue(b); return [0, 1, 2].map(i => lerp(a[i], b[i], k)); };
 // Draws up to four moves on the ready screen, so nobody has to read instructions
 function coach(list, T) {
-  const n = list.length, gap = Math.min(390, W * .95 / n); list.forEach(([say, f], i) => { const x = W / 2 + (i - (n - 1) / 2) * gap, t = T / 1000, d = f(t), pose = madePose(x, 415, 88, d[0], d[1] || 0, d[2] || 0); if (P3.ready) P3.add(pose, LOOKS[8 + i % 2], ['#e0457b', '#0ea5b7', '#f97316', '#7c3aed'][i % 4], {}); else drawFigure(pose, LOOKS[8 + i % 2], '#e0457b', T); fit(say, 800, 44, '#fff', x, gap - 24); });
+  const n = list.length, gap = Math.min(390, W * .95 / n); list.forEach(([say, f], i) => { const x = W / 2 + (i - (n - 1) / 2) * gap, t = T / 1000, d = f(t), pose = madePose(x, 415, 88, d[0], d[1] || 0, d[2] || 0); if (P3.ready) P3.add(pose, LOOKS[[11, 6, 12, 14][i % 4]], ['#e0457b', '#0ea5b7', '#f97316', '#7c3aed'][i % 4], {}); else drawFigure(pose, LOOKS[[11, 6, 12, 14][i % 4]], '#e0457b', T); fit(say, 800, 44, '#fff', x, gap - 24); });
 }
 const HANG = [[-.75, 1.35], [.75, 1.35]];
 
@@ -757,8 +804,11 @@ const LOOKS = [
   { name: 'Alien', skin: '#a56bff', pants: '#6a35c9', back(x, y, r, T) { for (const s of [-1, 1]) { const ex = x + s * r * .75, ey = y - r * 1.45 + Math.sin(T / 200 + s) * r * .08; g.strokeStyle = INK; g.lineWidth = r * .14; g.beginPath(); g.moveTo(x + s * r * .3, y - r * .7); g.lineTo(ex, ey); g.stroke(); circle(ex, ey, r * .2, '#7be04a'); } }, face(x, y, r) { circle(x, y - r * .1, r * .42, '#fff'); circle(x, y - r * .08, r * .22, INK); circle(x - r * .08, y - r * .17, r * .07, '#fff'); smile(x, y + r * .35, r, .34); } },
 ];
 // How each look is dressed in 3D: which person, what they wear, and a skin tint for the non-humans
-[[0], [1], [2, 'robot', [.62, .70, .80, .75]], [3, 'cat'], [0, 'dino', [.36, .80, .30, .55]], [1, 'space'], [3, 'bunny'], [2, 'alien', [.62, .42, 1, .6]]].forEach(([who, gear, tint], i) => Object.assign(LOOKS[i], { who, gear, tint }));
-LOOKS.push({ ...LOOKS[0], name: 'Leo', who: 2 }, { ...LOOKS[1], name: 'Zoe', who: 3 }, { ...LOOKS[0], name: 'Royal', who: 1, gear: 'crown' }, { ...LOOKS[1], name: 'Royal', who: 0, gear: 'crown' });
+[['Ava', 0], ['Marcus', 1], ['Robot', 'robot'], ['Kitty', 'cat'], ['Dino', 'dino'], ['Astronaut', 1, 'space'], ['Bunny', 'bunny'], ['Alien', 'alien']].forEach(([name, who, gear], i) => Object.assign(LOOKS[i], { name, big: 1.28 }, typeof who === 'string' ? { toy: who } : { who, gear }));
+LOOKS.push({ ...LOOKS[0], name: 'Leo', who: 2 }, { ...LOOKS[1], name: 'Zoe', who: 3 }, { ...LOOKS[0], name: 'Royal', who: 1, gear: 'crown' }, { ...LOOKS[3], name: 'Puppy', toy: 'dog', skin: '#c98a52' }, { ...LOOKS[3], name: 'Panda', toy: 'panda', skin: '#fbfbfd', pants: '#23232e' }, { ...LOOKS[3], name: 'Bear', toy: 'bear', skin: '#8f5a34' }, { ...LOOKS[3], name: 'Fox', toy: 'fox', skin: '#ee6f2d' }, { ...LOOKS[3], name: 'Tiger', toy: 'tiger', skin: '#ff9f2e' }, { ...LOOKS[4], name: 'Frog', toy: 'frog', skin: '#57bf4b' },
+  { ...LOOKS[6], name: 'Unicorn', toy: 'unicorn' }, { ...LOOKS[0], name: 'Penguin', toy: 'penguin', skin: '#ffffff', pants: '#27395e' }, { ...LOOKS[4], name: 'Shark', toy: 'shark', skin: '#5b8fb9' }, { ...LOOKS[2], name: 'Skeleton', toy: 'skeleton', skin: '#f7f3e6', pants: '#2b2540' }, { ...LOOKS[4], name: 'Pumpkin', toy: 'pumpkin', skin: '#ff8f2e' });
+// The order on the picking screen
+const CAST = ['Kitty', 'Puppy', 'Bunny', 'Panda', 'Bear', 'Fox', 'Tiger', 'Frog', 'Dino', 'Unicorn', 'Penguin', 'Shark', 'Skeleton', 'Robot', 'Alien', 'Pumpkin', 'Astronaut', 'Royal', 'Ava', 'Marcus', 'Leo', 'Zoe'].map(n => LOOKS.findIndex(l => l.name === n));
 // Draws a player in 3D where the device can, or as a flat cartoon where it cannot
 const drawBody = (pose, look, shirt, T, o = {}) => { if (P3.ready) P3.add(pose, look, shirt, o); else drawFigure(pose, look, shirt, T, o); };
 const lookOf = p => LOOKS[save.looks[p.i] % LOOKS.length];
@@ -795,8 +845,10 @@ function madePose(x, y, sw, [L, R], dx = 0, dy = 0) {
 let photos = null;
 function snapMenus() {
   const one = (hands, look, shirt, sw, y, o = {}) => P3.photo(190, 190, [{ pose: madePose(95, y, sw, hands), look: LOOKS[look], shirt, o }]);
-  photos = { dash: [0, 1, 2, 3].map(i => { const s = Math.sin(i * TAU / 4) * .5, m = madePose(95, 62, 34, [[-.75, .55 + s], [.75, .55 - s]]); m.j[27].y -= Math.max(0, s) * 50; m.j[28].y -= Math.max(0, -s) * 50; return P3.photo(190, 190, [{ pose: m, look: LOOKS[0], shirt: COLORS[0], o: {} }]); }), quick: [one([[-.6, -1.55], [.6, -1.55]], 8, '#e0457b', 40, 100), one([[-1.95, 0], [1.95, 0]], 1, '#7c3aed', 40, 72), one([[-1.6, -.9], [1.6, -.9]], 9, '#0ea5b7', 40, 90), one([[-.6, -1.55], [.75, 1.35]], 0, '#e0457b', 40, 100)], mirror: [2, 3, 5, 6, 7, 11].map((l, i) => one([[-1, .5], [1, .5]], l, ['#e0457b', '#7c3aed', '#f97316'][i % 3], 58, 118)) };
+  photos = { dash: [0, 1, 2, 3].map(i => { const s = Math.sin(i * TAU / 4) * .5, m = madePose(95, 62, 34, [[-.75, .55 + s], [.75, .55 - s]]); m.j[27].y -= Math.max(0, s) * 50; m.j[28].y -= Math.max(0, -s) * 50; return P3.photo(190, 190, [{ pose: m, look: LOOKS[3], shirt: COLORS[0], o: {} }]); }), quick: [one([[-.6, -1.55], [.6, -1.55]], 11, '#e0457b', 40, 100), one([[-1.95, 0], [1.95, 0]], 16, '#7c3aed', 40, 72), one([[-1.6, -.9], [1.6, -.9]], 12, '#0ea5b7', 40, 90), one([[-.6, -1.55], [.75, 1.35]], 14, '#e0457b', 40, 100)], mirror: [2, 13, 20, 6, 7, 17].map((l, i) => one([[-1, .5], [1, .5]], l, ['#e0457b', '#7c3aed', '#f97316'][i % 3], 58, 118)) };
 }
+// A head and shoulders picture of each character for the picking screen, made when first needed
+const faces = {}; const faceOf = l => { if (!P3.ready) return null; return faces[l] ||= P3.photo(150, 130, [{ pose: madePose(75, LOOKS[l].toy ? 104 : 96, LOOKS[l].toy ? 42 : 62, [[-.9, 1], [.9, 1]]), look: LOOKS[l], shirt: '#8b7bd8', o: {} }]); };
 const showPhoto = (list, i) => { const c = list[Math.floor(i) % list.length]; g.drawImage(c, -c.w / 2, -c.h / 2, c.w, c.h); };
 
 const GAMES = [], PARTY_SECONDS = 40;
@@ -1150,7 +1202,7 @@ GAMES.push({
     if (!now_) return; const c = now_, k = clamp(1 - t / len, 0, 1), z = 1 + Math.max(0, .25 - t) * 2; fit(c.say, 205, 118 * z, c.trap ? '#ff9aa5' : '#fff');
     g.fillStyle = INK; g.beginPath(); g.roundRect(W / 2 - 310, 278, 620, 34, 17); g.fill(); g.fillStyle = k < .3 ? '#ff5a66' : '#ffd21f'; g.beginPath(); g.roundRect(W / 2 - 304, 284, Math.max(22, 608 * k), 22, 11); g.fill();
     // show the move, so nobody needs to read
-    const x = many() ? W * .09 : players.length > 1 ? W / 2 : 190, y = many() ? 300 : players.length > 1 ? 480 : 560, d = c.demo(t); g.globalAlpha = .92; if (P3.ready) P3.add(madePose(x, y - 10, 66, ...d), LOOKS[8], '#4fae2f', {}); else { circle(x, y + 55, 165, INK + 'b0'); g.save(); g.beginPath(); g.arc(x, y + 55, 165, 0, TAU); g.clip(); drawFigure(madePose(x, y + (d[2] < 0 ? 25 : -5), 62, ...d), LOOKS[7], '#7be04a', T); g.restore(); } if (c.trap) { g.strokeStyle = '#ff3340'; g.lineWidth = 18; g.beginPath(); g.moveTo(x - 110, y - 55); g.lineTo(x + 110, y + 165); g.stroke(); } if (!P3.ready) ring(x, y + 55, 165, '#fff', 8); g.globalAlpha = 1;
+    const x = many() ? W * .09 : players.length > 1 ? W / 2 : 190, y = many() ? 300 : players.length > 1 ? 480 : 560, d = c.demo(t); g.globalAlpha = .92; if (P3.ready) P3.add(madePose(x, y - 10, 66, ...d), LOOKS[16], '#4fae2f', {}); else { circle(x, y + 55, 165, INK + 'b0'); g.save(); g.beginPath(); g.arc(x, y + 55, 165, 0, TAU); g.clip(); drawFigure(madePose(x, y + (d[2] < 0 ? 25 : -5), 62, ...d), LOOKS[7], '#7be04a', T); g.restore(); } if (c.trap) { g.strokeStyle = '#ff3340'; g.lineWidth = 18; g.beginPath(); g.moveTo(x - 110, y - 55); g.lineTo(x + 110, y + 165); g.stroke(); } if (!P3.ready) ring(x, y + 55, 165, '#fff', 8); g.globalAlpha = 1;
   },
   summary: p => p.wins + ' of ' + round + ' done, best streak ' + p.best,
   icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 90, '#ffd21f'); g.save(); g.beginPath(); g.arc(0, 0, 90, 0, TAU); g.clip(); if (photos) showPhoto(photos.quick, T / 1100); else drawFigure(madePose(0, -8, 38, ...LIST[[0, 2, 11, 6][Math.floor(T / 1100) % 4]].demo(T / 1000 % 1.1)), LOOKS[7], '#e0457b', T); g.restore(); ring(0, 0, 90, '#fff', 8); g.restore(); },
@@ -1282,7 +1334,7 @@ let fitNote = ['', 0];
 {
 const RIVALS = [
   { name: 'Rusty', look: 2, shirt: '#0ea5b7', hp: 110, moves: ['jab'] }, { name: 'Dino Dan', look: 4, shirt: '#f97316', hp: 140, moves: ['jab', 'hook'] }, { name: 'Captain Cat', look: 3, shirt: '#7c3aed', hp: 170, moves: ['jab', 'hook', 'smash'] },
-  { name: 'Zorg', look: 7, shirt: '#111827', hp: 200, moves: ['jab', 'hook', 'smash', 'hook'] }, { name: 'The Champ', look: 10, shirt: '#b91c1c', hp: 240, moves: ['jab', 'smash', 'hook', 'jab'] },
+  { name: 'Bones', look: 20, shirt: '#334155', hp: 185, moves: ['hook', 'jab', 'smash'] }, { name: 'Zorg', look: 7, shirt: '#111827', hp: 200, moves: ['jab', 'hook', 'smash', 'hook'] }, { name: 'Champ Shark', look: 19, shirt: '#b91c1c', hp: 240, moves: ['jab', 'smash', 'hook', 'jab'] },
 ];
 const CUE = { jab: ['Block!', '#35e0ff'], hook: ['Duck!', '#ffe45c'], smash: ['Dodge!', '#ff9aa5'] };
 const rule = () => [{ wind: 1.5, rest: [2.2, 3.2], hp: .8 }, { wind: 1.1, rest: [1.5, 2.5], hp: 1 }, { wind: .8, rest: [1, 1.8], hp: 1.15 }][lvl()];
@@ -1363,7 +1415,7 @@ GAMES.push({
 // Smash Rally: tennis with a real swing. Timing and the direction of your hand steer the ball.
 {
 const FAR = -12, NETZ = -5.6, GRAV = 9.8;
-const FOES = [{ name: 'Marcus', look: 1, shirt: '#0ea5b7' }, { name: 'Ava', look: 0, shirt: '#e0457b' }, { name: 'Leo', look: 8, shirt: '#7c3aed' }, { name: 'Zoe', look: 9, shirt: '#f97316' }];
+const FOES = [{ name: 'Penguin', look: 18, shirt: '#0ea5b7' }, { name: 'Tiger', look: 15, shirt: '#e0457b' }, { name: 'Unicorn', look: 17, shirt: '#7c3aed' }, { name: 'Panda', look: 12, shirt: '#f97316' }];
 const rule = () => [{ fly: 1.9, win: .36, r: 175, foe: 3.6, reach: 1.15 }, { fly: 1.5, win: .28, r: 145, foe: 5.0, reach: 1.25 }, { fly: 1.2, win: .22, r: 125, foe: 6.2, reach: 1.35 }][lvl()];
 let ball, foe, turnI, rally, rest, longest, trail;
 const lerp3 = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
@@ -1423,7 +1475,7 @@ GAMES.push({
   },
   draw() {
     this.scene(); if (ball && ball.to === 'you' && !ball.gone) { const k = clamp(ball.t / ball.fly, 0, 1), col = COLORS[ball.p.i], ready = Math.abs(ball.t - ball.fly) < rule().win * .6; g.globalAlpha = clamp(k * 4, 0, 1); circle(ball.sx, ball.sy, 74, ready ? '#7be04a66' : col + '30'); ring(ball.sx, ball.sy, 74, ready ? '#7be04a' : '#fff', 8); ring(ball.sx, ball.sy, 74 + (1 - k) * 200, col, 10); g.globalAlpha = 1; if (players.length > 1 && !ready) text(NAMES[ball.p.i] + '!', ball.sx, ball.sy - 125, 62, col); if (ready) text(ball.high ? 'Smash!' : 'Swing!', ball.sx, ball.sy + 120, 56, '#7be04a'); }
-    if (fitWin[1] > 0) fit(fitWin[0], 230, 140, fitWin[2]); else if (rally >= 3) fit('Rally ' + rally, 200, 76 + Math.min(40, rally * 2), '#ffe45c'); else if (!ball && timeLeft > 3) fit('Get ready. ' + FOES[foe.i].name + ' to serve', 220, 70);
+    if (fitWin[1] > 0) fit(fitWin[0], 230, 140, fitWin[2]); else if (rally >= 3) fit('Rally ' + rally, 200, 76 + Math.min(40, rally * 2), '#ffe45c'); else if (!ball && timeLeft > 3) fit('Get ready. ' + FOES[foe.i].name + ' serves', 220, 70);
   },
   summary: p => `${p.hits} hits, ${p.wins} winners, longest rally ${longest}`,
   icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 92, '#2b62d9'); g.save(); g.beginPath(); g.arc(0, 0, 92, 0, TAU); g.clip(); g.strokeStyle = '#ffffff90'; g.lineWidth = 5; g.beginPath(); g.moveTo(-100, 40); g.lineTo(100, 40); g.moveTo(0, 40); g.lineTo(0, 100); g.stroke(); g.restore(); const s = Math.sin(T / 330); g.save(); g.translate(-14, 34); g.rotate(.45 + s * .45); g.strokeStyle = INK; g.lineWidth = 20; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 42); g.lineTo(0, 0); g.stroke(); g.fillStyle = '#ffffff30'; g.strokeStyle = '#ffd21f'; g.lineWidth = 11; g.beginPath(); g.ellipse(0, -46, 36, 46, 0, 0, TAU); g.fill(); g.stroke(); g.restore(); circle(46 + s * 12, -30 - Math.abs(s) * 16, 19, '#d9ff4a'); ring(0, 0, 92, '#fff', 8); g.restore(); },
@@ -1587,7 +1639,7 @@ function hub() {
   set('hub'); game = null; party = null; lostT = 0; wantPlayers = useMouse ? 1 : 2; players.length = 1; music.start('menu'); music.rate = 1; confetti = [];
   if (useMouse) page = 1; const big = page === 0, cols = big ? 3 : 4, list = GAMES.filter(q => !!q.big === big), all = Math.min(966, W * .9 + 54), w = (all - (cols - 1) * 18) / cols, h = 236, at = i => [W / 2 + (i % cols - (cols - 1) / 2) * (w + 18), 322 + Math.floor(i / cols) * (h + 20)]; // kept close to the middle so everyone can reach
   const turn = to => () => { page = to; const m = music.song; hub(); music.song = m; };
-  list.forEach((q, i) => tiles.push(tile(...at(i), w, h, () => { if (!blocked(q)) join(q); }, T => {
+  list.forEach((q, i) => tiles.push(tile(...at(i), w, h, () => { if (blocked(q)) return; save.picked ? join(q) : pickScreen(() => join(q)); }, T => {
     const off = blocked(q); g.globalAlpha = off ? .45 : 1; q.icon(0, -22, .74, T); g.globalAlpha = 1; fit(q.title, 90, 38, '#fff', 0, w - 22); if (off) fit(off, 46, 28, '#ffe45c', 0, w - 24);
     const st = save.stars[q.id] || 0; if (st) for (let s = 0; s < 3; s++) star(-w / 2 + 28 + s * 28, -h / 2 + 28, 11, s < st ? '#ffd21f' : '#ffffff40');
   }, { col: q.bg[0], game: q, off: !!blocked(q) })));
@@ -1596,21 +1648,47 @@ function hub() {
   // settings row
   const row = [[() => 'Level: ' + LEVELS[save.level], () => { save.level = (save.level + 1) % 4; }]]; if (!useMouse) row.unshift([() => 'Players: ' + (save.people || 'Auto'), () => { save.people = (save.people + 1) % (MOST + 1); }], [() => WAYS[save.way], () => { save.way = (save.way + 1) % 4; }]);
   if (!big && !useMouse) row.unshift([() => 'Adventures', turn(0)]);
-  if (big && (save.log || []).length) row.push([() => 'Report', report]);
-  const bw = (all - (row.length - 1) * 18) / row.length; row.forEach(([s, f], i) => tiles.push(tile(W / 2 - all / 2 + bw / 2 + i * (bw + 18), 764, bw, 104, () => { f(); keep(); }, label(s, 38, bw), { col: s() === 'Adventures' ? '#1c7a45' : '#4a1f5c', stay: !['Adventures', 'Report'].includes(s()), slow: ['Adventures', 'Report'].includes(s()) ? .75 : 1.3 })));
+  row.push([() => 'Characters', () => pickScreen()]); if (big && (save.log || []).length) row.push([() => 'Report', report]);
+  const bw = (all - (row.length - 1) * 18) / row.length; row.forEach(([s, f], i) => tiles.push(tile(W / 2 - all / 2 + bw / 2 + i * (bw + 18), 764, bw, 104, () => { f(); keep(); }, label(s, 38, bw), { col: { Adventures: '#1c7a45', Characters: '#be185d' }[s()] || '#4a1f5c', stay: !['Adventures', 'Report', 'Characters'].includes(s()), slow: ['Adventures', 'Report', 'Characters'].includes(s()) ? .75 : 1.3 })));
 }
 let sorted = false;
 function lineUp(n) { // decide who is who, left to right
   wantPlayers = useMouse ? 1 : save.people || MOST; const first = players[0], same = players.length === n && players.every(p => p.vb && now() - p.seen < 1500); if (!same) { players = [first]; first.i = 0; for (let i = 1; i < n; i++) players.push(player(i)); } sorted = same;
   for (const p of players) Object.assign(p, { score: 0, form: .8, best: 0, chain: 0, chainT: -1e9 }); if (n > 1 && !same) players.forEach(p => { p.vb = p.joints = null; p.seen = -1e9; }); switchT = 0;
 }
-function addPlayer(f) { // whoever stands on the left is Yellow
-  const p = player(players.length); p.vb = { x: f.x, y: f.y, sw: f.sw }; p.rawX = f.x; p.rawY = f.y; p.seen = now(); p.at = now() - 60; players.push(p); players.sort((a, b) => a.vb.x - b.vb.x).forEach((q, i) => { q.i = i; }); raisedAt = 0; raiser = null; sfx.choose(); speak('Player ' + players.length + ' is in!'); stateT = Math.min(stateT, 1.8);
+function addPlayer(f, quiet) { // whoever stands on the left is Yellow
+  const p = player(players.length); p.vb = { x: f.x, y: f.y, sw: f.sw }; p.rawX = f.x; p.rawY = f.y; p.seen = now(); p.at = now() - 60; players.push(p); players.sort((a, b) => a.vb.x - b.vb.x).forEach((q, i) => { q.i = i; }); raisedAt = 0; raiser = null; sfx.choose(); if (!quiet) speak('Player ' + players.length + ' is in!'); stateT = Math.min(stateT, 1.8);
 }
 const lineOf = q => typeof q.line === 'function' ? q.line() : q.line;
 const J = () => game && game.coach ? 4.6 : 2.6; // how long the ready screen lasts before the countdown
+// ---- Choosing a character. Everyone in view sees theirs copying them, and changes it by hand ----
+let after = null, dressAt = {}, wardrobe = [];
+function pickScreen(then = null) {
+  set('pick'); after = then; save.picked = 1; game = null; wantPlayers = useMouse ? 1 : MOST; dressAt = {}; if (!party && players.length > 1 && players.some(away)) players = [players[0]]; players.forEach((p, i) => { if (players.length === 1) p.i = i; }); confetti = []; speak('Pick your character!'); pickTiles();
+}
+const wear = (p, l) => { save.looks[p.i] = l; keep(); dressAt[p.i] = stateT; sfx.choose(); speak(LOOKS[l].name); const c = reach(p); splash(c.x, c.y - c.sw * .5, '#fff', 14, 1.1); };
+const worn = (l, p) => players.some(q => q !== p && save.looks[q.i] === l), nextLook = (p, d) => { let k = CAST.indexOf(save.looks[p.i]); do k = (k + d + CAST.length) % CAST.length; while (worn(CAST[k], p)); return CAST[k]; };
+let pickFor = 0;
+function pickTiles() {
+  tiles = [tile(W - 190, 90, 320, 130, () => { wardrobe = players.filter(p => p.top).map(p => ({ top: p.top.slice(), look: save.looks[p.i] })); const f = after; after = null; f ? f() : hub(); }, label(() => after ? 'Play!' : 'Done', 60, 320), { col: '#1c7a45' })]; pickFor = players.length; focus = -1;
+  if (players.length === 1) { // alone there is room to show everyone at once, half on each side
+    const p = players[0], half = Math.ceil(CAST.length / 2), rows = 6, bw = 136, bh = 112; CAST.forEach((l, i) => { const left = i < half, k = left ? i : i - half, c = Math.floor(k / rows), x = W / 2 + (left ? -1 : 1) * (Math.min(176, W * .12) + bw / 2 + c * (bw + 10)), y = 256 + (k % rows) * (bh + 10); tiles.push(tile(x, y, bw, bh, () => wear(p, l), () => { const f = faceOf(l); if (f) g.drawImage(f, -bw / 2 + 6, -bh / 2 + 2, bw - 12, (bw - 12) * f.h / f.w); else fit(LOOKS[l].name, -10, 34, '#fff', 0, bw - 14); fit(LOOKS[l].name, bh / 2 - 16, 23, save.looks[p.i] === l ? '#ffe45c' : '#fff', 0, bw - 12); }, { col: save.looks[p.i] === l ? '#c2410c' : '#4a1f5c', look: l, slow: .6 })); });
+  } else for (const p of players) for (const d of [-1, 1]) tiles.push(tile(0, 0, 110, 130, () => wear(p, nextLook(p, d)), () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(d * 28, 0); g.lineTo(-d * 20, -36); g.lineTo(-d * 20, 36); g.fill(); }, { col: { '#ffd21f': '#a16207', '#35e0ff': '#0e7490', '#ff6fae': '#be185d', '#7be04a': '#3f8f1f', '#ff8f2e': '#c2410c' }[COLORS[p.i]], own: p, side: d, slow: .5, stay: true }));
+}
+function pickUpdate() {
+  if (!useMouse) { if (others.length && players.length < MOST) { const f = others.find(f => !players.some(p => p.vb && Math.abs(p.vb.x - f.x) < f.sw * 1.2)); if (f) { f.since = 1; joinT = joinT || stateT; if (stateT - joinT > .7) { addPlayer(f, true); joinT = 0; } } } else joinT = 0; const gone = players.filter(p => now() - p.seen > 4000); if (gone.length && gone.length < players.length) players = players.filter(p => !gone.includes(p)); if (players.length > 1 && !players.some(away) && players.some((p, i) => i && p.vb.x < players[i - 1].vb.x - p.vb.sw * .3)) { const looks = players.map(p => save.looks[p.i]); players = players.map((p, i) => [p, looks[i]]).sort((a, b) => a[0].vb.x - b[0].vb.x).map(([p, l], i) => { p.i = i; save.looks[i] = l; return p; }); pickFor = 0; } }
+  if (players.length !== pickFor) pickTiles();
+  for (const t of tiles) { if (t.own) { const c = reach(t.own), gap = Math.max(c.sw * 1.25, 95), k = players.length > 3 ? .8 : 1; t.x = clamp(lerp(t.x || c.x + t.side * gap, c.x + t.side * gap, .15), 60, W - 60); t.y = clamp(lerp(t.y || c.y, c.y - c.sw * .1, .15), 330, 800); t.w = 110 * k; t.h = 130 * k; } if (t.look !== undefined) t.col = save.looks[players[0].i] === t.look ? '#c2410c' : '#4a1f5c'; }
+}
+let joinT = 0;
+function drawPick(T) {
+  fit('Pick your character', 80, 84, '#fff', W / 2 - 60, W * .56); fit(useMouse ? 'Click one' : players.length > 1 ? 'Hold a hand over an arrow to change' : 'Hold a hand over one. Friends can step in too', 158, 42, '#ffe45c', W / 2 - 60, W * .6);
+  for (const p of players) { const c = reach(p), x = players.length > 1 ? c.x : W / 2, l = LOOKS[save.looks[p.i]], hop = Math.max(0, 1 - (stateT - (dressAt[p.i] ?? -9)) * 2.5), q = poseOf(p) || madePose(x, 420, 95, [[-1, .8 + Math.sin(T / 400) * .2], [1, .8 - Math.sin(T / 400) * .2]]), sw = Math.min(q.sw, players.length > 1 ? W / players.length / 3.4 : 100), m = { x: (q.j[11].x + q.j[12].x) / 2, y: (q.j[11].y + q.j[12].y) / 2 }, k = sw / q.sw * (1 + hop * .14); drawBody(bend(q, (a, b) => [x + (a - m.x) * k, 430 + (b - m.y) * k - hop * 40], k), l, COLORS[p.i], T); fit(l.name, 890, players.length > 3 ? 46 : 64, COLORS[p.i], x, W / players.length - 20); if (players.length > 1) fit(NAMES[p.i], 945, 32, '#fff', x, W / players.length - 20); }
+}
+// After choosing, people often shuffle about. Shirt colours put each character back on the right person
+function dress() { const free = wardrobe.slice(); for (const p of players) { if (!p.top || !free.length) continue; const d = free.map(w => Math.hypot(...w.top.map((v, i) => v - p.top[i]))), k = d.indexOf(Math.min(...d)); if (d[k] < 55 && players.every(q => q === p || !q.top || Math.hypot(...q.top.map((v, i) => v - free[k].top[i])) >= d[k])) { const l = free[k].look, other = players.find(q => q !== p && save.looks[q.i] === l); if (other) save.looks[other.i] = save.looks[p.i]; save.looks[p.i] = l; free.splice(k, 1); } } }
 function join(q) { if (q) game = q; set('join'); lastCount = 9; SECONDS = party ? PARTY_SECONDS : game.seconds || 60; lineUp(here()); music.stop(); speak(lineOf(game)); confetti = []; }
-function start() { set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; for (const p of players) p.mv = freshMoves(); music.start(game.id); game.begin(); sfx.go(); speak('Go!'); meter = { frames: 0, time: 0, away: 0 }; }
+function start() { if (wardrobe.length && !party?.i) dress(); set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; for (const p of players) p.mv = freshMoves(); music.start(game.id); game.begin(); sfx.go(); speak('Go!'); meter = { frames: 0, time: 0, away: 0 }; }
 // Active minutes, kept only on this device
 let active = 0; const dayKey = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'); };
 function logTime() { const k = dayKey(); save.days[k] = (save.days[k] || 0) + active; active = 0; const ks = Object.keys(save.days); if (ks.length > 60) delete save.days[ks[0]]; }
@@ -1647,7 +1725,7 @@ const partyTime = () => confettiRain();
 function useTiles(dt) { // hold a hand over a tile to choose it
   uiT += dt;
   for (const t of tiles.slice()) {
-    if (t.off) continue; const inside = players.some(p => p.hands.some((h, i) => fresh(h) && !resting(p, i, h) && Math.abs(h.x - t.x) < t.w / 2 && Math.abs(h.y - t.y) < t.h / 2)) && !useMouse && uiT > .8;
+    if (t.off) continue; const inside = players.some(p => (!t.own || t.own === p) && p.hands.some((h, i) => fresh(h) && !resting(p, i, h) && Math.abs(h.x - t.x) < t.w / 2 && Math.abs(h.y - t.y) < t.h / 2)) && !useMouse && uiT > .8;
     if (inside && !t.in) sfx.hover(); t.in = inside; t.hold = inside ? t.hold + dt / (t.slow || .75) : Math.max(0, t.hold - dt * 3);
     if (t.hold >= 1) { sfx.choose(); t.hold = 0; t.act(); if (t.stay) t.hold = -1; return; }
   }
@@ -1664,7 +1742,7 @@ function update(dt) {
   stateT += dt; for (const t of tiles) if (t.game) t.off = !!blocked(t.game);
   if (state === 'play' && blocked(game)) { hub(); return; }
   if (state === 'hub' && raiser && now() - raisedAt > 700 && !players[0].hands.some(h => fresh(h) && h.y < reach(players[0]).y + 60)) { const f = raiser; players = [player(0)]; players[0].vb = { x: f.x, y: f.y, sw: f.sw }; players[0].rawX = f.x; players[0].rawY = f.y; players[0].at = now() - 60; players[0].seen = now(); raisedAt = 0; raiser = null; sfx.hover(); }
-  if (tiles.length) useTiles(dt);
+  if (state === 'pick') pickUpdate(); if (tiles.length) useTiles(dt);
   if (state === 'join') {
     // A second player joins by raising a hand, any time before the countdown ends
     if (!useMouse && !save.people && players.length < MOST && raiser && now() - raisedAt > 350) addPlayer(raiser);
@@ -1713,7 +1791,7 @@ function advice() { // the most useful thing to fix about the room, if anything
 }
 function draw(T) {
   g.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
-  if (state === 'home' || useMouse || cartoon) { scenery(T / 1000, game ? game.bg : ['#5b1a8c', '#6a23a0']); if (cartoon && state !== 'home') drawPeople(T); } else { g.clearRect(0, 0, W, H); if (!(P3.ready && game && (game.ownPeople && state === 'play' || coaching()))) { g.fillStyle = game ? game.tint : '#2a0a4455'; g.fillRect(0, 0, W, H); } }
+  if (state === 'home' || useMouse || cartoon) { scenery(T / 1000, game ? game.bg : ['#5b1a8c', '#6a23a0']); if (cartoon && state !== 'home') drawPeople(T); } else { g.clearRect(0, 0, W, H); if (!(P3.ready && game && (game.ownPeople && state === 'play' || coaching()) || P3.ready && state === 'pick')) { g.fillStyle = game ? game.tint : '#2a0a4455'; g.fillRect(0, 0, W, H); } }
   if (state === 'home') {
     const s = Math.min(1.2, W / 1400); GAMES.forEach((q, i) => { g.save(); g.translate(W * [.1, .9, .12, .88][i], 1000 * [.2, .2, .8, .8][i] + Math.sin(T / 700 + i) * 14); g.rotate(Math.sin(T / 1100 + i * 2) * .12); q.icon(0, 0, s, T); g.restore(); }); return;
   }
@@ -1734,6 +1812,7 @@ function draw(T) {
     const c = Math.max(0, Math.ceil(timeLeft)); text(c, W / 2, 68, 84, c <= 10 ? '#ff7a85' : '#fff'); if (two && stateT < 4 && !game.big) tags();
     if (lost) { g.fillStyle = INK + 'b0'; g.fillRect(0, 0, W, H); fit(many() ? 'Waiting for more players' : two ? NAMES[(players.find(away) || players[0]).i] + ', come back into view' : 'I lost you!', 120, 92); fit('Stand in the center, where the camera can see your whole body', 205, 50, '#ffe45c'); cameraMap(W / 2, 250, Math.min(640, W * .6)); }
   }
+  if (state === 'pick') drawPick(T);
   if (state === 'report') {
     fit('Your last rounds', 70, 76, '#fff', W / 2, W * .4); fit('Take a photo of this screen to share it', 140, 40, '#ffe45c', W / 2, W * .4); g.fillStyle = INK + 'd0'; g.beginPath(); g.roundRect(W / 2 - W * .47, 180, W * .94, 740, 30); g.fill();
     logLines(8).forEach(([a, b], i) => { fit(a, 226 + i * 87, 38, /NOT FUN/.test(a) ? '#ff9aa5' : /FUN/.test(a) ? '#7be04a' : '#fff', W / 2, W * .9); fit(b, 264 + i * 87, 29, '#e9ddf5', W / 2, W * .9); });
@@ -1775,9 +1854,9 @@ function drawGuide() {
 }
 function tags() { for (const p of players) if (p.vb) { const c = reach(p); text(NAMES[p.i], c.x, clamp(c.y - c.sw * 1.75, 210, 900), many() ? 38 : 46, COLORS[p.i]); } }
 let prev = now(), showStats = false;
-const coaching = () => state === 'join' && game.coach && !missing() && stateT <= J();
+const coaching = () => state === 'join' && game && game.coach && !missing() && stateT <= J();
 function show3D() {
-  const own = game && game.ownPeople && state === 'play', c = game ? rgb(game.bg[0]) : [.2, .1, .3]; World.on = !!(own && game.needs3D && World.ready && World.vp); P3.back = c; P3.clear = World.on ? [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, .94] : coaching() && !cartoon ? [...c, .86] : null; P3.flush(); World.list.length = 0;
+  const own = game && game.ownPeople && state === 'play', c = game ? rgb(game.bg[0]) : [.2, .1, .3]; World.on = !!(own && game.needs3D && World.ready && World.vp); P3.back = c; P3.clear = World.on ? [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, .94] : (coaching() || state === 'pick') && !cartoon ? [...c, .9] : null; P3.flush(); World.list.length = 0;
 }
 function loop() {
   requestAnimationFrame(loop); // first, so one bad frame can never stop the game

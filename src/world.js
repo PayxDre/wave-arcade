@@ -112,6 +112,6 @@ let drawStep = 1 / 60; const ease = (a, b, k) => lerp(a, b, 1 - (1 - k) ** (draw
 const mix3 = (a, b, k) => { a = World.hue(a); b = World.hue(b); return [0, 1, 2].map(i => lerp(a[i], b[i], k)); };
 // Draws up to four moves on the ready screen, so nobody has to read instructions
 function coach(list, T) {
-  const n = list.length, gap = Math.min(390, W * .95 / n); list.forEach(([say, f], i) => { const x = W / 2 + (i - (n - 1) / 2) * gap, t = T / 1000, d = f(t), pose = madePose(x, 415, 88, d[0], d[1] || 0, d[2] || 0); if (P3.ready) P3.add(pose, LOOKS[8 + i % 2], ['#e0457b', '#0ea5b7', '#f97316', '#7c3aed'][i % 4], {}); else drawFigure(pose, LOOKS[8 + i % 2], '#e0457b', T); fit(say, 800, 44, '#fff', x, gap - 24); });
+  const n = list.length, gap = Math.min(390, W * .95 / n); list.forEach(([say, f], i) => { const x = W / 2 + (i - (n - 1) / 2) * gap, t = T / 1000, d = f(t), pose = madePose(x, 415, 88, d[0], d[1] || 0, d[2] || 0); if (P3.ready) P3.add(pose, LOOKS[[11, 6, 12, 14][i % 4]], ['#e0457b', '#0ea5b7', '#f97316', '#7c3aed'][i % 4], {}); else drawFigure(pose, LOOKS[[11, 6, 12, 14][i % 4]], '#e0457b', T); fit(say, 800, 44, '#fff', x, gap - 24); });
 }
 const HANG = [[-.75, 1.35], [.75, 1.35]];

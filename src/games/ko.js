@@ -2,7 +2,7 @@
 {
 const RIVALS = [
   { name: 'Rusty', look: 2, shirt: '#0ea5b7', hp: 110, moves: ['jab'] }, { name: 'Dino Dan', look: 4, shirt: '#f97316', hp: 140, moves: ['jab', 'hook'] }, { name: 'Captain Cat', look: 3, shirt: '#7c3aed', hp: 170, moves: ['jab', 'hook', 'smash'] },
-  { name: 'Zorg', look: 7, shirt: '#111827', hp: 200, moves: ['jab', 'hook', 'smash', 'hook'] }, { name: 'The Champ', look: 10, shirt: '#b91c1c', hp: 240, moves: ['jab', 'smash', 'hook', 'jab'] },
+  { name: 'Bones', look: 20, shirt: '#334155', hp: 185, moves: ['hook', 'jab', 'smash'] }, { name: 'Zorg', look: 7, shirt: '#111827', hp: 200, moves: ['jab', 'hook', 'smash', 'hook'] }, { name: 'Champ Shark', look: 19, shirt: '#b91c1c', hp: 240, moves: ['jab', 'smash', 'hook', 'jab'] },
 ];
 const CUE = { jab: ['Block!', '#35e0ff'], hook: ['Duck!', '#ffe45c'], smash: ['Dodge!', '#ff9aa5'] };
 const rule = () => [{ wind: 1.5, rest: [2.2, 3.2], hp: .8 }, { wind: 1.1, rest: [1.5, 2.5], hp: 1 }, { wind: .8, rest: [1, 1.8], hp: 1.15 }][lvl()];

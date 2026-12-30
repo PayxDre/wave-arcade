@@ -4,7 +4,7 @@ const {chromium}=require('playwright');const [,,id,lv,np,skill,shots]=process.ar
 p.on('pageerror',e=>console.log(id,'PAGEERR',e.message));p.on('console',m=>{if(m.type()==='error')console.log(id,m.text())});
 await p.goto('file://'+__dirname+'/../wave-arcade.html');
 await p.evaluate(([id,lv,np,skill,MISS])=>{
- vid=()=>[1280,720];tracking=true;save.level=lv;save.people=np;save.music=true;audioOn();$('home').hidden=true;view.s=1000/720;
+ vid=()=>[1280,720];tracking=true;save.level=lv;save.picked=1;save.people=np;save.music=true;audioOn();$('home').hidden=true;view.s=1000/720;
  const bodies=[0,1].map(i=>({x:np>1?(i?.7:.3)*1280:640,y:330,sw:np>1?82:105,h:[[0,0],[0,0]]}));window.bodies=bodies;
  for(const B of bodies)B.h=[[B.x-B.sw*.7,B.y+B.sw*1.4],[B.x+B.sw*.7,B.y+B.sw*1.4]];
  window.target=(pl,B)=>{ // returns desired hand positions in mirrored video coordinates

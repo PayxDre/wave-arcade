@@ -6,9 +6,9 @@ const pick = a => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a
 const MOST = 5, COLORS = ['#ffd21f', '#35e0ff', '#ff6fae', '#7be04a', '#ff8f2e'], NAMES = ['Yellow', 'Blue', 'Pink', 'Green', 'Orange'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
 
 // ---- Saved settings and best scores ----
-let save = { level: 3, way: 0, skill: {}, people: 0, looks: [0, 1, 8, 9, 10], days: {}, music: true, sound: true, best: {}, stars: {} };
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
 try { save = { ...save, ...JSON.parse(localStorage.waveArcade || '{}') }; } catch {}
-while (save.looks.length < MOST) save.looks.push([0, 1, 8, 9, 10][save.looks.length]);
+if (!save.picked || save.looks.length < MOST) save.looks = [3, 4, 6, 11, 14]; // Kitty, Dino, Bunny, Puppy and Fox until people choose for themselves
 const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } catch {} };
 
 // ---- Fitting the game to the player ----

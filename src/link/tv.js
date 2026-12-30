@@ -80,4 +80,4 @@ addEventListener('resize', () => resize());
 resize();
 
 P3.load(() => fetch(PEOPLE_URL).then(r => r.arrayBuffer())).catch(e => console.warn('Flat players instead', e));
-drawPeople = T => { const coached = coaching(); $('people').style.opacity = state === 'hub' ? .5 : 1; g.globalAlpha = state === 'hub' ? .45 : 1; if (!coached && state !== 'report' && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); g.globalAlpha = 1; };
+drawPeople = T => { const coached = coaching(); $('people').style.opacity = state === 'hub' ? .5 : 1; g.globalAlpha = state === 'hub' ? .45 : 1; if (!coached && state !== 'report' && state !== 'pick' && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); g.globalAlpha = 1; };

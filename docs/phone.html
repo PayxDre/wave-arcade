@@ -94,7 +94,7 @@ function createTracker(post, load) {
       }
       if (data.bmp) {
         want = data.n; if (!lm) { current = want; await choose(data.bmp); since = performance.now(); }
-        if (!want) want = 1; const group = want > 2 || away > 0; if (want !== current) { if (!group && Math.min(2, current) !== want) { await lm.setOptions({ numPoses: want }); recent.length = 0; } if (!group) folk = []; current = want; }
+        if (!want) want = 1; const group = want > 2 || away > 0; if (!group && lm.looks !== want) { if (lm.looks !== undefined || Math.min(2, current) !== want) { await lm.setOptions({ numPoses: want }); recent.length = 0; } lm.looks = want; } if (want !== current) { if (!group) folk = []; current = want; } // the quick engine remembers how many it was last told to find
         if (group && !one) { post({ wait: 1 }); one = await make(mode.slice(0, 3), 'MODEL', true); }
         const a = performance.now(), r = group ? null : run(lm, data.bmp, data.t), poses = group ? crowd(data.bmp, want) : r.landmarks.map(p => p.map(q => [q.x, q.y, q.visibility ?? 1, q.z || 0])), ms = performance.now() - a; r?.close?.();
         post({ poses, tops: want > 1 ? poses.map(p => shirt(data.bmp, p)) : [], t: data.t, ms, mode, group }); if (!group) await upgrade(ms, data.bmp); // Nobody found for a while: they may be too far off for the quick way, so look closer

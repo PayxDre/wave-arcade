@@ -1,7 +1,7 @@
 // Smash Rally: tennis with a real swing. Timing and the direction of your hand steer the ball.
 {
 const FAR = -12, NETZ = -5.6, GRAV = 9.8;
-const FOES = [{ name: 'Marcus', look: 1, shirt: '#0ea5b7' }, { name: 'Ava', look: 0, shirt: '#e0457b' }, { name: 'Leo', look: 8, shirt: '#7c3aed' }, { name: 'Zoe', look: 9, shirt: '#f97316' }];
+const FOES = [{ name: 'Penguin', look: 18, shirt: '#0ea5b7' }, { name: 'Tiger', look: 15, shirt: '#e0457b' }, { name: 'Unicorn', look: 17, shirt: '#7c3aed' }, { name: 'Panda', look: 12, shirt: '#f97316' }];
 const rule = () => [{ fly: 1.9, win: .36, r: 175, foe: 3.6, reach: 1.15 }, { fly: 1.5, win: .28, r: 145, foe: 5.0, reach: 1.25 }, { fly: 1.2, win: .22, r: 125, foe: 6.2, reach: 1.35 }][lvl()];
 let ball, foe, turnI, rally, rest, longest, trail;
 const lerp3 = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
@@ -61,7 +61,7 @@ GAMES.push({
   },
   draw() {
     this.scene(); if (ball && ball.to === 'you' && !ball.gone) { const k = clamp(ball.t / ball.fly, 0, 1), col = COLORS[ball.p.i], ready = Math.abs(ball.t - ball.fly) < rule().win * .6; g.globalAlpha = clamp(k * 4, 0, 1); circle(ball.sx, ball.sy, 74, ready ? '#7be04a66' : col + '30'); ring(ball.sx, ball.sy, 74, ready ? '#7be04a' : '#fff', 8); ring(ball.sx, ball.sy, 74 + (1 - k) * 200, col, 10); g.globalAlpha = 1; if (players.length > 1 && !ready) text(NAMES[ball.p.i] + '!', ball.sx, ball.sy - 125, 62, col); if (ready) text(ball.high ? 'Smash!' : 'Swing!', ball.sx, ball.sy + 120, 56, '#7be04a'); }
-    if (fitWin[1] > 0) fit(fitWin[0], 230, 140, fitWin[2]); else if (rally >= 3) fit('Rally ' + rally, 200, 76 + Math.min(40, rally * 2), '#ffe45c'); else if (!ball && timeLeft > 3) fit('Get ready. ' + FOES[foe.i].name + ' to serve', 220, 70);
+    if (fitWin[1] > 0) fit(fitWin[0], 230, 140, fitWin[2]); else if (rally >= 3) fit('Rally ' + rally, 200, 76 + Math.min(40, rally * 2), '#ffe45c'); else if (!ball && timeLeft > 3) fit('Get ready. ' + FOES[foe.i].name + ' serves', 220, 70);
   },
   summary: p => `${p.hits} hits, ${p.wins} winners, longest rally ${longest}`,
   icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 92, '#2b62d9'); g.save(); g.beginPath(); g.arc(0, 0, 92, 0, TAU); g.clip(); g.strokeStyle = '#ffffff90'; g.lineWidth = 5; g.beginPath(); g.moveTo(-100, 40); g.lineTo(100, 40); g.moveTo(0, 40); g.lineTo(0, 100); g.stroke(); g.restore(); const s = Math.sin(T / 330); g.save(); g.translate(-14, 34); g.rotate(.45 + s * .45); g.strokeStyle = INK; g.lineWidth = 20; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 42); g.lineTo(0, 0); g.stroke(); g.fillStyle = '#ffffff30'; g.strokeStyle = '#ffd21f'; g.lineWidth = 11; g.beginPath(); g.ellipse(0, -46, 36, 46, 0, 0, TAU); g.fill(); g.stroke(); g.restore(); circle(46 + s * 12, -30 - Math.abs(s) * 16, 19, '#d9ff4a'); ring(0, 0, 92, '#fff', 8); g.restore(); },

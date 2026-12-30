@@ -8,3 +8,4 @@ juice-storm*.html
 !docs/icon.png
 node_modules/
 *.mp4
+publish.sh
