@@ -1,0 +1,115 @@
+// ---- 3D worlds. Games place simple solids each frame; the players' bodies are drawn among them by people3d.js ----
+// Distances are in metres: x right, y up, and the camera looks toward -z
+const World = {
+  ready: false, on: false, list: [], mesh: {}, cam: { x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, roll: 0, fov: 58 }, sky: { top: '#3aa0ff', low: '#cfefff', sun: [.4, .5, -.75], glow: '#fff2c0' }, fog: [40, 110], sent: 0,
+  init(P) {
+    const gl = this.gl = P.gl, sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }, pr = this.pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 p; attribute vec4 nb, cb; uniform mat4 vp, m; uniform vec3 s; varying vec3 n, c, w;
+      void main() { vec4 q = m * vec4(p / 8000. * s, 1.); vec3 z = (nb.xyz - step(.502, nb.xyz) * (256. / 255.)) * (255. / 127.); n = mat3(m[0].xyz, m[1].xyz, m[2].xyz) * (z / s); c = cb.rgb; w = q.xyz; gl_Position = vp * q; }`));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `#ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+      #else
+      precision mediump float;
+      #endif
+      varying vec3 n, c, w; uniform vec4 tint, o; uniform vec3 low, top, eye, sun, lit0, glow, alt; uniform vec2 fog;
+      void main() { vec3 d = w - eye; float far = length(d); d /= far;
+        if (o.y > .5 && o.y < 1.5) { vec3 a = mix(low, top, smoothstep(-.02, .6, d.y)); float k = max(dot(d, sun), 0.); gl_FragColor = vec4(a + glow * (pow(k, 350.) * .9 + pow(k, 9.) * .28), 1.); return; }
+        vec3 base = c * tint.rgb;
+        if (o.y > 1.5) { float t = step(.5, fract((w.z + o.z) / o.w)); if (o.y > 2.5) t = abs(t - step(.5, fract(w.x / o.w))); base = mix(base, c * alt, t * (1. - smoothstep(fog.x * .5, fog.y * .8, far))); }
+        vec3 N = normalize(n); float k = clamp((dot(N, lit0) + .35) / 1.35, 0., 1.), rim = pow(1. - abs(dot(N, d)), 3.);
+        vec3 lit = base * (mix(vec3(.36, .36, .46), vec3(.55, .57, .62), N.y * .5 + .5) + vec3(.72, .67, .58) * k) + rim * .12 * low; lit = mix(lit, base, o.x);
+        gl_FragColor = vec4(mix(lit, low, smoothstep(fog.x, fog.y, far)), tint.a); }`));
+    ['p', 'nb', 'cb'].forEach(x => gl.bindAttribLocation(pr, P[x], x)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    this.P = P; this.u = {}; for (const x of ['vp', 'm', 's', 'tint', 'o', 'low', 'top', 'eye', 'sun', 'lit0', 'glow', 'alt', 'fog']) this.u[x] = gl.getUniformLocation(pr, x);
+    for (const [k, f] of Object.entries(SOLIDS)) { const q = solid(f), put = (kind, d) => { const x = gl.createBuffer(); gl.bindBuffer(kind, x); gl.bufferData(kind, d, gl.STATIC_DRAW); return x; }; this.mesh[k] = { vb: put(gl.ARRAY_BUFFER, q.v), ib: put(gl.ELEMENT_ARRAY_BUFFER, q.i), n: q.i.length }; }
+    this.ready = true;
+  },
+  // o: s size (number or [x, y, z]), rx ry rz turns, col tint, a see-through, glow 0 to 1, front (drawn over the players), add (light), nofog
+  put(mesh, x, y, z, o = {}) { this.list.push({ mesh, x, y, z, o }); },
+  shadow(x, z, r, y = .03) { this.put('blob', x, y, z, { s: [r, 1, r], a: .3, glow: 1 }); },
+  look() { // works out the view once per frame; also used to line up flat drawings with the world
+    const c = this.cam, f = this.f = 1 / Math.tan(c.fov * Math.PI / 360), as = W / H, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), cr = Math.cos(c.roll), sr = Math.sin(c.roll);
+    const r = [cy, 0, -sy], u = [sy * sp, cp, cy * sp], b = [sy * cp, -sp, cy * cp], R = [0, 1, 2].map(i => r[i] * cr + u[i] * sr), U = [0, 1, 2].map(i => u[i] * cr - r[i] * sr), e = [c.x, c.y, c.z]; this.R = R; this.U = U; this.B = b;
+    const near = .1, far = 900, A = (far + near) / (near - far), D = 2 * far * near / (near - far), v = [...R, -dot(R, e)], v2 = [...U, -dot(U, e)], v3 = [...b, -dot(b, e)], M = new Float32Array(16);
+    for (let i = 0; i < 4; i++) { M[i * 4] = v[i] * f / as; M[i * 4 + 1] = v2[i] * f; M[i * 4 + 2] = v3[i] * A + (i === 3 ? D : 0); M[i * 4 + 3] = -v3[i]; } this.vp = M;
+  },
+  // Where a spot in the world shows on screen, and how many screen units one metre covers there
+  at(x, y, z) { const c = this.cam, d = [x - c.x, y - c.y, z - c.z], w = -dot(this.B, d), k = this.f * H / 2 / Math.max(.05, w); return { x: W / 2 + dot(this.R, d) * k, y: H / 2 - dot(this.U, d) * k, k, w }; },
+  // The spot in the world seen at a screen position, a given distance ahead
+  from(sx, sy, far) { const c = this.cam, k = this.f * H / 2 / far, a = (sx - W / 2) / k, b = (H / 2 - sy) / k, q = i => a * this.R[i] + b * this.U[i] - far * this.B[i]; return [c.x + q(0), c.y + q(1), c.z + q(2)]; },
+  draw(front) {
+    const gl = this.gl, u = this.u, c = this.cam, s = this.sky, v3 = (k, a) => gl.uniform3f(u[k], a[0], a[1], a[2]), hue = this.hue; gl.useProgram(this.pr); gl.disableVertexAttribArray(this.P.mw); gl.disableVertexAttribArray(this.P.uv);
+    gl.uniformMatrix4fv(u.vp, false, this.vp); v3('low', hue(s.low)); v3('top', hue(s.top)); v3('eye', [c.x, c.y, c.z]); v3('sun', unit(s.sun)); v3('lit0', unit([s.sun[0], s.sun[1], Math.abs(s.sun[2]) * .7])); // light comes from behind the viewer, so nothing important is in shadow
+    v3('glow', hue(s.glow)); gl.uniform2f(u.fog, ...this.fog);
+    const order = this.list.filter(q => !!q.o.front === front); order.sort((a, b) => this.rank(a) - this.rank(b) || (a.o.a !== undefined || a.o.add ? this.away(b) - this.away(a) : a.mesh < b.mesh ? -1 : a.mesh > b.mesh ? 1 : 0)); let was = null, soft = false; const m = new Float32Array(16);
+    if (!front) { gl.depthMask(false); this.one('dome', { x: c.x, y: c.y, z: c.z, o: { s: 200, mode: 1 } }, m); was = 'dome'; gl.depthMask(true); }
+    for (const q of order) {
+      const see = q.o.a !== undefined || q.o.add; if (see !== soft) { soft = see; if (see) { gl.enable(gl.BLEND); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); } }
+      if (see) gl.blendFuncSeparate(gl.SRC_ALPHA, q.o.add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+      this.one(q.mesh, q, m, q.mesh === was); was = q.mesh;
+    }
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.enableVertexAttribArray(this.P.mw); gl.enableVertexAttribArray(this.P.uv); gl.useProgram(this.P.pr);
+  },
+  rank: q => q.o.a !== undefined || q.o.add ? 1 : 0, away(q) { const c = this.cam; return (q.x - c.x) ** 2 + (q.y - c.y) ** 2 + (q.z - c.z) ** 2; },
+  hues: {}, hue(h) { return Array.isArray(h) ? h : World.hues[h] ||= rgb(h); },
+  one(name, { x, y, z, o }, m, same) {
+    const gl = this.gl, u = this.u, q = this.mesh[name], s = o.s ?? 1, cx = Math.cos(o.rx || 0), sx = Math.sin(o.rx || 0), cy = Math.cos(o.ry || 0), sy = Math.sin(o.ry || 0), cz = Math.cos(o.rz || 0), sz = Math.sin(o.rz || 0);
+    if (!same) { gl.bindBuffer(gl.ARRAY_BUFFER, q.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.ib); gl.vertexAttribPointer(this.P.p, 3, gl.SHORT, false, 20, 0); gl.vertexAttribPointer(this.P.nb, 4, gl.UNSIGNED_BYTE, true, 20, 8); gl.vertexAttribPointer(this.P.cb, 4, gl.UNSIGNED_BYTE, true, 20, 12); }
+    // turn about z, then x, then y
+    m[0] = cy * cz + sy * sx * sz; m[1] = cx * sz; m[2] = -sy * cz + cy * sx * sz; m[4] = -cy * sz + sy * sx * cz; m[5] = cx * cz; m[6] = sy * sz + cy * sx * cz; m[8] = sy * cx; m[9] = -sx; m[10] = cy * cx; m[12] = x; m[13] = y; m[14] = z; m[15] = 1;
+    gl.uniformMatrix4fv(u.m, false, m); if (Array.isArray(s)) gl.uniform3f(u.s, s[0], s[1], s[2]); else gl.uniform3f(u.s, s, s, s);
+    const c = o.col ? this.hue(o.col) : [1, 1, 1]; gl.uniform4f(u.tint, c[0], c[1], c[2], o.a ?? 1); gl.uniform4f(u.o, o.glow || 0, o.mode || 0, o.slide || 0, o.every || 1); if (o.alt) gl.uniform3f(u.alt, ...this.hue(o.alt)); gl.drawElements(gl.TRIANGLES, q.n, gl.UNSIGNED_SHORT, 0);
+  },
+};
+// Repeatable "random" number for a whole number, so scenery stays put
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// Everything the worlds are built from, about one metre in size. White parts take the colour given when placed
+const SOLIDS = {
+  dome: a => a.ball([0, 0, 0], [4, 4, 4], '#ffffff'), box: a => a.box([0, 0, 0], [1, 1, 1], '#ffffff'), ball: a => a.ball([0, 0, 0], [1, 1, 1], '#ffffff'), dot: a => a.lump([0, 0, 0], [1, 1, 1], '#ffffff'),
+  globe: a => a.ball([0, 0, 0], [1, 1, 1], '#ffffff', 0, 3),
+  blob: a => a.disc([0, 0, 0], 1, '#0a0614'), plate: a => a.disc([0, 0, 0], 1, '#ffffff'), post: a => a.tube([0, 0, 0], 1, 1, '#ffffff'), spike: a => a.cone([0, 0, 0], [0, 1, 0], 1, '#ffffff'),
+  hoop: a => a.ring([0, 0, -.86], 1, .09, '#ffffff'), thin: a => a.ring([0, 0, -.86], 1, .035, '#ffffff'),
+  palm: a => { for (let i = 0; i < 5; i++) a.tube([.05 * i * i * .4, i * .62, 0], .17 - i * .015, .66, i % 2 ? '#9a6a3c' : '#86592f'); for (let i = 0; i < 8; i++) { const t = i * TAU / 8, c = i % 2 ? '#35a64a' : '#2a8f45'; a.cone([.32, 3.05, 0], [.32 + Math.cos(t) * .95, 3.3, Math.sin(t) * .95], .2, c); a.cone([.32 + Math.cos(t) * .8, 3.3, Math.sin(t) * .8], [.32 + Math.cos(t) * 1.75, 2.55, Math.sin(t) * 1.75], .22, c); } a.lump([.42, 2.95, .15], [.13, .13, .13], '#5d3a1c'); a.lump([.2, 2.93, .1], [.13, .13, .13], '#5d3a1c'); },
+  tree: a => { a.tube([0, 0, 0], .2, 1.4, '#7a4d2a'); a.lump([0, 2.3, 0], [1.1, 1, 1.1], '#3fae4d'); a.lump([.65, 1.8, .3], [.75, .65, .75], '#359c46'); a.lump([-.6, 1.9, -.2], [.8, .7, .8], '#4bbf58'); a.lump([.1, 3, .1], [.7, .6, .7], '#5bcd63'); },
+  fern: a => { for (let i = 0; i < 7; i++) { const t = i * TAU / 7; a.cone([0, 0, 0], [Math.cos(t) * .9, .75, Math.sin(t) * .9], .17, i % 2 ? '#2f9a48' : '#47b85a'); } },
+  pine: a => { a.tube([0, 0, 0], .16, .8, '#6b452a'); [[.6, 1.15], [1.35, .92], [2.05, .68]].forEach(([y, r]) => { a.cone([0, y, 0], [0, y + 1.35, 0], r, '#2f7d5b'); a.cone([0, y + .5, 0], [0, y + 1.42, 0], r * .66, '#f3fbff'); }); },
+  cactus: a => { a.tube([0, 0, 0], .26, 2, '#3f9b57'); a.lump([0, 2, 0], [.26, .24, .26], '#3f9b57'); for (const s of [-1, 1]) { a.lump([s * .45, 1.0 + s * .15, 0], [.36, .16, .17], '#49a862'); a.tube([s * .72, 1.0 + s * .15, 0], .16, .65, '#49a862'); a.lump([s * .72, 1.65 + s * .15, 0], [.16, .16, .16], '#49a862'); } a.lump([0, 2.24, 0], [.12, .08, .12], '#ff6fa8'); },
+  rock: a => { a.lump([0, .42, 0], [.95, .72, .85], '#8b8794'); a.lump([.45, .25, .35], [.5, .42, .45], '#9d99a6'); a.lump([-.5, .3, .25], [.45, .4, .4], '#7a7684'); },
+  log: a => { a.roll([-1, .34, 0], [1, .34, 0], .34, '#8a5a30'); for (const s of [-1, 1]) { a.roll([s * 1.0, .34, 0], [s * 1.03, .34, 0], .3, '#e0b377'); a.roll([s * .62, .34, 0], [s * .66, .34, 0], .37, '#5fae46'); } },
+  gate: a => { for (const s of [-1, 1]) { a.box([s * 1.08, 1.3, 0], [.16, 1.3, .22], '#a8916c'); a.box([s * 1.08, 2.65, 0], [.24, .1, .3], '#8f7855'); } a.box([0, 1.98, 0], [1.02, .42, .18], '#c0392b'); for (let i = -2; i <= 2; i++) a.box([i * .4, 1.98, .19], [.1, .42, .02], '#ffd21f'); a.box([0, 1.53, 0], [1.02, .05, .2], '#7d1f16'); },
+  column: a => { a.box([0, .15, 0], [.5, .15, .5], '#d9c39a'); a.tube([0, .3, 0], .34, 2.4, '#ecd9b3'); a.box([0, 2.8, 0], [.52, .14, .52], '#d9c39a'); },
+  coin: a => { a.ball([0, 0, 0], [.3, .3, .06], '#ffc928'); a.ball([0, 0, 0], [.2, .2, .085], '#fff0a0'); }, gem: a => { a.cone([0, 0, 0], [0, .42, 0], .3, '#ffffff'); a.cone([0, 0, 0], [0, -.42, 0], .3, '#ffffff'); },
+  star: a => { for (let i = 0; i < 5; i++) { const t = i * TAU / 5 + TAU / 4; a.cone([0, 0, 0], [Math.cos(t) * .5, Math.sin(t) * .5, 0], .2, '#ffd21f'); } a.lump([0, 0, 0], [.24, .24, .2], '#fff0a0'); },
+  cloud: a => { a.lump([0, 0, 0], [1.2, .6, .7], '#ffffff'); a.lump([.95, -.1, .1], [.8, .45, .6], '#ffffff'); a.lump([-.95, -.08, 0], [.85, .48, .6], '#ffffff'); a.lump([.3, .4, 0], [.7, .5, .55], '#ffffff'); },
+  storm: a => { a.lump([0, 0, 0], [1.2, .6, .7], '#5a5470'); a.lump([.95, -.1, .1], [.8, .45, .6], '#4c4762'); a.lump([-.95, -.08, 0], [.85, .48, .6], '#4c4762'); a.lump([.3, .4, 0], [.7, .5, .55], '#6a6484'); a.cone([.1, -.4, .2], [-.25, -1.05, .2], .16, '#ffe45c'); a.cone([.05, -.9, .2], [.1, -1.8, .2], .13, '#ffe45c'); },
+  isle: a => { a.lump([0, -.25, 0], [3.4, .9, 3], '#f0d9a0'); a.lump([-.2, .1, 0], [2.6, .9, 2.3], '#57b85c'); a.lump([.5, .8, -.4], [1.5, 1.1, 1.3], '#46a552'); },
+  peak: a => { a.cone([0, 0, 0], [0, 3.6, 0], 2.4, '#7f86a6'); a.cone([0, 2.35, 0], [0, 3.68, 0], .9, '#ffffff'); },
+  wing: a => { for (const s of [-1, 1]) { a.fan([[0, .1, 0], [s * 1.9, .32, .25], [s * 1.55, .02, .75], [0, -.02, .7]], '#ffffff'); a.fan([[s * .2, .13, .02], [s * 1.86, .35, .27], [s * 1.74, .27, .42], [s * .2, .08, .2]], '#ffffff'); } a.lump([0, .08, .3], [.12, .1, .55], '#ffd21f'); },
+  glove: a => { a.ball([0, 0, 0], [1, .95, 1], '#ffffff'); a.ball([-.78, .1, .25], [.38, .55, .4], '#ffffff'); a.tube([0, -1.5, 0], .72, .8, '#f4f4f8'); },
+  racket: a => { a.ring([0, .62, -.86], .34, .045, '#ffffff'); a.roll([0, -.3, 0], [0, .28, 0], .045, '#2a2433'); for (let i = -3; i <= 3; i++) { const h = Math.sqrt(1 - (i / 4) ** 2) * .32; a.box([i * .08, .62, 0], [.006, h, .006], '#ffffff'); a.box([0, .62 + i * .08, 0], [h, .006, .006], '#ffffff'); } },
+  net: a => { for (let i = -20; i <= 20; i++) a.box([i * .1, .45, 0], [.008, .45, .008], '#e8ecf4'); for (let i = 0; i < 6; i++) a.box([0, .1 + i * .14, 0], [2, .008, .008], '#e8ecf4'); a.box([0, .94, 0], [2, .05, .02], '#ffffff'); },
+  crowd: a => { for (let r = 0; r < 4; r++) for (let i = 0; i < 13; i++) { const x = (i - 6) * .6 + (r % 2) * .3, k = Math.floor(hash(r * 31 + i) * 6), y = r * .62; a.box([x, y + .22, -r * .8], [.2, .24, .14], ['#ff4f79', '#ffd21f', '#35c9ff', '#7be04a', '#f97316', '#c77dff'][k]); a.lump([x, y + .62, -r * .8], [.16, .18, .16], ['#f2bd8f', '#8d5a3a', '#d9a077', '#5e3a24'][Math.floor(hash(r * 7 + i * 3) * 4)]); } for (let r = 0; r < 4; r++) a.box([0, r * .62 - .12, -r * .8], [4, .1, .4], '#3b3358'); },
+  drone: a => { a.ball([0, 0, 0], [.62, .46, .62], '#ffffff'); a.ball([0, .02, .42], [.3, .26, .3], '#1c1430'); a.ball([0, .02, .6], [.15, .15, .15], '#ff4f5e'); for (const s of [-1, 1]) { a.cone([s * .5, 0, 0], [s * 1.25, .28, -.1], .2, '#8a86b8'); a.lump([s * 1.2, .26, -.1], [.17, .1, .3], '#4df3ff'); } a.cone([0, .3, -.1], [0, .85, -.25], .12, '#8a86b8'); },
+  brute: a => { a.ball([0, 0, 0], [.95, .8, .8], '#ffffff'); for (const s of [-1, 1]) { a.ball([s * .36, .12, .62], [.2, .24, .2], '#ffe45c'); a.ball([s * .36, .12, .79], [.09, .12, .07], '#1c1430'); a.cone([s * .55, .5, 0], [s * .95, 1.25, .1], .24, '#efe8ff'); a.lump([s * 1.0, -.25, .2], [.36, .36, .36], '#6b5aa8'); } for (let i = -2; i <= 2; i++) a.cone([i * .19, -.22, .7], [i * .19, -.44, .78], .09, '#ffffff'); },
+  boss: a => { a.ball([0, 0, 0], [2.6, .8, 1.9], '#ffffff'); a.ball([0, .62, 0], [1.25, .85, 1.1], '#7be8ff'); a.lump([0, .55, .25], [.5, .6, .5], '#7be04a'); for (const s of [-1, 1]) { a.lump([s * .19, .85, .7], [.11, .15, .08], '#1c1430'); a.cone([s * 2, 0, .2], [s * 3.7, -.8, .9], .45, '#8a86b8'); a.lump([s * 3.6, -.75, .9], [.35, .35, .35], '#ff4f5e'); } for (let i = 0; i < 12; i++) { const t = i * TAU / 12; a.lump([Math.cos(t) * 2.45, -.12, Math.sin(t) * 1.8], [.18, .18, .18], i % 2 ? '#ffd21f' : '#ff4f79'); } a.tube([0, -1.0, 0], .7, .35, '#57508a'); },
+  stars: a => { for (let i = 0; i < 260; i++) { const t = hash(i) * TAU, y = hash(i + 500) * 1.7 - .7, r = Math.sqrt(Math.max(.05, 1 - Math.min(1, y * y))), s = .006 + hash(i + 900) * .011; a.box([Math.cos(t) * r * 3.8, y * 3.8, Math.sin(t) * r * 3.8], [s, s, s], ['#ffffff', '#bfe8ff', '#ffe9b8'][i % 3]); } },
+};
+// ---- Putting a player's body into a world ----
+// Upper body copies the player exactly. The legs are worked out here, because cameras often cannot see feet
+const SWAP = { 11: 12, 12: 11, 13: 14, 14: 13, 15: 16, 16: 15, 23: 24, 24: 23, 25: 26, 26: 25, 27: 28, 28: 27, 7: 8, 8: 7 };
+function inWorld(q, x, y, z, { back = true, phase = null, crouch = 0, tall = 1, tilt = 0, tuck = 0 } = {}) {
+  const a = World.at(x, y, z), k = a.k * tall, sw = k * .43, r = sw / q.sw, m = { x: (q.j[11].x + q.j[12].x) / 2, y: (q.j[11].y + q.j[12].y) / 2 }, top = 1.4 - crouch * .62, hipY = .93 - crouch * .5, lean = clamp((m.x - (q.j[23].x + q.j[24].x) / 2) / q.sw, -.7, .7), ct = Math.cos(tilt), st = Math.sin(tilt), out = { sw, j: {} };
+  const P = (dx, up, zz = 0) => { const X = dx, Y = up * k; return { x: a.x + X * ct + Y * st, y: a.y - Y * ct + X * st, z: zz }; };
+  for (const i of [0, 7, 8, 11, 12, 13, 14, 15, 16, 'head']) { const s = q.j[i]; if (s) { const v = P((s.x - m.x) * r + lean * sw * .8, top - (s.y - m.y) * r / k, (s.z || 0) * r); out.j[i] = v; } }
+  for (const [s, h, kn, f] of [[-1, 23, 25, 27], [1, 24, 26, 28]]) {
+    const w = phase === null ? 0 : Math.sin(phase + (s > 0 ? Math.PI : 0)), lift = phase === null ? 0 : Math.max(0, w) * .36, ft = Math.max(lift, tuck * .5); out.j[h] = P(s * k * .1, hipY); out.j[kn] = P(s * k * (.12 + crouch * .22), Math.min(hipY - .1, .5 + ft * .55 - crouch * .06), -ft * k * .5); out.j[f] = P(s * k * (.12 + crouch * .12), .07 + ft);
+  }
+  if (back) { const j = {}; for (const i in out.j) j[SWAP[i] || i] = out.j[i]; out.j = j; } return out;
+}
+const gauge = (x, y, w, k, col, h = 30) => { g.fillStyle = INK; g.beginPath(); g.roundRect(x - 8, y - 8, w + 16, h + 16, h / 2 + 8); g.fill(); if (k > 0) { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, Math.max(h, w * clamp(k, 0, 1)), h, h / 2); g.fill(); } };
+const mix3 = (a, b, k) => { a = World.hue(a); b = World.hue(b); return [0, 1, 2].map(i => lerp(a[i], b[i], k)); };
+// Draws up to four moves on the ready screen, so nobody has to read instructions
+function coach(list, T) {
+  const n = list.length, gap = Math.min(390, W * .95 / n); list.forEach(([say, f], i) => { const x = W / 2 + (i - (n - 1) / 2) * gap, t = T / 1000, d = f(t), pose = madePose(x, 415, 88, d[0], d[1] || 0, d[2] || 0); if (P3.ready) P3.add(pose, LOOKS[8 + i % 2], ['#e0457b', '#0ea5b7', '#f97316', '#7c3aed'][i % 4], {}); else drawFigure(pose, LOOKS[8 + i % 2], '#e0457b', T); fit(say, 800, 44, '#fff', x, gap - 24); });
+}
+const HANG = [[-.75, 1.35], [.75, 1.35]];

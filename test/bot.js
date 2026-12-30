@@ -30,11 +30,11 @@ await p.evaluate(([id,lv,np,skill,MISS])=>{
    else E=HH.map((h,k)=>[(B.x+(k?w:-w)+h[0])/2+(k?8:-8),(B.y+h[1])/2+14]);
    [13,14].forEach((j,k)=>set(j,...E[k]));[15,16].forEach((j,k)=>set(j,...HH[k]));[19,20].forEach((j,k)=>set(j,...HH[k]));poses.push(P);B.x=keep[0];B.y=keep[1]});
   onPoses({poses,t,ms:12,mode:'BOT'})},33);
- hub()},[id,+lv,+np,+skill,+(process.env.MISS||0)]);
+ page=1;hub()},[id,+lv,+np,+skill,+(process.env.MISS||0)]);
 await p.waitForTimeout(900);
 if(shots)await p.screenshot({path:`${O}/${id}-hub.png`});
 // choose by holding a hand over tiles, exactly as a player would
-await p.evaluate(id=>{window.goal=t=>state==='hub'?tiles.indexOf(t)===GAMES.findIndex(q=>q.id===id):false},id);await p.waitForFunction(()=>state==='join',null,{timeout:9000});
+await p.evaluate(id=>{window.goal=t=>state==='hub'?t.game&&t.game.id===id:false},id);await p.waitForFunction(()=>state==='join',null,{timeout:9000});
 await p.evaluate(()=>{window.goal=null});await p.waitForTimeout(700);if(shots)await p.screenshot({path:`${O}/${id}-join.png`});
 await p.waitForFunction(()=>state==='play',null,{timeout:12000});
 const T=[];for(let i=0;i<4&&shots;i++){await p.waitForTimeout(i?6000:9700);await p.screenshot({path:`${O}/${id}-play${i}.png`})}

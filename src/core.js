@@ -62,6 +62,7 @@ const sfx = {
   tick() { tone(520, .12, 'square', .12); }, go() { tone(780, .4, 'square', .16); }, hover() { tone(620, .06, 'sine', .12); },
   choose() { run(523, [0, 7], .07); }, end() { run(392, [0, 4, 7, 12, 7, 12], .12, 'triangle', .35); }, star(i) { run(523 * 2 ** (i * 4 / 12), [0, 12], .06, 'sine', .35); },
   kick() { noise(.12, 500, 90, .8, 'lowpass'); tone(150, .16, 'sine', .5, .4); }, save() { noise(.12, 1600, 500, .7); tone(260, .15, 'sine', .5, 1.6); },
+  coin(n = 0) { tone(988 * 2 ** (Math.min(n, 8) / 12), .07, 'square', .1); tone(1319 * 2 ** (Math.min(n, 8) / 12), .2, 'square', .1, 1, .06); }, jump() { tone(260, .22, 'sine', .35, 2.2); }, punch(k = 1) { noise(.12, 1100, 120, .9 * k, 'lowpass'); tone(130, .14, 'square', .25 * k, .4); }, whoosh() { noise(.28, 400, 2600, .35); }, laser() { tone(1500, .1, 'sawtooth', .06, .25); }, power() { tone(180, .7, 'sawtooth', .25, 4); noise(.7, 300, 3500, .6); }, pong() { tone(720, .07, 'triangle', .45, .7); noise(.05, 2600, 1200, .5); }, bell() { tone(1320, .9, 'sine', .4); tone(1980, .6, 'sine', .16); }, cheer() { noise(1.3, 900, 1500, .35); },
   miss() { tone(210, .3, 'sawtooth', .13, .6); }, pad(n) { tone(523 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][n % 8] / 12), .22, 'sine', .4); }, pass() { run(523, [0, 4, 7], .05, 'triangle', .3); },
 };
 // Spoken prompts help players who cannot read yet. Only voices stored on this computer are used.
@@ -80,6 +81,11 @@ const SONGS = { // chords are semitones above the root; melody has one entry per
   saves: { bpm: 112, root: 45, chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], tune: '0..0..3.5.3.0...7..7..5.3.5.7.a.' },
   beat: { bpm: 116, root: 53, chords: [[0, 4, 7], [9, 12, 16], [2, 5, 9], [7, 11, 14]], tune: '7.4.7.9.c.9.7.4.5.9.e.c.b.7.b.e.' },
   dance: { bpm: 126, root: 48, chords: [[0, 4, 7], [5, 9, 12], [9, 12, 16], [7, 11, 14]], tune: 'c.c.9.7.9.c...5.9.9.7.5.7.b.e.b.' },
+  dash: { bpm: 138, root: 45, chords: [[0, 3, 7], [5, 8, 12], [10, 14, 17], [7, 11, 14]], tune: 'c.a.7.a.c.f.c...a.7.5.7.b.7.e...' },
+  ko: { bpm: 108, root: 43, chords: [[0, 3, 7], [0, 3, 7], [8, 12, 15], [10, 14, 17]], tune: '0.0.3.0.5.0.3...0.0.7.5.a...8.7.' },
+  rally: { bpm: 118, root: 52, chords: [[0, 4, 7], [5, 9, 12], [2, 5, 9], [7, 11, 14]], tune: '7...9.c...9.7...5.9...e...b...7.' },
+  hero: { bpm: 132, root: 40, chords: [[0, 3, 7], [8, 12, 15], [10, 14, 17], [3, 7, 10]], tune: '0.7.c.7.f.c.7...8.c.f.c.e.a.b.e.' },
+  sky: { bpm: 100, root: 50, chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], tune: '4...7...c.b.7...9...c...e.c.9...', soft: 0 },
   shape: { bpm: 104, root: 48, chords: [[0, 3, 7], [5, 8, 12], [10, 14, 17], [7, 11, 14]], tune: '0.3.7...5.8.7...a.8.5...7.b.e...' },
 };
 const music = {
@@ -177,10 +183,11 @@ function onPoses({ poses, t, ms, mode }) {
     p.vx = old ? (f.x - old.x) * .5 : 0;
     p.vb = { x: old ? lerp(old.x, f.x, .5) : f.x, y: old ? lerp(old.y, f.y, .5) : f.y, sw: old ? lerp(old.sw, f.sw, .08) : f.sw }; p.seen = T;
     if (!recent || !p.joints) p.joints = {};
-    for (const i of USED) { const j = p.joints[i] ||= { fx: new Smooth(p.vb.sw / 100), fy: new Smooth(p.vb.sw / 100), sp: 0 }, [x, y, v, z] = f.q(i), ox = j.x, oy = j.y; j.x = j.fx.next(x, dt); j.y = j.fy.next(y, dt); j.v = v; j.z = lerp(j.z || 0, z, .3); if (ox !== undefined) j.sp = lerp(j.sp, Math.hypot(j.x - ox, j.y - oy) / dt, .35); }
+    for (const i of USED) { const j = p.joints[i] ||= { fx: new Smooth(p.vb.sw / 100), fy: new Smooth(p.vb.sw / 100), sp: 0 }, [x, y, v, z] = f.q(i), ox = j.x, oy = j.y; j.x = j.fx.next(x, dt); j.y = j.fy.next(y, dt); j.v = v; j.rz = z; j.z = lerp(j.z || 0, z, .3); if (ox !== undefined) j.sp = lerp(j.sp, Math.hypot(j.x - ox, j.y - oy) / dt, .35); }
     let e = 0, n = 0; for (const i of [0, 11, 12, 13, 14, 15, 16]) { const j = p.joints[i]; if (j.v > .35) { e += Math.min(12, j.sp / p.vb.sw); n++; } } p.energy = lerp(p.energy || 0, n ? e / n : 0, .4);
     // Arms crossed in an X above the head asks for a pause
     const l = p.joints[15], r = p.joints[16], top = p.joints[0]; p.cross = l.v > .4 && r.v > .4 && l.x > r.x + p.vb.sw * .12 && Math.max(l.y, r.y) < top.y - p.vb.sw * .15 ? p.cross || T : 0;
+    if (p.mv && !recent) p.mv.gap = true; sense(p, t, dt);
     [[15, 19], [16, 20]].forEach(([w, n], i) => {
       if (armOff(i)) return;
       const a = f.q(w), b = f.q(n), known = t - p.hands[i].t < 150; // fast swings blur, so trust a hand we already had

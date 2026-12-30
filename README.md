@@ -13,7 +13,9 @@ A laptop or desktop with a webcam works too: open the same address in Chrome or 
 
 A second player joins by raising a hand; people just watching are ignored.
 
-**Games:** Juice Storm, Super Saves, Beat Bop, Shape Shifter, Freeze Dance, Quick Fire (tiny challenges against the clock), Magic Mirror (clap to change your costume) and a Party mix.
+**Adventures (3D, whole body):** Jungle Dash (run on the spot, jump, duck and step aside), Knockout (boxing: punch, block, duck and dodge), Smash Rally (tennis with a real swing), Star Guardian (beams, a charged blast and a shield), Sky Riders (your arms are the wings).
+
+**Quick games:** Juice Storm, Super Saves, Beat Bop, Shape Shifter, Freeze Dance, Quick Fire (tiny challenges against the clock), Magic Mirror (clap to change your costume) and a Party mix.
 
 **No controller:** hold a hand over a button to choose it. Cross your arms above your head to pause. A TV remote's arrows, OK and Back also work.
 
@@ -28,10 +30,10 @@ Some TVs, many from before 2022, cannot connect straight to a phone. `relay/` is
 ## Make it your own
 - `docs/` is the finished website. Put it on any https host, such as GitHub Pages.
 - `src/games/` has one file per game. Copy one to start a new game, then add it to the list in `build.py`.
-- `src/track.js` camera and tracking engine. `src/core.js` players, sound and music. `src/main.js` menus. `src/people3d.js` 3D players. `src/site/` pairing over the internet.
+- `src/track.js` camera and tracking engine. `src/core.js` players, sound and music. `src/main.js` menus. `src/people3d.js` 3D players. `src/world.js` 3D worlds. `src/moves.js` reads jumps, ducks, leans, running and punches. `src/site/` pairing over the internet.
 - `server/` is an optional desktop program that does the same on a home network without a website.
 - Build: `./get-vendor.sh` once, then `python3 build.py`.
-- Test: `test/bot.js` (a simulated player), `test/site.js` (phone and TV together), `test/ux.js` (menus, joining, pausing, party), `test/webkit.js` (Safari's engine), `test/slow.js` (slow TVs), `test/motion.js` (smoothness measurements), `test/soak.js` (long sessions), `test/oldtv.js` (old TV browsers). `test/serve.sh` runs the site and pairing locally.
+- Test: `test/bot.js` and `test/big.sh` (simulated players), `test/punch.js` (punches noticed and false alarms), `test/site.js` (phone and TV together), `test/ux.js` (menus, joining, pausing, party), `test/webkit.js` (Safari's engine), `test/slow.js` (slow TVs), `test/motion.js` (smoothness measurements), `test/soak.js` (long sessions), `test/oldtv.js` (old TV browsers). `test/serve.sh` runs the site and pairing locally.
 
 ## Licence
 MIT. It includes MediaPipe (Apache 2.0), PeerJS (MIT), qrcode-generator (MIT) and Lilita One (Open Font License); see `licenses/`. The 3D players are built by `tools/people.py` from [MakeHuman](https://www.makehumancommunity.org) assets, which are public domain (CC0). They are adults, and skin under clothing is never included.

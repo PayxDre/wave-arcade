@@ -53,7 +53,7 @@ scenery = (t, bg) => {
   // In menus the tiles are painted here too, except one that is being chosen
   const menu = (state === 'hub' || state === 'over') && !paused && uiT > .3, hot = i => tiles[i].in || tiles[i].hold > 0 || focus === i || state === 'over'; let sign = '';
   tiles.forEach((q, i) => { q.still = menu && !hot(i); if (q.still) sign += i + ','; });
-  const key = [bg, innerWidth, innerHeight, quality, state, sign, sign && [save.level, save.people, save.way, JSON.stringify(save.stars)]].join(); if (key === backKey) return; backKey = key;
+  const key = [bg, innerWidth, innerHeight, quality, state, sign, sign && [page, tiles.map(t => t.off), save.level, save.people, save.way, JSON.stringify(save.stars)]].join(); if (key === backKey) return; backKey = key;
   const k = sign ? dpr : .5; back.width = innerWidth * k; back.height = innerHeight * k; const main = g; g = back.getContext('2d'); g.setTransform(S * k, 0, 0, S * k, 0, 0); liveScenery(4, bg); if (sign) drawTiles(now(), q => q.still); g = main;
 };
 // If the TV struggles, draw at a lower resolution instead of stuttering
@@ -69,7 +69,7 @@ addEventListener('resize', () => resize());
     if (T > calmUntil && !document.hidden) { // ignore the stutter while things load
       slowFor = fps < 45 ? slowFor + 1 : 0; fineFor = fps > 56 ? fineFor + 1 : 0;
       if (slowFor >= 2 && quality > .42) { ceiling = quality * .97; change(Math.max(.42, quality * clamp(Math.sqrt(fps / 50), .6, .9))); }
-      else if (slowFor >= 4 && fps < 26 && P3.ready) { P3.ready = false; $('people').style.display = 'none'; calmUntil = T + 2500; slowFor = 0; } // too slow for 3D: use flat players
+      else if (slowFor >= 4 && fps < 26 && P3.ready && !(state === 'play' && game.needs3D)) { P3.ready = false; $('people').style.display = 'none'; calmUntil = T + 2500; slowFor = 0; } // too slow for 3D: use flat players
       else if (fineFor > (ceiling === 1 ? 5 : 25) && quality < ceiling) change(Math.min(ceiling, quality * 1.15)); // recover after a passing slowdown
     }
   }
@@ -79,4 +79,4 @@ addEventListener('resize', () => resize());
 resize();
 
 P3.load(() => fetch(PEOPLE_URL).then(r => r.arrayBuffer())).catch(e => console.warn('Flat players instead', e));
-drawPeople = T => { $('people').style.opacity = state === 'hub' ? .5 : 1; g.globalAlpha = state === 'hub' ? .45 : 1; if (!(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); g.globalAlpha = 1; };
+drawPeople = T => { const coached = coaching(); $('people').style.opacity = state === 'hub' ? .5 : 1; g.globalAlpha = state === 'hub' ? .45 : 1; if (!coached && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); g.globalAlpha = 1; };

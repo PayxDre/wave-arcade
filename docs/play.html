@@ -22,7 +22,7 @@ button.plain{background:none;color:#fff;text-decoration:underline;font-size:20px
 #turn,.touch{display:none}@media(pointer:coarse){.touch{display:block}#mouse{display:none}}@media(max-height:480px){#home{gap:8px}#home p{font-size:15px}button.main{font-size:24px;padding:10px 32px}button{min-height:44px}}@media(orientation:portrait) and (pointer:coarse){#turn{display:block;font-weight:700}}</style></head><body>
 <video id="v" playsinline muted></video><canvas id="people"></canvas><canvas id="c"></canvas>
 <main id="home"><h1>Wave Arcade</h1>
-<p>Four games you play by moving. No controller, one or two players.</p>
+<p>Twelve games you play with your whole body. No controller, one or two players.</p>
 <button class="main" id="go">Start camera</button>
 <button class="plain" id="mouse">Play with the mouse instead</button>
 <p id="turn">Turn your phone sideways for the best view.</p><p class="touch">Playing on a TV? Use Screen Mirroring or an HDMI cable, then stand the phone sideways under the TV.</p><p id="msg" role="status"></p>
@@ -150,6 +150,7 @@ const sfx = {
   tick() { tone(520, .12, 'square', .12); }, go() { tone(780, .4, 'square', .16); }, hover() { tone(620, .06, 'sine', .12); },
   choose() { run(523, [0, 7], .07); }, end() { run(392, [0, 4, 7, 12, 7, 12], .12, 'triangle', .35); }, star(i) { run(523 * 2 ** (i * 4 / 12), [0, 12], .06, 'sine', .35); },
   kick() { noise(.12, 500, 90, .8, 'lowpass'); tone(150, .16, 'sine', .5, .4); }, save() { noise(.12, 1600, 500, .7); tone(260, .15, 'sine', .5, 1.6); },
+  coin(n = 0) { tone(988 * 2 ** (Math.min(n, 8) / 12), .07, 'square', .1); tone(1319 * 2 ** (Math.min(n, 8) / 12), .2, 'square', .1, 1, .06); }, jump() { tone(260, .22, 'sine', .35, 2.2); }, punch(k = 1) { noise(.12, 1100, 120, .9 * k, 'lowpass'); tone(130, .14, 'square', .25 * k, .4); }, whoosh() { noise(.28, 400, 2600, .35); }, laser() { tone(1500, .1, 'sawtooth', .06, .25); }, power() { tone(180, .7, 'sawtooth', .25, 4); noise(.7, 300, 3500, .6); }, pong() { tone(720, .07, 'triangle', .45, .7); noise(.05, 2600, 1200, .5); }, bell() { tone(1320, .9, 'sine', .4); tone(1980, .6, 'sine', .16); }, cheer() { noise(1.3, 900, 1500, .35); },
   miss() { tone(210, .3, 'sawtooth', .13, .6); }, pad(n) { tone(523 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][n % 8] / 12), .22, 'sine', .4); }, pass() { run(523, [0, 4, 7], .05, 'triangle', .3); },
 };
 // Spoken prompts help players who cannot read yet. Only voices stored on this computer are used.
@@ -168,6 +169,11 @@ const SONGS = { // chords are semitones above the root; melody has one entry per
   saves: { bpm: 112, root: 45, chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], tune: '0..0..3.5.3.0...7..7..5.3.5.7.a.' },
   beat: { bpm: 116, root: 53, chords: [[0, 4, 7], [9, 12, 16], [2, 5, 9], [7, 11, 14]], tune: '7.4.7.9.c.9.7.4.5.9.e.c.b.7.b.e.' },
   dance: { bpm: 126, root: 48, chords: [[0, 4, 7], [5, 9, 12], [9, 12, 16], [7, 11, 14]], tune: 'c.c.9.7.9.c...5.9.9.7.5.7.b.e.b.' },
+  dash: { bpm: 138, root: 45, chords: [[0, 3, 7], [5, 8, 12], [10, 14, 17], [7, 11, 14]], tune: 'c.a.7.a.c.f.c...a.7.5.7.b.7.e...' },
+  ko: { bpm: 108, root: 43, chords: [[0, 3, 7], [0, 3, 7], [8, 12, 15], [10, 14, 17]], tune: '0.0.3.0.5.0.3...0.0.7.5.a...8.7.' },
+  rally: { bpm: 118, root: 52, chords: [[0, 4, 7], [5, 9, 12], [2, 5, 9], [7, 11, 14]], tune: '7...9.c...9.7...5.9...e...b...7.' },
+  hero: { bpm: 132, root: 40, chords: [[0, 3, 7], [8, 12, 15], [10, 14, 17], [3, 7, 10]], tune: '0.7.c.7.f.c.7...8.c.f.c.e.a.b.e.' },
+  sky: { bpm: 100, root: 50, chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], tune: '4...7...c.b.7...9...c...e.c.9...', soft: 0 },
   shape: { bpm: 104, root: 48, chords: [[0, 3, 7], [5, 8, 12], [10, 14, 17], [7, 11, 14]], tune: '0.3.7...5.8.7...a.8.5...7.b.e...' },
 };
 const music = {
@@ -265,10 +271,11 @@ function onPoses({ poses, t, ms, mode }) {
     p.vx = old ? (f.x - old.x) * .5 : 0;
     p.vb = { x: old ? lerp(old.x, f.x, .5) : f.x, y: old ? lerp(old.y, f.y, .5) : f.y, sw: old ? lerp(old.sw, f.sw, .08) : f.sw }; p.seen = T;
     if (!recent || !p.joints) p.joints = {};
-    for (const i of USED) { const j = p.joints[i] ||= { fx: new Smooth(p.vb.sw / 100), fy: new Smooth(p.vb.sw / 100), sp: 0 }, [x, y, v, z] = f.q(i), ox = j.x, oy = j.y; j.x = j.fx.next(x, dt); j.y = j.fy.next(y, dt); j.v = v; j.z = lerp(j.z || 0, z, .3); if (ox !== undefined) j.sp = lerp(j.sp, Math.hypot(j.x - ox, j.y - oy) / dt, .35); }
+    for (const i of USED) { const j = p.joints[i] ||= { fx: new Smooth(p.vb.sw / 100), fy: new Smooth(p.vb.sw / 100), sp: 0 }, [x, y, v, z] = f.q(i), ox = j.x, oy = j.y; j.x = j.fx.next(x, dt); j.y = j.fy.next(y, dt); j.v = v; j.rz = z; j.z = lerp(j.z || 0, z, .3); if (ox !== undefined) j.sp = lerp(j.sp, Math.hypot(j.x - ox, j.y - oy) / dt, .35); }
     let e = 0, n = 0; for (const i of [0, 11, 12, 13, 14, 15, 16]) { const j = p.joints[i]; if (j.v > .35) { e += Math.min(12, j.sp / p.vb.sw); n++; } } p.energy = lerp(p.energy || 0, n ? e / n : 0, .4);
     // Arms crossed in an X above the head asks for a pause
     const l = p.joints[15], r = p.joints[16], top = p.joints[0]; p.cross = l.v > .4 && r.v > .4 && l.x > r.x + p.vb.sw * .12 && Math.max(l.y, r.y) < top.y - p.vb.sw * .15 ? p.cross || T : 0;
+    if (p.mv && !recent) p.mv.gap = true; sense(p, t, dt);
     [[15, 19], [16, 20]].forEach(([w, n], i) => {
       if (armOff(i)) return;
       const a = f.q(w), b = f.q(n), known = t - p.hands[i].t < 150; // fast swings blur, so trust a hand we already had
@@ -413,10 +420,10 @@ const P3 = {
     const el = $('people'), gl = this.gl = el && el.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' }); if (!gl || gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) < 70) return;
     const buf = await get(), n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), at = ([o, l]) => new Uint8Array(buf, 4 + n + o, l); this.bones = head.bones;
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }, pr = this.pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 p; attribute vec2 mw; attribute vec4 nb; attribute vec4 cb; attribute vec2 uv; uniform vec4 b[51]; uniform float k; uniform vec4 v; uniform vec3 hs; varying vec3 n, c; varying vec2 t; varying float m, y;
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 p; attribute vec2 mw; attribute vec4 nb; attribute vec4 cb; attribute vec2 uv; uniform vec4 b[51]; uniform float k; uniform vec4 v; uniform vec4 pc; varying vec3 n, c; varying vec2 t; varying float m, y;
       vec3 go(int i, vec4 q) { return vec3(dot(b[i], q), dot(b[i + 1], q), dot(b[i + 2], q)); }
       void main() { vec4 q = vec4(p * k, 1.); int i = int(nb.w * 255. + .5) * 3, j = int(cb.w * 255. + .5) * 3; float w = mw.y; vec3 a = go(i, q) * w + go(j, q) * (1. - w); vec4 z = vec4((nb.xyz - step(.502, nb.xyz) * (256. / 255.)) * (255. / 127.), 0.);
-        n = go(i, z) * w + go(j, z) * (1. - w); c = cb.rgb; t = uv; m = mw.x * 255.; y = a.y; gl_Position = vec4(a.x * v.x - 1., a.y * v.y + 1., -a.z * v.z, 1.); }`));
+        n = go(i, z) * w + go(j, z) * (1. - w); c = cb.rgb; t = uv; m = mw.x * 255.; y = a.y; float g = 1. / max(.25, 1. - a.z * pc.z); a.xy = pc.xy + (a.xy - pc.xy) * g; gl_Position = vec4(a.x * v.x - 1., a.y * v.y + 1., -a.z * v.z, 1.); }`));
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `precision mediump float; varying vec3 n, c; varying vec2 t; varying float m, y; uniform sampler2D face, eye; uniform vec3 shirt; uniform vec4 skin, fade;
       void main() { vec3 N = normalize(n); if (N.z < 0.) N = -N; vec3 L = normalize(vec3(-.45, .62, .68)), base = c; float gloss = .04, pw = 18., wrap = .32;
         if (m < .5) { base *= texture2D(face, t).rgb; } else if (m > 2.5 && m < 3.5) { base *= texture2D(eye, t).rgb; gloss = .5; pw = 60.; } else if (m > 1.5 && m < 2.5) { base *= shirt; vec2 q = (t - .5) * 4.; float r = length(q), a = atan(q.x, q.y), e = abs(mod(a + .6283, 1.2566) - .6283), edge = .62 * cos(.94) / cos(.94 - e * .98 + .02) ; if (t.x > .02 && r < edge * .98) base = mix(base, vec3(.97) * dot(c, vec3(.34)), .94); } else if (m > 3.5 && m < 4.5) { gloss = .22; pw = 26.; }
@@ -425,21 +432,23 @@ const P3 = {
         if (flesh) lit += base * vec3(.16, .04, .02) * (1. - d) * d * 2.; float s = pow(max(dot(N, normalize(L + vec3(0., 0., 1.))), 0.), pw); lit += gloss * s + rim * vec3(.22, .24, .30) * (.4 + .6 * N.y * .5 + .3);
         lit = mix(lit, fade.rgb, fade.a); gl_FragColor = vec4(lit, 1.); }`));
     gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); gl.useProgram(pr);
-    this.u = {}; for (const x of ['b', 'k', 'v', 'face', 'eye', 'shirt', 'skin', 'fade']) this.u[x] = gl.getUniformLocation(pr, x); ['p', 'mw', 'nb', 'cb', 'uv'].forEach((x, i) => { this[x] = gl.getAttribLocation(pr, x); gl.enableVertexAttribArray(this[x]); });
+    this.u = {}; for (const x of ['b', 'k', 'v', 'face', 'eye', 'shirt', 'skin', 'fade', 'pc']) this.u[x] = gl.getUniformLocation(pr, x); ['p', 'mw', 'nb', 'cb', 'uv'].forEach((x, i) => { this[x] = gl.getAttribLocation(pr, x); gl.enableVertexAttribArray(this[x]); });
     const tex = (r, unit) => new Promise((ok, no) => { const im = new Image(), url = URL.createObjectURL(new Blob([at(r)], { type: 'image/jpeg' })); im.onload = () => { const x = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); URL.revokeObjectURL(url); ok(x); }; im.onerror = no; im.src = url; });
     const put = (kind, d) => { const x = gl.createBuffer(); gl.bindBuffer(kind, x); gl.bufferData(kind, d, gl.STATIC_DRAW); return x; };
     for (const q of head.people) this.people.push({ ...q, vb: put(gl.ARRAY_BUFFER, at(q.v)), ib: put(gl.ELEMENT_ARRAY_BUFFER, at(q.i)), n: q.i[1] / 2, low: { vb: put(gl.ARRAY_BUFFER, at(q.low.v)), ib: put(gl.ELEMENT_ARRAY_BUFFER, at(q.low.i)), n: q.low.i[1] / 2, scale: q.low.scale }, tex: await tex(q.face, 0) });
     await tex(head.eye, 1); gl.uniform1i(this.u.face, 0); gl.uniform1i(this.u.eye, 1); gl.enable(gl.DEPTH_TEST); this.gear = Object.fromEntries(Object.entries(GEAR).map(([k, f]) => { const g = solid(f); return [k, { vb: put(gl.ARRAY_BUFFER, g.v), ib: put(gl.ELEMENT_ARRAY_BUFFER, g.i), n: g.i.length }]; }));
-    el.addEventListener('webglcontextlost', () => { this.ready = false; }); this.ready = true; try { snapMenus(); } catch (e) { console.warn(e); }
+    el.addEventListener('webglcontextlost', () => { this.ready = false; }); try { World.init(this); } catch (e) { console.warn('No 3D worlds', e); } this.ready = true; try { snapMenus(); } catch (e) { console.warn(e); }
   },
   add(pose, look, shirt, o) { this.list.push({ pose, look, shirt, o }); },
   flush() {
-    if (!this.ready) return; const gl = this.gl, el = gl.canvas; if (!this.list.length && !this.had) return; this.had = this.list.length > 0;
+    if (!this.ready) return; const gl = this.gl, el = gl.canvas; const world = World.on && !this.fixed; if (!this.list.length && !this.had && !world) return; this.had = this.list.length > 0 || world;
     if (!this.fixed && (el.width !== canvas.width || el.height !== canvas.height)) { el.width = canvas.width; el.height = canvas.height; } gl.viewport(0, 0, el.width, el.height);
-    const bg = this.clear || [0, 0, 0, 0]; gl.clearColor(bg[0] * bg[3], bg[1] * bg[3], bg[2] * bg[3], bg[3]); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniform4f(this.u.v, 2 / W, 2 / H, 1 / 4000, 0);
-    for (const q of this.list) { gl.clear(gl.DEPTH_BUFFER_BIT); const man = this.people[q.look.who % this.people.length], b = solve(q.pose, man, q.o), sk = q.look.tint || [0, 0, 0, 0], f = q.o.alpha ?? 1; gl.uniform3fv(this.u.shirt, rgb(q.shirt)); gl.uniform4fv(this.u.skin, sk); gl.uniform4f(this.u.fade, ...(this.back || [.2, .1, .3]), 1 - f); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, man.tex); const m0 = !this.fixed && (q.pose.sw * S * dpr < 62 || dpr < .55 || this.list.length > 4) ? man.low : man; this.mesh(m0, b, m0.scale);
-      const w = q.look.gear && this.gear[q.look.gear]; if (w) { const h = b.subarray(4 * 12, 5 * 12), e = man.joints, m = place(h, 0, e.eye[1], e.head[2] + .2), all = new Float32Array(204); for (let i = 0; i < 17; i++) all.set(m, i * 12); this.mesh(w, all, 1 / 8000); } }
-    this.list.length = 0;
+    const bg = this.clear || [0, 0, 0, 0]; gl.clearColor(bg[0] * bg[3], bg[1] * bg[3], bg[2] * bg[3], bg[3]); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (world) World.draw(false); gl.uniform4f(this.u.v, 2 / W, 2 / H, 1 / 4000, 0);
+    for (const q of this.list) { gl.clear(gl.DEPTH_BUFFER_BIT); const man = this.people[q.look.who % this.people.length], b = solve(q.pose, man, q.o), sk = q.look.tint || [0, 0, 0, 0], f = q.o.alpha ?? 1; gl.uniform3fv(this.u.shirt, rgb(q.shirt)); gl.uniform4fv(this.u.skin, sk); gl.uniform4f(this.u.fade, ...(world ? World.hue(World.sky.low) : this.back || [.2, .1, .3]), 1 - f); { const a = q.pose.j[11], c = q.pose.j[12]; gl.uniform4f(this.u.pc, (a.x + c.x) / 2, -(a.y + c.y) / 2, q.o.deep ? q.o.deep / q.pose.sw : 0, 0); } gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, man.tex); const m0 = !this.fixed && (q.pose.sw * S * dpr < 62 || dpr < .55 || this.list.length > 4) ? man.low : man; this.mesh(m0, b, m0.scale);
+      const w = q.look.gear && this.gear[q.look.gear]; if (w) { const h = b.subarray(4 * 12, 5 * 12), e = man.joints, m = place(h, 0, e.eye[1], e.head[2] + .2), all = new Float32Array(204); for (let i = 0; i < 17; i++) all.set(m, i * 12); this.mesh(w, all, 1 / 8000); }
+      if (q.o.gloves) for (const [i, k, n] of [[0, 10, -1], [1, 7, 1]]) { const h = b.subarray(k * 12, k * 12 + 12), w = man.joints.wrL, v = man.joints.elL, e = w.map((x, i) => x + (x - v[i]) * .3), m = place(h, e[0] * n, e[1], e[2]), z = q.pose.sw * .3 * (q.o.gloves[i] || 1), all = new Float32Array(204); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) m[r * 4 + c] = r === c ? z : 0; for (let j = 0; j < 17; j++) all.set(m, j * 12); this.mesh(this.gear.glove, all, 1 / 8000); }
+      if (q.o.racket) { const h = b.subarray(84, 96), e = man.joints.wrL, m = place(h, e[0], e[1], e[2]), z = q.pose.sw * 1.5, c = Math.cos(q.o.racket), s = Math.sin(q.o.racket), all = new Float32Array(204); m.set([c * z, -s * z, 0], 0); m.set([s * z, c * z, 0], 4); m.set([0, 0, z], 8); for (let j = 0; j < 17; j++) all.set(m, j * 12); this.mesh(this.gear.bat, all, 1 / 8000); } }
+    this.list.length = 0; if (world && World.list.some(q => q.o.front)) { gl.clear(gl.DEPTH_BUFFER_BIT); World.draw(true); }
   },
   // Small pictures of the players for menus
   photo(w, h, list) {
@@ -464,26 +473,26 @@ function bone(out, i, R, s, from, to, along, stretch = 1) { // scale s, stretche
 }
 const place = (m, x, y, z) => { const o = new Float32Array(m); for (let r = 0; r < 3; r++) o[r * 4 + 3] += m[r * 4] * x + m[r * 4 + 1] * y + m[r * 4 + 2] * z; return o; };
 function solve({ sw, j }, man, o) {
-  const out = new Float32Array(204), Q = man.joints, side = (n, s) => { const q = Q[n]; return s > 0 ? q : [-q[0], q[1], q[2]]; }, at = i => j[i] && [j[i].x, -j[i].y, -(j[i].z || 0) * .7], S = sw / (2 * Q.shL[0]) * .97;
+  const away = o.back ? -1 : 1, out = new Float32Array(204), Q = man.joints, side = (n, s) => { const q = Q[n]; return s > 0 ? q : [-q[0], q[1], q[2]]; }, at = i => j[i] && [j[i].x, -j[i].y, -(j[i].z || 0) * .7 * away], S = sw / (2 * Q.shL[0]) * .97;
   // The picture is a mirror: the player's left side is on the left of the screen
   const a = at(11), b = at(12), h1 = at(23), h2 = at(24), top = half(a, b), hip = half(h1, h2), up = unit(sub(top, hip)), level = (p, q, most) => { const d = sub(q, p); d[2] = clamp(d[2], -most, most); return d; };
   const Rc = frame(level(a, b, Math.abs(b[0] - a[0]) * .9), up), Rp = frame(plus(level(h1, h2, Math.abs(h2[0] - h1[0]) * .7), level(a, b, sw * .3), .25), unit(plus([0, 1, 0], up))), c0 = [0, Q.shL[1], Q.shL[2]], p0 = [0, Q.hpL[1], Q.hpL[2]];
   top[2] = hip[2] = 0; bone(out, 2, Rc, S, c0, top); bone(out, 0, Rp, S, p0, hip); for (let i = 0; i < 12; i++) out[12 + i] = (out[i] + out[24 + i]) / 2;
   const limb = (from, to, z, L, lean) => { // keep limbs their true length: whatever is missing on screen points toward or away from the viewer
-    const d = [to[0] - from[0], to[1] - from[1], 0], flat = Math.hypot(d[0], d[1]), deep = Math.sqrt(Math.max(0, L * L - flat * flat)); d[2] = deep * clamp(z / (L * .35) + lean, -1, 1); return plus(from, d); };
+    const d = [to[0] - from[0], to[1] - from[1], 0], flat = Math.hypot(d[0], d[1]), deep = Math.sqrt(Math.max(0, L * L - flat * flat)); d[2] = deep * clamp(z / (L * .35) + lean * away, -1, 1); return plus(from, d); };
   for (const [s, e, w, t, k] of [[-1, 13, 15, 19, 8], [1, 14, 16, 20, 5]]) {
     const n = side('shL', s), m = side('elL', s), q = side('wrL', s), A = plus(top, turn(Rc, sub(n, c0)), S), sj = at(s < 0 ? 11 : 12); A[0] = lerp(A[0], sj[0], .6); A[1] = lerp(A[1], sj[1], .6);
     const L1 = len(sub(m, n)) * S, L2 = len(sub(q, m)) * S, r1 = unit(sub(m, n)), r2 = unit(sub(q, m)), E = at(e) || plus(A, turn(Rc, r1), L1), X = limb(A, E, at(e) ? E[2] - sj[2] : 0, L1, .1), wr = at(w) || plus(X, turn(Rc, r2), L2), Y = limb(X, wr, at(w) && at(e) ? wr[2] - E[2] : 0, L2, .45);
     // hands and arms crossing the body pass in front of it, not through it
-    const over = q => clamp(1.25 - Math.abs(q[0] - (top[0] + hip[0]) / 2) / (sw * .62), 0, 1) * clamp((top[1] + sw * .25 - q[1]) / (sw * .3), 0, 1) * clamp((q[1] - hip[1] + sw * .5) / (sw * .3), 0, 1); Y[2] = Math.max(Y[2], sw * .72 * over(Y)); X[2] = Math.max(X[2], sw * .42 * over(X));
+    const over = q => clamp(1.25 - Math.abs(q[0] - (top[0] + hip[0]) / 2) / (sw * .62), 0, 1) * clamp((top[1] + sw * .25 - q[1]) / (sw * .3), 0, 1) * clamp((q[1] - hip[1] + sw * .5) / (sw * .3), 0, 1); Y[2] = away * Math.max(away * Y[2], sw * .72 * over(Y)); X[2] = away * Math.max(away * X[2], sw * .42 * over(X));
     const d1 = sub(X, A), d2 = sub(Y, X), R1 = times(swing(unit(turn(Rc, r1)), unit(d1)), Rc), R2 = times(swing(unit(turn(R1, r2)), unit(d2)), R1); bone(out, k, R1, S, n, A, r1, len(d1) / L1); bone(out, k + 1, R2, S, m, X, r2, clamp(len(d2) / L2, .3, 2.6)); bone(out, k + 2, R2, S * 1.08, q, Y);
   }
   for (const [s, e, w, k, hh] of [[-1, 25, 27, 14, h1], [1, 26, 28, 11, h2]]) {
-    const n = side('hpL', s), m = side('knL', s), q = side('anL', s), A = plus(hip, turn(Rp, sub(n, p0)), S), L1 = len(sub(m, n)) * S, L2 = len(sub(q, m)) * S, r1 = unit(sub(m, n)), r2 = unit(sub(q, m)), E = at(e) || plus(A, [s * .06, -1, 0], L1), X = limb(A, E, at(e) ? .1 * L1 : 0, L1, .3), F = at(w) || plus(X, [s * .03, -1, 0], L2), Y = limb(X, F, 0, L2, -.3);
+    const n = side('hpL', s), m = side('knL', s), q = side('anL', s), A = plus(hip, turn(Rp, sub(n, p0)), S), L1 = len(sub(m, n)) * S, L2 = len(sub(q, m)) * S, r1 = unit(sub(m, n)), r2 = unit(sub(q, m)), E = at(e) || plus(A, [s * .06, -1, 0], L1), X = limb(A, E, at(e) ? (j[e].z ? E[2] : .1 * L1 * away) : 0, L1, .3), F = at(w) || plus(X, [s * .03, -1, 0], L2), Y = limb(X, F, 0, L2, -.3);
     const d1 = sub(X, A), d2 = sub(Y, X), R1 = times(swing(unit(turn(Rp, r1)), unit(d1)), Rp), R2 = times(swing(unit(turn(R1, r2)), unit(d2)), R1); bone(out, k, R1, S, n, A, r1, clamp(len(d1) / L1, .4, 1.6)); bone(out, k + 1, R2, S, m, X, r2, clamp(len(d2) / L2, .4, 1.6)); bone(out, k + 2, Rp, S, q, Y);
   }
   // head: tilt and turn from the ears and nose, sitting on the neck
-  const e1 = at(7), e2 = at(8), nose = at(0), tilt = e1 && e2 && Math.abs(e2[0] - e1[0]) > sw * .12 ? [e2[0] - e1[0], e2[1] - e1[1], 0] : [1, 0, 0]; if (e1 && e2 && nose) tilt[2] = -clamp((nose[0] - (e1[0] + e2[0]) / 2) / Math.max(sw * .2, Math.abs(e2[0] - e1[0]) * .6), -.9, .9) * Math.hypot(tilt[0], tilt[1]);
+  const e1 = at(7), e2 = at(8), nose = at(0), tilt = e1 && e2 && Math.abs(e2[0] - e1[0]) > sw * .12 ? [e2[0] - e1[0], e2[1] - e1[1], 0] : [away, 0, 0]; if (e1 && e2 && nose) tilt[2] = -clamp((nose[0] - (e1[0] + e2[0]) / 2) / Math.max(sw * .2, Math.abs(e2[0] - e1[0]) * .6), -.9, .9) * Math.hypot(tilt[0], tilt[1]);
   const Rh = frame(tilt, unit(plus(up, [0, 1, 0], .8))), n0 = Q.neck, N = plus(top, turn(Rc, sub(n0, c0)), S), hs = S * 1.05 * (o.head ? o.head * .8 : 1); bone(out, 4, Rh, hs, n0, N); for (let i = 0; i < 12; i++) out[36 + i] = lerp(out[24 + i], out[48 + i], .5);
   return out;
 }
@@ -495,20 +504,174 @@ const GEAR = {
   dino: a => { for (let i = 0; i < 6; i++) { const t = -.5 + i * .5; a.cone([0, Math.cos(t) * 1.22 + .12, Math.sin(-t) * 1.1], [0, Math.cos(t) * 1.95 + .12, Math.sin(-t) * 1.75], .27, i % 2 ? '#ffd21f' : '#ff9a1f'); } },
   space: a => { a.shell([0, .18, .05], 1.62, '#f1f4f9'); a.ring([0, .18, .05], 1.36, .13, '#ff8a1f'); for (const s of [-1, 1]) a.ball([s * 1.58, .1, 0], [.2, .36, .36], '#ff8a1f'); },
   alien: a => { for (const s of [-1, 1]) { a.cone([s * .38, 1.05, .05], [s * .72, 1.95, .1], .08, '#7be04a'); a.ball([s * .73, 2.0, .1], [.2, .2, .2], '#c9ff5c'); } },
+  glove: a => { a.ball([0, 0, 0], [1, .95, 1], '#e02f3f'); a.ball([-.7, .15, .4], [.4, .5, .4], '#c92536'); },
+  bat: a => { a.ring([0, .62, -.86], .34, .05, '#ffd21f'); a.roll([0, -.2, 0], [0, .28, 0], .05, '#2a2433'); for (let i = -3; i <= 3; i++) { const h = Math.sqrt(1 - (i / 4) ** 2) * .32; a.box([i * .08, .62, 0], [.008, h, .008], '#ffffff'); a.box([0, .62 + i * .08, 0], [h, .008, .008], '#ffffff'); } },
   crown: a => { a.tube([0, 1.0, 0], 1.0, .34, '#ffc928'); for (let i = 0; i < 9; i++) { const t = i * TAU / 9; a.cone([Math.sin(t) * .98, 1.3, Math.cos(t) * .98], [Math.sin(t) * 1.05, 1.78, Math.cos(t) * 1.05], .22, '#ffc928'); a.ball([Math.sin(t) * 1.06, 1.8, Math.cos(t) * 1.06], [.09, .09, .09], i % 2 ? '#ff4f79' : '#35c9ff'); } },
 };
 function solid(make) {
   const P = [], N = [], C = [], I = [], grid = (nu, nv, f, col) => { const o = P.length, c = [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)); for (let i = 0; i <= nu; i++) for (let k = 0; k <= nv; k++) { const [p, n] = f(i / nu, k / nv); P.push(p); N.push(unit(n)); C.push(c); } for (let i = 0; i < nu; i++) for (let k = 0; k < nv; k++) { const a = o + i * (nv + 1) + k; I.push(a, a + nv + 1, a + 1, a + 1, a + nv + 1, a + nv + 2); } };
   const api = {
-    ball: (c, r, col, lean = 0) => grid(18, 12, (u, v) => { const a = u * TAU, b = v * Math.PI, d = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)], x = d[0] * r[0], y = d[1] * r[1], co = Math.cos(lean), si = Math.sin(lean); return [[c[0] + x * co - y * si, c[1] + x * si + y * co, c[2] + d[2] * r[2]], [d[0] / r[0], d[1] / r[1], d[2] / r[2]]]; }, col),
+    ball: (c, r, col, lean = 0, fine = 1) => grid(18 * fine, 12 * fine, (u, v) => { const a = u * TAU, b = v * Math.PI, d = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)], x = d[0] * r[0], y = d[1] * r[1], co = Math.cos(lean), si = Math.sin(lean); return [[c[0] + x * co - y * si, c[1] + x * si + y * co, c[2] + d[2] * r[2]], [d[0] / r[0], d[1] / r[1], d[2] / r[2]]]; }, col),
     cone: (a, b, r, col) => { const d = unit(sub(b, a)), x = unit(cross(d, Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), y = cross(d, x); grid(14, 4, (u, v) => { const t = u * TAU, n = plus([x[0] * Math.cos(t), x[1] * Math.cos(t), x[2] * Math.cos(t)], y, Math.sin(t)); return [plus(plus(a, sub(b, a), v), n, r * (1 - v * .94)), plus(n, d, .3)]; }, col); },
+    lump: (c, r, col) => grid(9, 6, (u, v) => { const a = u * TAU, b = v * Math.PI, d = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)]; return [[c[0] + d[0] * r[0], c[1] + d[1] * r[1], c[2] + d[2] * r[2]], [d[0] / r[0], d[1] / r[1], d[2] / r[2]]]; }, col),
+    roll: (a, b, r, col) => { const d = unit(sub(b, a)), x = unit(cross(d, Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), y = cross(d, x), n = t => plus([x[0] * Math.cos(t), x[1] * Math.cos(t), x[2] * Math.cos(t)], y, Math.sin(t)); grid(12, 1, (u, v) => [plus(v ? b : a, n(u * TAU), r), n(u * TAU)], col); for (const [e, s] of [[a, -1], [b, 1]]) grid(12, 1, (u, v) => [plus(e, n(u * TAU), r * v), [d[0] * s, d[1] * s, d[2] * s]], col); },
+    disc: (c, r, col) => grid(22, 1, (u, v) => [[c[0] + Math.cos(u * TAU) * r * v, c[1], c[2] + Math.sin(u * TAU) * r * v], [0, 1, 0]], col),
+    fan: (q, col) => grid(1, 1, (u, v) => { const a = u ? 1 : 0, p = v ? (a ? q[2] : q[3]) : (a ? q[1] : q[0]); return [p, [0, 1, .1]]; }, col),
     box: (c, s, col) => { for (const [i, k, m] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]]) for (const z of [-1, 1]) grid(1, 1, (u, v) => { const p = [...c], n = [0, 0, 0]; p[i] += (u * 2 - 1) * s[i]; p[k] += (v * 2 - 1) * s[k]; p[m] += z * s[m]; n[m] = z; return [p, n]; }, col); },
     band: (y, col) => grid(26, 2, (u, v) => { const t = (u - .5) * Math.PI * 1.1; return [[Math.sin(t) * 1.16, Math.cos(t) * 1.24 + .04 + (y - 1.06), -.05 + (v - .5) * .16], [Math.sin(t), Math.cos(t), 0]]; }, col),
     tube: (c, r, h, col) => grid(30, 1, (u, v) => [[c[0] + Math.sin(u * TAU) * r, c[1] + v * h, c[2] + Math.cos(u * TAU) * r], [Math.sin(u * TAU), .1, Math.cos(u * TAU)]], col),
     ring: (c, r, w, col) => grid(36, 8, (u, v) => { const a = u * TAU, b = v * TAU, d = [Math.cos(a), Math.sin(a), 0]; return [[c[0] + d[0] * (r + w * Math.cos(b)), c[1] + d[1] * (r + w * Math.cos(b)), c[2] + .86 + w * Math.sin(b)], [d[0] * Math.cos(b), d[1] * Math.cos(b), Math.sin(b)]]; }, col),
     shell: (c, r, col) => grid(30, 18, (u, v) => { const a = u * TAU, b = 1.0 + v * (Math.PI - 1.0), d = [Math.cos(a) * Math.sin(b), Math.sin(a) * Math.sin(b), Math.cos(b)]; return [plus(c, d, r), d]; }, col),
   };
-  make(api); const v = new ArrayBuffer(P.length * 20), d = new DataView(v); P.forEach((p, i) => { const o = i * 20; for (let k = 0; k < 3; k++) { d.setInt16(o + k * 2, p[k] * 8000, true); d.setInt8(o + 8 + k, N[i][k] * 127); d.setUint8(o + 12 + k, C[i][k]); } d.setUint8(o + 6, 5); d.setUint8(o + 7, 255); d.setUint8(o + 11, 4); d.setUint8(o + 15, 4); }); return { v, i: new Uint16Array(I) };
+  make(api); const v = new ArrayBuffer(P.length * 20), d = new DataView(v); P.forEach((p, i) => { const o = i * 20; for (let k = 0; k < 3; k++) { d.setInt16(o + k * 2, clamp(p[k] * 8000, -32767, 32767), true); d.setInt8(o + 8 + k, N[i][k] * 127); d.setUint8(o + 12 + k, C[i][k]); } d.setUint8(o + 6, 5); d.setUint8(o + 7, 255); d.setUint8(o + 11, 4); d.setUint8(o + 15, 4); }); return { v, i: new Uint16Array(I) };
+}
+
+// ---- 3D worlds. Games place simple solids each frame; the players' bodies are drawn among them by people3d.js ----
+// Distances are in metres: x right, y up, and the camera looks toward -z
+const World = {
+  ready: false, on: false, list: [], mesh: {}, cam: { x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, roll: 0, fov: 58 }, sky: { top: '#3aa0ff', low: '#cfefff', sun: [.4, .5, -.75], glow: '#fff2c0' }, fog: [40, 110], sent: 0,
+  init(P) {
+    const gl = this.gl = P.gl, sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }, pr = this.pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 p; attribute vec4 nb, cb; uniform mat4 vp, m; uniform vec3 s; varying vec3 n, c, w;
+      void main() { vec4 q = m * vec4(p / 8000. * s, 1.); vec3 z = (nb.xyz - step(.502, nb.xyz) * (256. / 255.)) * (255. / 127.); n = mat3(m[0].xyz, m[1].xyz, m[2].xyz) * (z / s); c = cb.rgb; w = q.xyz; gl_Position = vp * q; }`));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `#ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+      #else
+      precision mediump float;
+      #endif
+      varying vec3 n, c, w; uniform vec4 tint, o; uniform vec3 low, top, eye, sun, lit0, glow, alt; uniform vec2 fog;
+      void main() { vec3 d = w - eye; float far = length(d); d /= far;
+        if (o.y > .5 && o.y < 1.5) { vec3 a = mix(low, top, smoothstep(-.02, .6, d.y)); float k = max(dot(d, sun), 0.); gl_FragColor = vec4(a + glow * (pow(k, 350.) * .9 + pow(k, 9.) * .28), 1.); return; }
+        vec3 base = c * tint.rgb;
+        if (o.y > 1.5) { float t = step(.5, fract((w.z + o.z) / o.w)); if (o.y > 2.5) t = abs(t - step(.5, fract(w.x / o.w))); base = mix(base, c * alt, t * (1. - smoothstep(fog.x * .5, fog.y * .8, far))); }
+        vec3 N = normalize(n); float k = clamp((dot(N, lit0) + .35) / 1.35, 0., 1.), rim = pow(1. - abs(dot(N, d)), 3.);
+        vec3 lit = base * (mix(vec3(.36, .36, .46), vec3(.55, .57, .62), N.y * .5 + .5) + vec3(.72, .67, .58) * k) + rim * .12 * low; lit = mix(lit, base, o.x);
+        gl_FragColor = vec4(mix(lit, low, smoothstep(fog.x, fog.y, far)), tint.a); }`));
+    ['p', 'nb', 'cb'].forEach(x => gl.bindAttribLocation(pr, P[x], x)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    this.P = P; this.u = {}; for (const x of ['vp', 'm', 's', 'tint', 'o', 'low', 'top', 'eye', 'sun', 'lit0', 'glow', 'alt', 'fog']) this.u[x] = gl.getUniformLocation(pr, x);
+    for (const [k, f] of Object.entries(SOLIDS)) { const q = solid(f), put = (kind, d) => { const x = gl.createBuffer(); gl.bindBuffer(kind, x); gl.bufferData(kind, d, gl.STATIC_DRAW); return x; }; this.mesh[k] = { vb: put(gl.ARRAY_BUFFER, q.v), ib: put(gl.ELEMENT_ARRAY_BUFFER, q.i), n: q.i.length }; }
+    this.ready = true;
+  },
+  // o: s size (number or [x, y, z]), rx ry rz turns, col tint, a see-through, glow 0 to 1, front (drawn over the players), add (light), nofog
+  put(mesh, x, y, z, o = {}) { this.list.push({ mesh, x, y, z, o }); },
+  shadow(x, z, r, y = .03) { this.put('blob', x, y, z, { s: [r, 1, r], a: .3, glow: 1 }); },
+  look() { // works out the view once per frame; also used to line up flat drawings with the world
+    const c = this.cam, f = this.f = 1 / Math.tan(c.fov * Math.PI / 360), as = W / H, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), cr = Math.cos(c.roll), sr = Math.sin(c.roll);
+    const r = [cy, 0, -sy], u = [sy * sp, cp, cy * sp], b = [sy * cp, -sp, cy * cp], R = [0, 1, 2].map(i => r[i] * cr + u[i] * sr), U = [0, 1, 2].map(i => u[i] * cr - r[i] * sr), e = [c.x, c.y, c.z]; this.R = R; this.U = U; this.B = b;
+    const near = .1, far = 900, A = (far + near) / (near - far), D = 2 * far * near / (near - far), v = [...R, -dot(R, e)], v2 = [...U, -dot(U, e)], v3 = [...b, -dot(b, e)], M = new Float32Array(16);
+    for (let i = 0; i < 4; i++) { M[i * 4] = v[i] * f / as; M[i * 4 + 1] = v2[i] * f; M[i * 4 + 2] = v3[i] * A + (i === 3 ? D : 0); M[i * 4 + 3] = -v3[i]; } this.vp = M;
+  },
+  // Where a spot in the world shows on screen, and how many screen units one metre covers there
+  at(x, y, z) { const c = this.cam, d = [x - c.x, y - c.y, z - c.z], w = -dot(this.B, d), k = this.f * H / 2 / Math.max(.05, w); return { x: W / 2 + dot(this.R, d) * k, y: H / 2 - dot(this.U, d) * k, k, w }; },
+  // The spot in the world seen at a screen position, a given distance ahead
+  from(sx, sy, far) { const c = this.cam, k = this.f * H / 2 / far, a = (sx - W / 2) / k, b = (H / 2 - sy) / k, q = i => a * this.R[i] + b * this.U[i] - far * this.B[i]; return [c.x + q(0), c.y + q(1), c.z + q(2)]; },
+  draw(front) {
+    const gl = this.gl, u = this.u, c = this.cam, s = this.sky, v3 = (k, a) => gl.uniform3f(u[k], a[0], a[1], a[2]), hue = this.hue; gl.useProgram(this.pr); gl.disableVertexAttribArray(this.P.mw); gl.disableVertexAttribArray(this.P.uv);
+    gl.uniformMatrix4fv(u.vp, false, this.vp); v3('low', hue(s.low)); v3('top', hue(s.top)); v3('eye', [c.x, c.y, c.z]); v3('sun', unit(s.sun)); v3('lit0', unit([s.sun[0], s.sun[1], Math.abs(s.sun[2]) * .7])); // light comes from behind the viewer, so nothing important is in shadow
+    v3('glow', hue(s.glow)); gl.uniform2f(u.fog, ...this.fog);
+    const order = this.list.filter(q => !!q.o.front === front); order.sort((a, b) => this.rank(a) - this.rank(b) || (a.o.a !== undefined || a.o.add ? this.away(b) - this.away(a) : a.mesh < b.mesh ? -1 : a.mesh > b.mesh ? 1 : 0)); let was = null, soft = false; const m = new Float32Array(16);
+    if (!front) { gl.depthMask(false); this.one('dome', { x: c.x, y: c.y, z: c.z, o: { s: 200, mode: 1 } }, m); was = 'dome'; gl.depthMask(true); }
+    for (const q of order) {
+      const see = q.o.a !== undefined || q.o.add; if (see !== soft) { soft = see; if (see) { gl.enable(gl.BLEND); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); } }
+      if (see) gl.blendFuncSeparate(gl.SRC_ALPHA, q.o.add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+      this.one(q.mesh, q, m, q.mesh === was); was = q.mesh;
+    }
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.enableVertexAttribArray(this.P.mw); gl.enableVertexAttribArray(this.P.uv); gl.useProgram(this.P.pr);
+  },
+  rank: q => q.o.a !== undefined || q.o.add ? 1 : 0, away(q) { const c = this.cam; return (q.x - c.x) ** 2 + (q.y - c.y) ** 2 + (q.z - c.z) ** 2; },
+  hues: {}, hue(h) { return Array.isArray(h) ? h : World.hues[h] ||= rgb(h); },
+  one(name, { x, y, z, o }, m, same) {
+    const gl = this.gl, u = this.u, q = this.mesh[name], s = o.s ?? 1, cx = Math.cos(o.rx || 0), sx = Math.sin(o.rx || 0), cy = Math.cos(o.ry || 0), sy = Math.sin(o.ry || 0), cz = Math.cos(o.rz || 0), sz = Math.sin(o.rz || 0);
+    if (!same) { gl.bindBuffer(gl.ARRAY_BUFFER, q.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.ib); gl.vertexAttribPointer(this.P.p, 3, gl.SHORT, false, 20, 0); gl.vertexAttribPointer(this.P.nb, 4, gl.UNSIGNED_BYTE, true, 20, 8); gl.vertexAttribPointer(this.P.cb, 4, gl.UNSIGNED_BYTE, true, 20, 12); }
+    // turn about z, then x, then y
+    m[0] = cy * cz + sy * sx * sz; m[1] = cx * sz; m[2] = -sy * cz + cy * sx * sz; m[4] = -cy * sz + sy * sx * cz; m[5] = cx * cz; m[6] = sy * sz + cy * sx * cz; m[8] = sy * cx; m[9] = -sx; m[10] = cy * cx; m[12] = x; m[13] = y; m[14] = z; m[15] = 1;
+    gl.uniformMatrix4fv(u.m, false, m); if (Array.isArray(s)) gl.uniform3f(u.s, s[0], s[1], s[2]); else gl.uniform3f(u.s, s, s, s);
+    const c = o.col ? this.hue(o.col) : [1, 1, 1]; gl.uniform4f(u.tint, c[0], c[1], c[2], o.a ?? 1); gl.uniform4f(u.o, o.glow || 0, o.mode || 0, o.slide || 0, o.every || 1); if (o.alt) gl.uniform3f(u.alt, ...this.hue(o.alt)); gl.drawElements(gl.TRIANGLES, q.n, gl.UNSIGNED_SHORT, 0);
+  },
+};
+// Repeatable "random" number for a whole number, so scenery stays put
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// Everything the worlds are built from, about one metre in size. White parts take the colour given when placed
+const SOLIDS = {
+  dome: a => a.ball([0, 0, 0], [4, 4, 4], '#ffffff'), box: a => a.box([0, 0, 0], [1, 1, 1], '#ffffff'), ball: a => a.ball([0, 0, 0], [1, 1, 1], '#ffffff'), dot: a => a.lump([0, 0, 0], [1, 1, 1], '#ffffff'),
+  globe: a => a.ball([0, 0, 0], [1, 1, 1], '#ffffff', 0, 3),
+  blob: a => a.disc([0, 0, 0], 1, '#0a0614'), plate: a => a.disc([0, 0, 0], 1, '#ffffff'), post: a => a.tube([0, 0, 0], 1, 1, '#ffffff'), spike: a => a.cone([0, 0, 0], [0, 1, 0], 1, '#ffffff'),
+  hoop: a => a.ring([0, 0, -.86], 1, .09, '#ffffff'), thin: a => a.ring([0, 0, -.86], 1, .035, '#ffffff'),
+  palm: a => { for (let i = 0; i < 5; i++) a.tube([.05 * i * i * .4, i * .62, 0], .17 - i * .015, .66, i % 2 ? '#9a6a3c' : '#86592f'); for (let i = 0; i < 8; i++) { const t = i * TAU / 8, c = i % 2 ? '#35a64a' : '#2a8f45'; a.cone([.32, 3.05, 0], [.32 + Math.cos(t) * .95, 3.3, Math.sin(t) * .95], .2, c); a.cone([.32 + Math.cos(t) * .8, 3.3, Math.sin(t) * .8], [.32 + Math.cos(t) * 1.75, 2.55, Math.sin(t) * 1.75], .22, c); } a.lump([.42, 2.95, .15], [.13, .13, .13], '#5d3a1c'); a.lump([.2, 2.93, .1], [.13, .13, .13], '#5d3a1c'); },
+  tree: a => { a.tube([0, 0, 0], .2, 1.4, '#7a4d2a'); a.lump([0, 2.3, 0], [1.1, 1, 1.1], '#3fae4d'); a.lump([.65, 1.8, .3], [.75, .65, .75], '#359c46'); a.lump([-.6, 1.9, -.2], [.8, .7, .8], '#4bbf58'); a.lump([.1, 3, .1], [.7, .6, .7], '#5bcd63'); },
+  fern: a => { for (let i = 0; i < 7; i++) { const t = i * TAU / 7; a.cone([0, 0, 0], [Math.cos(t) * .9, .75, Math.sin(t) * .9], .17, i % 2 ? '#2f9a48' : '#47b85a'); } },
+  pine: a => { a.tube([0, 0, 0], .16, .8, '#6b452a'); [[.6, 1.15], [1.35, .92], [2.05, .68]].forEach(([y, r]) => { a.cone([0, y, 0], [0, y + 1.35, 0], r, '#2f7d5b'); a.cone([0, y + .5, 0], [0, y + 1.42, 0], r * .66, '#f3fbff'); }); },
+  cactus: a => { a.tube([0, 0, 0], .26, 2, '#3f9b57'); a.lump([0, 2, 0], [.26, .24, .26], '#3f9b57'); for (const s of [-1, 1]) { a.lump([s * .45, 1.0 + s * .15, 0], [.36, .16, .17], '#49a862'); a.tube([s * .72, 1.0 + s * .15, 0], .16, .65, '#49a862'); a.lump([s * .72, 1.65 + s * .15, 0], [.16, .16, .16], '#49a862'); } a.lump([0, 2.24, 0], [.12, .08, .12], '#ff6fa8'); },
+  rock: a => { a.lump([0, .42, 0], [.95, .72, .85], '#8b8794'); a.lump([.45, .25, .35], [.5, .42, .45], '#9d99a6'); a.lump([-.5, .3, .25], [.45, .4, .4], '#7a7684'); },
+  log: a => { a.roll([-1, .34, 0], [1, .34, 0], .34, '#8a5a30'); for (const s of [-1, 1]) { a.roll([s * 1.0, .34, 0], [s * 1.03, .34, 0], .3, '#e0b377'); a.roll([s * .62, .34, 0], [s * .66, .34, 0], .37, '#5fae46'); } },
+  gate: a => { for (const s of [-1, 1]) { a.box([s * 1.08, 1.3, 0], [.16, 1.3, .22], '#a8916c'); a.box([s * 1.08, 2.65, 0], [.24, .1, .3], '#8f7855'); } a.box([0, 1.98, 0], [1.02, .42, .18], '#c0392b'); for (let i = -2; i <= 2; i++) a.box([i * .4, 1.98, .19], [.1, .42, .02], '#ffd21f'); a.box([0, 1.53, 0], [1.02, .05, .2], '#7d1f16'); },
+  column: a => { a.box([0, .15, 0], [.5, .15, .5], '#d9c39a'); a.tube([0, .3, 0], .34, 2.4, '#ecd9b3'); a.box([0, 2.8, 0], [.52, .14, .52], '#d9c39a'); },
+  coin: a => { a.ball([0, 0, 0], [.3, .3, .06], '#ffc928'); a.ball([0, 0, 0], [.2, .2, .085], '#fff0a0'); }, gem: a => { a.cone([0, 0, 0], [0, .42, 0], .3, '#ffffff'); a.cone([0, 0, 0], [0, -.42, 0], .3, '#ffffff'); },
+  star: a => { for (let i = 0; i < 5; i++) { const t = i * TAU / 5 + TAU / 4; a.cone([0, 0, 0], [Math.cos(t) * .5, Math.sin(t) * .5, 0], .2, '#ffd21f'); } a.lump([0, 0, 0], [.24, .24, .2], '#fff0a0'); },
+  cloud: a => { a.lump([0, 0, 0], [1.2, .6, .7], '#ffffff'); a.lump([.95, -.1, .1], [.8, .45, .6], '#ffffff'); a.lump([-.95, -.08, 0], [.85, .48, .6], '#ffffff'); a.lump([.3, .4, 0], [.7, .5, .55], '#ffffff'); },
+  storm: a => { a.lump([0, 0, 0], [1.2, .6, .7], '#5a5470'); a.lump([.95, -.1, .1], [.8, .45, .6], '#4c4762'); a.lump([-.95, -.08, 0], [.85, .48, .6], '#4c4762'); a.lump([.3, .4, 0], [.7, .5, .55], '#6a6484'); a.cone([.1, -.4, .2], [-.25, -1.05, .2], .16, '#ffe45c'); a.cone([.05, -.9, .2], [.1, -1.8, .2], .13, '#ffe45c'); },
+  isle: a => { a.lump([0, -.25, 0], [3.4, .9, 3], '#f0d9a0'); a.lump([-.2, .1, 0], [2.6, .9, 2.3], '#57b85c'); a.lump([.5, .8, -.4], [1.5, 1.1, 1.3], '#46a552'); },
+  peak: a => { a.cone([0, 0, 0], [0, 3.6, 0], 2.4, '#7f86a6'); a.cone([0, 2.35, 0], [0, 3.68, 0], .9, '#ffffff'); },
+  wing: a => { for (const s of [-1, 1]) { a.fan([[0, .1, 0], [s * 1.9, .32, .25], [s * 1.55, .02, .75], [0, -.02, .7]], '#ffffff'); a.fan([[s * .2, .13, .02], [s * 1.86, .35, .27], [s * 1.74, .27, .42], [s * .2, .08, .2]], '#ffffff'); } a.lump([0, .08, .3], [.12, .1, .55], '#ffd21f'); },
+  glove: a => { a.ball([0, 0, 0], [1, .95, 1], '#ffffff'); a.ball([-.78, .1, .25], [.38, .55, .4], '#ffffff'); a.tube([0, -1.5, 0], .72, .8, '#f4f4f8'); },
+  racket: a => { a.ring([0, .62, -.86], .34, .045, '#ffffff'); a.roll([0, -.3, 0], [0, .28, 0], .045, '#2a2433'); for (let i = -3; i <= 3; i++) { const h = Math.sqrt(1 - (i / 4) ** 2) * .32; a.box([i * .08, .62, 0], [.006, h, .006], '#ffffff'); a.box([0, .62 + i * .08, 0], [h, .006, .006], '#ffffff'); } },
+  net: a => { for (let i = -20; i <= 20; i++) a.box([i * .1, .45, 0], [.008, .45, .008], '#e8ecf4'); for (let i = 0; i < 6; i++) a.box([0, .1 + i * .14, 0], [2, .008, .008], '#e8ecf4'); a.box([0, .94, 0], [2, .05, .02], '#ffffff'); },
+  crowd: a => { for (let r = 0; r < 4; r++) for (let i = 0; i < 13; i++) { const x = (i - 6) * .6 + (r % 2) * .3, k = Math.floor(hash(r * 31 + i) * 6), y = r * .62; a.box([x, y + .22, -r * .8], [.2, .24, .14], ['#ff4f79', '#ffd21f', '#35c9ff', '#7be04a', '#f97316', '#c77dff'][k]); a.lump([x, y + .62, -r * .8], [.16, .18, .16], ['#f2bd8f', '#8d5a3a', '#d9a077', '#5e3a24'][Math.floor(hash(r * 7 + i * 3) * 4)]); } for (let r = 0; r < 4; r++) a.box([0, r * .62 - .12, -r * .8], [4, .1, .4], '#3b3358'); },
+  drone: a => { a.ball([0, 0, 0], [.62, .46, .62], '#ffffff'); a.ball([0, .02, .42], [.3, .26, .3], '#1c1430'); a.ball([0, .02, .6], [.15, .15, .15], '#ff4f5e'); for (const s of [-1, 1]) { a.cone([s * .5, 0, 0], [s * 1.25, .28, -.1], .2, '#8a86b8'); a.lump([s * 1.2, .26, -.1], [.17, .1, .3], '#4df3ff'); } a.cone([0, .3, -.1], [0, .85, -.25], .12, '#8a86b8'); },
+  brute: a => { a.ball([0, 0, 0], [.95, .8, .8], '#ffffff'); for (const s of [-1, 1]) { a.ball([s * .36, .12, .62], [.2, .24, .2], '#ffe45c'); a.ball([s * .36, .12, .79], [.09, .12, .07], '#1c1430'); a.cone([s * .55, .5, 0], [s * .95, 1.25, .1], .24, '#efe8ff'); a.lump([s * 1.0, -.25, .2], [.36, .36, .36], '#6b5aa8'); } for (let i = -2; i <= 2; i++) a.cone([i * .19, -.22, .7], [i * .19, -.44, .78], .09, '#ffffff'); },
+  boss: a => { a.ball([0, 0, 0], [2.6, .8, 1.9], '#ffffff'); a.ball([0, .62, 0], [1.25, .85, 1.1], '#7be8ff'); a.lump([0, .55, .25], [.5, .6, .5], '#7be04a'); for (const s of [-1, 1]) { a.lump([s * .19, .85, .7], [.11, .15, .08], '#1c1430'); a.cone([s * 2, 0, .2], [s * 3.7, -.8, .9], .45, '#8a86b8'); a.lump([s * 3.6, -.75, .9], [.35, .35, .35], '#ff4f5e'); } for (let i = 0; i < 12; i++) { const t = i * TAU / 12; a.lump([Math.cos(t) * 2.45, -.12, Math.sin(t) * 1.8], [.18, .18, .18], i % 2 ? '#ffd21f' : '#ff4f79'); } a.tube([0, -1.0, 0], .7, .35, '#57508a'); },
+  stars: a => { for (let i = 0; i < 260; i++) { const t = hash(i) * TAU, y = hash(i + 500) * 1.7 - .7, r = Math.sqrt(Math.max(.05, 1 - Math.min(1, y * y))), s = .006 + hash(i + 900) * .011; a.box([Math.cos(t) * r * 3.8, y * 3.8, Math.sin(t) * r * 3.8], [s, s, s], ['#ffffff', '#bfe8ff', '#ffe9b8'][i % 3]); } },
+};
+// ---- Putting a player's body into a world ----
+// Upper body copies the player exactly. The legs are worked out here, because cameras often cannot see feet
+const SWAP = { 11: 12, 12: 11, 13: 14, 14: 13, 15: 16, 16: 15, 23: 24, 24: 23, 25: 26, 26: 25, 27: 28, 28: 27, 7: 8, 8: 7 };
+function inWorld(q, x, y, z, { back = true, phase = null, crouch = 0, tall = 1, tilt = 0, tuck = 0 } = {}) {
+  const a = World.at(x, y, z), k = a.k * tall, sw = k * .43, r = sw / q.sw, m = { x: (q.j[11].x + q.j[12].x) / 2, y: (q.j[11].y + q.j[12].y) / 2 }, top = 1.4 - crouch * .62, hipY = .93 - crouch * .5, lean = clamp((m.x - (q.j[23].x + q.j[24].x) / 2) / q.sw, -.7, .7), ct = Math.cos(tilt), st = Math.sin(tilt), out = { sw, j: {} };
+  const P = (dx, up, zz = 0) => { const X = dx, Y = up * k; return { x: a.x + X * ct + Y * st, y: a.y - Y * ct + X * st, z: zz }; };
+  for (const i of [0, 7, 8, 11, 12, 13, 14, 15, 16, 'head']) { const s = q.j[i]; if (s) { const v = P((s.x - m.x) * r + lean * sw * .8, top - (s.y - m.y) * r / k, (s.z || 0) * r); out.j[i] = v; } }
+  for (const [s, h, kn, f] of [[-1, 23, 25, 27], [1, 24, 26, 28]]) {
+    const w = phase === null ? 0 : Math.sin(phase + (s > 0 ? Math.PI : 0)), lift = phase === null ? 0 : Math.max(0, w) * .36, ft = Math.max(lift, tuck * .5); out.j[h] = P(s * k * .1, hipY); out.j[kn] = P(s * k * (.12 + crouch * .22), Math.min(hipY - .1, .5 + ft * .55 - crouch * .06), -ft * k * .5); out.j[f] = P(s * k * (.12 + crouch * .12), .07 + ft);
+  }
+  if (back) { const j = {}; for (const i in out.j) j[SWAP[i] || i] = out.j[i]; out.j = j; } return out;
+}
+const gauge = (x, y, w, k, col, h = 30) => { g.fillStyle = INK; g.beginPath(); g.roundRect(x - 8, y - 8, w + 16, h + 16, h / 2 + 8); g.fill(); if (k > 0) { g.fillStyle = col; g.beginPath(); g.roundRect(x, y, Math.max(h, w * clamp(k, 0, 1)), h, h / 2); g.fill(); } };
+const mix3 = (a, b, k) => { a = World.hue(a); b = World.hue(b); return [0, 1, 2].map(i => lerp(a[i], b[i], k)); };
+// Draws up to four moves on the ready screen, so nobody has to read instructions
+function coach(list, T) {
+  const n = list.length, gap = Math.min(390, W * .95 / n); list.forEach(([say, f], i) => { const x = W / 2 + (i - (n - 1) / 2) * gap, t = T / 1000, d = f(t), pose = madePose(x, 415, 88, d[0], d[1] || 0, d[2] || 0); if (P3.ready) P3.add(pose, LOOKS[8 + i % 2], ['#e0457b', '#0ea5b7', '#f97316', '#7c3aed'][i % 4], {}); else drawFigure(pose, LOOKS[8 + i % 2], '#e0457b', T); fit(say, 800, 44, '#fff', x, gap - 24); });
+}
+const HANG = [[-.75, 1.35], [.75, 1.35]];
+
+// ---- Reading whole-body moves: leaning, jumping, ducking, running on the spot, punching, shielding ----
+// Sizes are in shoulder widths, so it works the same for tall and small players, near or far. Called for every camera update
+const freshMoves = () => ({ base: null, age: 0, x: 0, y: 0, vy: 0, lean: 0, steer: 0, run: 0, jumped: -1e9, ducked: -1e9, guard: false, cross: false, near: false, handsUp: false, bank: 0, lift: 0, spread: 0, arms: [{}, {}], step: {} });
+function cadence(o, s, th, t) { // counts how often a movement changes direction, per second
+  if (Math.abs(s) > th && Math.sign(s) !== o.side) { if (o.at && t - o.at < 900) o.rate = lerp(o.rate || 0, 1000 / Math.max(70, t - o.at), .45); o.side = Math.sign(s); o.at = t; }
+  if (!o.at || t - o.at > 650) o.rate = (o.rate || 0) * .9; return o.rate || 0;
+}
+function sense(p, t, dt) {
+  const m = p.mv ||= freshMoves(), v = p.vb, J = p.joints, sw = v.sw; if (!J || !J[11] || !J[12]) return;
+  // Where this player normally stands. It follows slowly, so shuffling about does not throw it off
+  const cx = (J[11].x + J[12].x) / 2, cy = (J[11].y + J[12].y) / 2; if (!m.base || m.gap) { m.base = { x: cx, y: cy }; m.age = 0; m.x = m.y = 0; m.gap = false; } m.age += dt; const b = m.base, young = m.age < .6, off = Math.abs(cy - b.y) / sw;
+  b.y += (cy - b.y) * Math.min(1, dt * (young ? 6 : off > .22 ? .14 : .9)); b.x += (cx - b.x) * Math.min(1, dt * (young ? 6 : .05));
+  const y0 = m.y; m.x = (cx - b.x) / sw; m.y = (b.y - cy) / sw; m.vy = lerp(m.vy, (m.y - y0) / dt, .5);
+  const h1 = J[23], h2 = J[24], seen = h1.v > .5 && h2.v > .5; m.lean = lerp(m.lean, seen ? clamp((cx - (h1.x + h2.x) / 2) / sw, -1, 1) : 0, .5); m.steer = clamp(m.x + m.lean * .9, -2, 2);
+  if (m.y > .22 && m.vy > .7) m.jumped = now(); if (m.y < -.36) m.ducked = now();
+  const l = J[15], r = J[16], S = [J[11], J[12]], sure = l.v > .25 && r.v > .25;
+  // Running on the spot shows up in the knees, the arms and the bounce of the shoulders. Use whichever is clearest
+  const knees = J[25].v > .5 && J[26].v > .5 ? cadence(m.step.k ||= {}, (J[25].y - J[26].y) / sw, .13, t) : 0, swingA = sure ? cadence(m.step.a ||= {}, (l.y - r.y) / sw, .22, t) : 0; m.mid = lerp(m.mid ?? cy, cy, Math.min(1, dt * 5));
+  const bob = cadence(m.step.b ||= {}, (cy - m.mid) / sw, .045, t); m.run = lerp(m.run, clamp(Math.max(knees / 3.2, swingA / 3.6, bob / 6.5), 0, 1), .15);
+  const n = J[0], mid = (l.x + r.x) / 2; m.near = sure && Math.hypot(l.x - r.x, l.y - r.y) < sw * .62; m.cross = sure && l.x > r.x + sw * .12 && [l, r].every(w => w.y > cy - sw * .45 && w.y < cy + sw * 1.35);
+  m.guard = sure && [l, r].every(w => w.y < cy + sw * .28 && w.y > n.y - sw * .75 && Math.abs(w.x - n.x) < sw * 1.05); m.handsUp = sure && l.y < n.y - sw * .3 && r.y < n.y - sw * .3;
+  if (sure) { const wide = Math.max(sw * .8, r.x - l.x); m.bank = lerp(m.bank, clamp((r.y - l.y) / wide, -1.2, 1.2), .5); m.lift = lerp(m.lift, clamp((cy - (l.y + r.y) / 2) / sw, -1.6, 1.8), .5); m.spread = (r.x - l.x) / sw; }
+  // Punches: an arm shooting out in any direction, including straight at the camera
+  [l, r].forEach((w, i) => {
+    const a = m.arms[i], s = S[i], q = [(w.x - s.x) / sw, (w.y - s.y) / sw, ((w.rz ?? w.z ?? 0) - (s.rz ?? s.z ?? 0)) / sw * .7]; if (armOff(i) || w.v < .15) { a.q = null; return; } a.z = a.q ? lerp(a.z, q[2], clamp(dt * 17, .5, .9)) : q[2]; q[2] = a.z; if (!a.q || dt > .2) { a.q = q; a.v = [0, 0, 0]; a.ext = a.from = Math.hypot(...q); a.armed = true; return; }
+    a.v = a.v.map((x, k) => lerp(x, clamp((q[k] - a.q[k]) / dt, -30, 30), k === 2 ? .4 : .6)); a.q = q; const ext = Math.hypot(...q), out = (ext - a.ext) / dt; a.ext = ext; a.from = Math.min(ext, a.from + dt * .9); /* how far back the arm was pulled */ const speed = Math.hypot(...a.v); a.speed = speed; a.reach = clamp(-q[2], 0, 2);
+    if (a.armed && speed > [2, 2.3, 2.8][lvl()] && out > 1 && ext - a.from > .27 && !(a.v[1] > 0 && a.v[1] > -a.v[2] * 1.6 && a.v[1] > Math.abs(a.v[0]) * 1.2) /* just lowering the arm */ && now() - (a.hit || -1e9) > 200) { a.armed = false; a.hit = now(); const [vx, vy, vz] = a.v.map(Math.abs), low = q[1] + a.v[1] * .1 > .42; // judge by where the fist is heading
+      if (state === 'play' && !held()) game.punch?.(p, i, { low, up: vy > vx && vy > vz && a.v[1] < 0, side: vx > vy && vx > vz, power: clamp(speed / 9, .5, 1.5) }); }
+    else if (!a.armed && (speed < 1.6 || out < -1) && now() - a.hit > 130) a.armed = true;
+  });
 }
 
 // ---- Cartoon players: drawn from body positions, used on the TV, in demos and in Magic Mirror ----
@@ -566,7 +729,7 @@ function madePose(x, y, sw, [L, R], dx = 0, dy = 0) {
 let photos = null;
 function snapMenus() {
   const one = (hands, look, shirt, sw, y, o = {}) => P3.photo(190, 190, [{ pose: madePose(95, y, sw, hands), look: LOOKS[look], shirt, o }]);
-  photos = { quick: [one([[-.6, -1.55], [.6, -1.55]], 8, '#e0457b', 40, 100), one([[-1.95, 0], [1.95, 0]], 1, '#7c3aed', 40, 72), one([[-1.6, -.9], [1.6, -.9]], 9, '#0ea5b7', 40, 90), one([[-.6, -1.55], [.75, 1.35]], 0, '#e0457b', 40, 100)], mirror: [2, 3, 5, 6, 7, 11].map((l, i) => one([[-1, .5], [1, .5]], l, ['#e0457b', '#7c3aed', '#f97316'][i % 3], 58, 118)) };
+  photos = { dash: [0, 1, 2, 3].map(i => { const s = Math.sin(i * TAU / 4) * .5, m = madePose(95, 62, 34, [[-.75, .55 + s], [.75, .55 - s]]); m.j[27].y -= Math.max(0, s) * 50; m.j[28].y -= Math.max(0, -s) * 50; return P3.photo(190, 190, [{ pose: m, look: LOOKS[0], shirt: COLORS[0], o: {} }]); }), quick: [one([[-.6, -1.55], [.6, -1.55]], 8, '#e0457b', 40, 100), one([[-1.95, 0], [1.95, 0]], 1, '#7c3aed', 40, 72), one([[-1.6, -.9], [1.6, -.9]], 9, '#0ea5b7', 40, 90), one([[-.6, -1.55], [.75, 1.35]], 0, '#e0457b', 40, 100)], mirror: [2, 3, 5, 6, 7, 11].map((l, i) => one([[-1, .5], [1, .5]], l, ['#e0457b', '#7c3aed', '#f97316'][i % 3], 58, 118)) };
 }
 const showPhoto = (list, i) => { const c = list[Math.floor(i) % list.length]; g.drawImage(c, -c.w / 2, -c.h / 2, c.w, c.h); };
 
@@ -964,26 +1127,403 @@ GAMES.push({
 });
 }
 
+// Jungle Dash: run on the spot, step around rocks, jump logs, duck under gates.
+{
+const LANE = 1.75, HALF = 1.25;
+const ZONES = [
+  { name: 'Jungle', top: '#2f9bea', low: '#c9f2d6', land: '#4fa85a', land2: '#459a50', path: '#c99a5b', path2: '#bd8d4f', set: ['palm', 'tree', 'fern', 'tree', 'palm', 'rock'], sun: '#fff2c0' },
+  { name: 'Desert ruins', top: '#4a9be0', low: '#ffe2ad', land: '#eac07a', land2: '#e2b56c', path: '#d8a565', path2: '#cb9756', set: ['cactus', 'column', 'rock', 'cactus', 'column', 'column'], sun: '#ffd27a' },
+  { name: 'Ice peaks', top: '#3c6fd1', low: '#e6f3ff', land: '#eef6ff', land2: '#dfecfb', path: '#9ec6ea', path2: '#8fb9e0', set: ['pine', 'pine', 'rock', 'pine', 'peak', 'pine'], sun: '#ffffff' },
+  { name: 'Sunset beach', top: '#5a3fa8', low: '#ffb08a', land: '#e8b27e', land2: '#dfa672', path: '#b4703f', path2: '#a76436', set: ['palm', 'palm', 'rock', 'fern', 'palm', 'cactus'], sun: '#ffcf8a' },
+];
+const REGION = 260;
+let dist, speed, rows, nextAt, last, effort, stumble, zoneSeen;
+const rule = () => [{ gap: 2.35, v: 8.5, two: .15 }, { gap: 1.75, v: 10.5, two: .45 }, { gap: 1.4, v: 12.5, two: .7 }][lvl()], cx = p => players.length > 1 ? (p.i ? 3.1 : -3.1) : 0, flash2 = p => now() < p.hurt && Math.floor(now() / 90) % 2;
+function add() { // the same course for both players, so races are fair
+  const early = timeLeft > SECONDS - 9, R = rule(), kinds = sitting() ? ['rock', 'coins', 'rock', 'gem', 'rock'] : early ? ['coins', 'rock', 'log', 'gate'] : ['rock', 'log', 'gate', 'rock', 'coins', 'log', 'gate', 'gem', 'arc'];
+  let k; do k = pick(kinds); while (k === last && k !== 'rock'); last = k; const d = nextAt, lane = Math.floor(rnd(-1, 2));
+  if (k === 'rock') { const open = lane, two = Math.random() < R.two; for (const l of [-1, 0, 1]) if (two ? l !== open : l === open) rows.push({ k, d, x: l * LANE }); const safe = two ? open : open === 0 ? pick([-1, 1]) : 0; for (let i = -2; i < 3; i++) rows.push({ k: 'coin', d: d + i * 1.7, x: safe * LANE, y: .9 }); }
+  if (k === 'log') { rows.push({ k, d }); if (Math.random() < .6) for (let i = -1; i < 2; i++) rows.push({ k: 'coin', d: d + i * 1.8, x: 0, y: i ? 1.9 : 2.3, air: 1, wide: 1 }); }
+  if (k === 'gate') rows.push({ k, d });
+  if (k === 'coins') for (let i = 0; i < 8; i++) rows.push({ k: 'coin', d: d + i * 1.7, x: Math.sin(i * .5 + lane) * LANE, y: .9 });
+  if (k === 'arc') for (let i = 0; i < 6; i++) rows.push({ k: 'coin', d: d + i * 1.6, x: (i / 5 * 2 - 1) * LANE * (lane || 1), y: .9 });
+  if (k === 'gem') rows.push({ k, d, x: 0 });
+  nextAt += R.gap / pace() * speed * rnd(.9, 1.15) + (['coins', 'arc'].includes(k) ? 9 : 0);
+}
+const say3 = (p, s, col, size = 70) => { const a = World.at(cx(p) + p.rx, 2.5, 0); pop(a.x, a.y - 30, s, col, size); };
+function crash(p) { p.hurt = now() + 1500; p.chain = 0; p.bumps++; p.score = Math.max(0, p.score - 3); mark(p, false); stumble = players.length > 1 ? .75 : .5; shake = Math.max(shake, .7); sfx.boom(); say3(p, pick(['Oof!', 'Bonk!', 'Crash!']) + ' -3', '#ff9aa5', 84); const a = World.at(cx(p) + p.rx, 1, 0); splash(a.x, a.y, '#ffe45c', 22, 1.3); }
+function clear(p, pts, s) { mark(p, true); p.cleared++; p.chain++; p.best = Math.max(p.best, p.chain); const extra = p.chain % 5 === 0 ? 5 : 0; p.score += pts + extra; if (extra) { sfx.combo(p.chain); say3(p, p.chain + ' in a row! +' + (pts + extra), '#ffe45c', 84); } else { sfx.pass(); say3(p, s + ' +' + pts, COLORS[p.i]); } }
+GAMES.push({
+  id: 'dash', title: 'Jungle Dash', line: 'Run on the spot, jump, duck and step aside', tip: () => 'Run faster to score more', bg: ['#1f7a3a', '#26893f'], tint: '#0b3a1755', stars: [[70, 130, 200], [90, 170, 265], [105, 200, 320]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 75,
+  coach: () => sitting() ? [['Pump your arms', t => { const s = Math.sin(t * 11) * .5; return [[[-.7, .7 + s], [.7, .7 - s]]]; }], ['Lean aside', t => [HANG, Math.sin(t * 3) * .5]], ['Reach for gems', () => [[[-.4, -1.6], HANG[1]]]]] : [['Run on the spot', t => { const s = Math.sin(t * 11) * .5; return [[[-.7, .7 + s], [.7, .7 - s]], 0, -Math.abs(s) * .2]; }], ['Step aside', t => [HANG, Math.sin(t * 3) * .8]], ['Jump the logs', t => [HANG, 0, -Math.max(0, Math.sin(t * 6)) * .6]], ['Duck the gates', t => [HANG, 0, .5 - .5 * Math.cos(t * 4)]]],
+  begin() { dist = 0; speed = 8; rows = []; nextAt = 26; last = ''; effort = .4; stumble = 1; zoneSeen = 0; for (const p of players) Object.assign(p, { rx: 0, jy: 0, jt: 9, hurt: 0, bumps: 0, cleared: 0, coins: 0, legs: 0, fuel: 0, run: 0 }); },
+  update(dt) {
+    const R = rule(), done = 1 - timeLeft / SECONDS; effort = lerp(effort, players.reduce((a, p) => a + (p.mv?.run || 0), 0) / players.length, dt * 2); stumble = Math.min(1, stumble + dt * .45);
+    speed = lerp(speed, R.v * (1 + done * .3) * (.8 + effort * .45) * stumble, Math.min(1, dt * 4)); dist += speed * dt; while (nextAt < dist + 100 && nextAt < dist + (timeLeft - .5) * speed) add(); music.rate = .94 + effort * .14;
+    const z = Math.floor(dist / REGION); if (z !== zoneSeen) { zoneSeen = z; sfx.gold(); fitNote = [ZONES[z % 4].name, 2.2]; }
+    for (const p of players) {
+      const m = p.mv; if (!m) continue; p.rx = lerp(p.rx, clamp(m.steer * 2.1, -1, 1) * (LANE + .35), Math.min(1, dt * 11)); p.legs += dt * (7 + speed * .75) * (m.run > .12 ? 1 : .8);
+      if (p.jt > .8 && now() - m.jumped < 200 && !p.used) { p.jt = 0; p.used = true; sfx.jump(); } if (now() - m.jumped > 260) p.used = false; p.jt += dt; p.jy = p.jt < .8 ? Math.sin(p.jt / .8 * Math.PI) * 1.45 : 0; p.low = now() - m.ducked < 260;
+      p.fuel += speed * dt * (.05 + m.run * .07); const n = Math.floor(p.fuel); if (n) { p.score += n; p.fuel -= n; }
+    }
+    for (const o of rows) {
+      const at = o.d - dist; if (at > 2.2 || at < -2.4) continue; o.who ||= {};
+      for (const p of players) {
+        const q = o.who[p.i] ||= {}, safe = now() < p.hurt; if (q.done || !p.mv) continue; const up = p.jy > .3, near = Math.abs((o.x || 0) - p.rx);
+        if (o.k === 'coin') { if (at < .6 && at > -.9 && (o.wide || near < 1.0 * aid(p)) && (!o.air || up)) { q.done = true; p.coins++; p.score++; p.pit = now() - (p.pitT || 0) < 700 ? p.pit + 1 : 0; p.pitT = now(); sfx.coin(p.pit); const a = World.at(cx(p) + o.x, o.y, 0); splash(a.x, a.y, '#ffe45c', 5, .5); } continue; }
+        if (o.k === 'log' && at < 1.3) q.ok ||= up; if (o.k === 'gate' && at < 1.3) q.ok ||= p.low;
+        if (o.k === 'gem' && at < 1.6) { const n = joint(p, 0); if (n && [15, 16].some(i => { const w = joint(p, i); return w && w.v > .2 && w.y < n.y - reach(p).sw * .3; })) { q.done = true; p.gems = (p.gems || 0) + 1; clear(p, 5, 'Gem!'); } else if (at < -.9) q.done = true; continue; }
+        if (o.k === 'rock') { if (Math.abs(at) < .45 && near < .98 / aid(p) && p.jy < .9) { q.done = true; if (!safe) crash(p); } else if (at < -.6) { q.done = true; if (near < LANE * 1.6) { mark(p, true); p.cleared++; p.score++; } } continue; }
+        if (at < -.55) { q.done = true; if (q.ok) clear(p, 3, o.k === 'log' ? pick(['Jumped it!', 'Up and over!']) : pick(['Ducked it!', 'Smooth!'])); else if (!safe) crash(p); }
+      }
+    }
+    rows = rows.filter(o => o.d > dist - 9); if (fitNote[1] > 0) fitNote[1] -= dt;
+  },
+  scene() {
+    const two = players.length > 1, z = dist / REGION, i = Math.floor(z), k = clamp((z - i - .8) / .2, 0, 1), a = ZONES[i % 4], b = ZONES[(i + 1) % 4], M = n => mix3(a[n], b[n], k), px = two ? 0 : players[0].rx, c = World.cam;
+    Object.assign(c, { x: lerp(c.x, px * .55, .15), y: (two ? 4 : 3.1) + players[0].jy * (two ? 0 : .22), z: two ? 8.2 : 5.6, pitch: -.2, yaw: 0, roll: two ? 0 : lerp(c.roll, -px * .012, .1), fov: 58 + (speed - 9) * .9 });
+    World.sky = { top: M('top'), low: M('low'), sun: [.35, .42, -.8], glow: M('sun') }; World.fog = [38, 105]; World.look();
+    World.put('box', 0, -.12, -60, { s: [160, .1, 80], col: M('land'), alt: M('land2'), mode: 2, slide: -dist, every: 9 });
+    for (const x of two ? [-3.1, 3.1] : [0]) { World.put('box', x, -.09, -60, { s: [2.75, .1, 80], col: M('path'), alt: M('path2'), mode: 2, slide: -dist, every: 4 }); for (const s of [-1, 1]) World.put('box', x + s * 2.8, .02, -60, { s: [.12, .1, 80], col: '#fff6dc', alt: '#e8d5b0', mode: 2, slide: -dist, every: 4 }); }
+    const n0 = Math.floor(dist / 5); for (let n = n0 - 1; n < n0 + 21; n++) for (const s of [-1, 1]) { const h = hash(n * 2 + s), h2 = hash(n * 5 + s * 3), zone = ZONES[Math.floor((n * 5 + hash(n) * 40) / REGION) % 4], kind = zone.set[Math.floor(h * 6)], big = kind === 'peak' ? 3.4 : 1.05 + h2 * .75; World.put(kind, s * ((two ? 8.4 : 5.4) + h2 * 8 + (kind === 'peak' ? 14 : 0)), 0, dist - n * 5 - h * 3, { s: big, ry: h * 6.28 }); }
+    for (let n = 0; n < 5; n++) { const q = hash(Math.floor(n + 40)); World.put('cloud', (n - 2) * 34 + q * 14 - px * 2, 22 + q * 9, -95, { s: 4.5 + q * 3, glow: .5 }); }
+    for (const o of rows) {
+      const at = o.d - dist; if (at > 100) continue; const zz = -at;
+      for (const p of players) {
+        const x = cx(p); if (o.who?.[p.i]?.done && ['coin', 'gem'].includes(o.k)) continue; const front = zz > .8;
+        if (o.k === 'coin') World.put('coin', x + o.x, o.y + Math.sin(stateT * 4 + o.d) * .06, zz, { ry: stateT * 4 + o.d * .3, s: 1.15, front, glow: .25 });
+        else if (o.k === 'log') { World.put('log', x, 0, zz, { s: [2.55, 1.35, 1.35], front }); } else if (o.k === 'gate') World.put('gate', x, 0, zz, { s: [2.5, .98, 1.3], front });
+        else if (o.k === 'gem') { World.put('gem', x, 3 + Math.sin(stateT * 3) * .08, zz, { s: 1.7, ry: stateT * 2.5, col: '#ff5fd2', glow: .35, front }); World.put('ball', x, 3, zz, { s: .95, col: '#ff9ae6', a: .22, glow: 1, front }); }
+        else { World.put('rock', x + o.x, 0, zz, { s: [.95, 1.1, .95], ry: o.d, front }); World.shadow(x + o.x, zz, 1.2, .025); }
+      }
+    }
+    for (const p of players) { const q = poseOf(p); World.shadow(cx(p) + p.rx, 0, .62 - p.jy * .16, .03); if (q && !flash2(p)) drawBody(inWorld(q, cx(p) + p.rx, p.jy, 0, { phase: p.jy > .05 ? null : p.legs, tuck: p.jy > .05 ? 1 : 0, crouch: clamp(p.low ? Math.max(.75, -p.mv.y) : -p.mv.y * .6, 0, 1), tilt: clamp((p.mv.steer * 2.1 * LANE - p.rx) * .16, -.25, .25) }), lookOf(p), COLORS[p.i], 0, { back: true }); }
+  },
+  draw() {
+    this.scene(); const next = rows.find(o => o.d - dist > 0 && o.d - dist < speed * 1.25 && ['log', 'gate', 'gem'].includes(o.k)), two = players.length > 1;
+    if (next) { const k = 1 + Math.sin(stateT * 16) * .04; fit({ log: 'Jump!', gate: 'Duck!', gem: 'Reach up!' }[next.k], 205, 130 * k, { log: '#ffe45c', gate: '#ff9aa5', gem: '#ff9ae6' }[next.k]); } else if (fitNote[1] > 0) fit(fitNote[0], 205, 104, '#fff');
+    for (const p of players) { const w = 300, x = two ? (p.i ? W - w - 45 : 45) : W / 2 - w / 2, r = p.mv?.run || 0; gauge(x, 935, w, r, r > .7 ? '#ff8a1f' : COLORS[p.i]); text(r < .2 ? 'Run!' : r > .7 ? 'Turbo!' : 'Running', x + w / 2, 895, 40, r > .7 ? '#ffe45c' : '#fff'); }
+  },
+  summary: p => `${p.coins} coins, ${p.cleared} obstacles cleared, ${p.bumps} bumps`,
+  icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 92, '#8fe0ff'); g.save(); g.beginPath(); g.arc(0, 0, 92, 0, TAU); g.clip(); g.fillStyle = '#4fa85a'; g.fillRect(-100, 25, 200, 80); g.fillStyle = '#d8a565'; g.beginPath(); g.moveTo(-14, 25); g.lineTo(14, 25); g.lineTo(70, 100); g.lineTo(-70, 100); g.fill(); const h = -Math.max(0, Math.sin(T / 260)) * 26; if (photos) { g.translate(0, h); showPhoto(photos.dash, T / 170); } else drawFigure(madePose(0, -20 + h, 34, [[-.8, .5], [.8, .1]]), LOOKS[0], COLORS[0], T); g.restore(); ring(0, 0, 92, '#fff', 8); g.restore(); },
+  peek: () => rows.map(o => ({ k: o.k, x: o.x || 0, at: o.d - dist, t: (o.d - dist) / speed })).filter(o => o.at > -1),
+});
+let fitNote = ['', 0];
+}
+
+// Knockout: a boxing match. Punch the opening, and block, duck or dodge what comes back.
+{
+const RIVALS = [
+  { name: 'Rusty', look: 2, shirt: '#0ea5b7', hp: 110, moves: ['jab'] }, { name: 'Dino Dan', look: 4, shirt: '#f97316', hp: 140, moves: ['jab', 'hook'] }, { name: 'Captain Cat', look: 3, shirt: '#7c3aed', hp: 170, moves: ['jab', 'hook', 'smash'] },
+  { name: 'Zorg', look: 7, shirt: '#111827', hp: 200, moves: ['jab', 'hook', 'smash', 'hook'] }, { name: 'The Champ', look: 10, shirt: '#b91c1c', hp: 240, moves: ['jab', 'smash', 'hook', 'jab'] },
+];
+const CUE = { jab: ['Block!', '#35e0ff'], hook: ['Duck!', '#ffe45c'], smash: ['Dodge!', '#ff9aa5'] };
+const rule = () => [{ wind: 1.5, rest: [2.2, 3.2], hp: .8 }, { wind: 1.1, rest: [1.5, 2.5], hp: 1 }, { wind: .8, rest: [1, 1.8], hp: 1.15 }][lvl()];
+const px = p => players.length > 1 ? (p.i ? 1.05 : -1.05) : 0, STRIKE = .2;
+function rival(p) { const r = RIVALS[p.beaten % RIVALS.length], more = 1 + Math.floor(p.beaten / RIVALS.length) * .4; p.foe = { ...r, max: r.hp * rule().hp * more, hp: r.hp * rule().hp * more, st: 'enter', t: 0, wait: 2.2, low: false, sw: 1.6, hit: 0, hx: 0, side: 1, combo: 0 }; }
+function strike(p) { // was the player doing the right thing in time?
+  const f = p.foe, ok = f.safe; const a = World.at(px(p), 1.5, 0);
+  if (ok) { mark(p, true); p.dodged++; f.st = 'open'; f.t = 0; f.len = 1.9; p.chain++; p.best = Math.max(p.best, p.chain); p.score += 3; sfx.pass(); pop(a.x, 330, { jab: 'Blocked!', hook: 'Ducked!', smash: 'Dodged!' }[f.move] + ' +3', '#7be04a', 90); }
+  else { mark(p, false); f.st = 'rest'; f.t = 0; f.wait = rnd(...rule().rest); p.taken++; p.chain = 0; p.ouch = 1; p.score = Math.max(0, p.score - 4); shake = Math.max(shake, .9); sfx.boom(); pop(a.x, 420, 'Ouch! -4', '#ff5a66', 100); }
+}
+const defends = (p, move) => { const m = p.mv; return move === 'jab' ? m.guard || oneHand() && m.handsUp : move === 'hook' ? m.y < -.3 || sitting() && m.y < -.16 : Math.abs(m.steer) > (sitting() ? .28 : .42); };
+function pose(p) { // the rival's body for this moment, as hands around the shoulders. depth is toward the player
+  const f = p.foe, T = stateT * 3 + p.i, bob = Math.sin(T) * .05, s = f.side; let L = f.low ? [-.42, .75] : [-.3, -.3], R = f.low ? [.42, .75] : [.3, -.3], zl = .8, zr = .8, dx = Math.sin(T * .5) * .16, dy = .08 + bob, gl = [1, 1];
+  const wind = clamp(f.t / .22, 0, 1), go = f.st === 'strike' ? clamp(f.t / STRIKE, 0, 1) : 0, put = (h, xy, z, big = 1) => { if (h < 0) { L = xy; zl = z; gl[0] = big; } else { R = xy; zr = z; gl[1] = big; } };
+  if (f.st === 'wind' || f.st === 'strike') {
+    const shakeIt = f.st === 'wind' ? Math.sin(stateT * 40) * .04 * wind : 0;
+    if (f.move === 'jab') { put(s, [lerp(s * lerp(.3, 1.15, wind) + shakeIt, 0, go), lerp(lerp(-.3, .15, wind), -.15, go)], lerp(lerp(.8, -.6, wind), 2.3, go), 1.15 + go * 1.2); dx -= s * wind * .15 * (1 - go); }
+    if (f.move === 'hook') { put(s, [lerp(s * lerp(.3, 1.95, wind) + shakeIt, -s * 1.1, go), lerp(-.3, -.35, wind)], lerp(.4, 1.7, Math.sin(go * Math.PI)), 1.2 + Math.sin(go * Math.PI) * 1); dx += s * wind * .25 * (1 - go * 2); }
+    if (f.move === 'smash') { for (const h of [-1, 1]) put(h, [h * lerp(.3, .32, wind) + shakeIt, lerp(lerp(-.3, -1.5, wind), .3, go)], lerp(.4, 2.1, go), 1.2 + go * .9); dy -= wind * .12 * (1 - go); }
+  }
+  if (f.st === 'open') { L = [-.9, 1.1 + Math.sin(T * 3) * .1]; R = [.9, 1.1 - Math.sin(T * 3) * .1]; zl = zr = .1; dx = Math.sin(T * 2.4) * .3; dy = .16; }
+  if (f.st === 'enter') { L = [-.6, -1.5 + Math.sin(T * 4) * .1]; R = [.6, -1.5 - Math.sin(T * 4) * .1]; zl = zr = 0; dy = -Math.abs(Math.sin(T * 2)) * .12; }
+  dx += f.hx * .5; const c = World.at(px(p) + dx * .42, 1.44, -.35 - f.back * .5), sw = c.k * .45, m = madePose(c.x, c.y, sw, [L, R], 0, Math.max(0, dy)); m.j[15].z = -zl * sw / .7; m.j[16].z = -zr * sw / .7; m.j[13].z = m.j[15].z * .35; m.j[14].z = m.j[16].z * .35; m.j.head = m.j[0]; for (const i of [0, 7, 8]) { m.j[i].x += f.hx * sw * .5; m.j[i].y += Math.abs(f.hx) * sw * .12; }
+  if (f.st === 'down') { const k = Math.min(1, f.t * 1.6) ** 2, foot = World.at(px(p), 0, -.4), a = k * 1.45 * f.side; return [bend(m, (x, y) => { const X = x - foot.x, Y = y - foot.y; return [foot.x + X * Math.cos(a) - Y * Math.sin(a), foot.y + X * Math.sin(a) + Y * Math.cos(a) * lerp(1, .55, k)]; }), gl]; } return [m, gl];
+}
+GAMES.push({
+  id: 'ko', title: 'Knockout', line: 'Punch the opening. Block, duck and dodge', tip: () => 'A good defense leaves them wide open!', bg: ['#8f1d2c', '#a32536'], tint: '#3a081055', stars: [[60, 130, 220], [75, 165, 280], [85, 195, 340]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 90,
+  coach: () => [['Punch!', t => { const k = Math.max(0, Math.sin(t * 6)); return [[[-.3 - k * 1.3, -.3], [.3, -.3]]]; }], ['Hands up to block', () => [[[-.28, -.5], [.28, -.5]]]], ['Duck the hooks', t => [[[-.3, -.3], [.3, -.3]], 0, .5 - .5 * Math.cos(t * 4)]], [sitting() ? 'Lean from smashes' : 'Step from smashes', t => [[[-.3, -.3], [.3, -.3]], Math.sin(t * 3) * .8]]],
+  begin() { World.cam.x = 0; for (const p of players) { Object.assign(p, { beaten: 0, dodged: 0, taken: 0, landed: 0, ouch: 0, fist: [{ t: 9 }, { t: 9 }] }); rival(p); } sfx.bell(); },
+  punch(p, i, q) {
+    const f = p.foe; if (!f) return; p.fist[i] = { t: 0, low: q.low }; if (f.st === 'down' || f.st === 'enter') { sfx.whoosh(); return; }
+    const open = f.st === 'open', shut = !open && f.st !== 'wind' && (q.low === f.low), kind = q.up ? 'Uppercut' : q.side ? 'Hook' : 'Jab', a = World.at(px(p), q.low ? 1.1 : 1.62, .1); f.hx = (i ? -1 : 1) * (shut ? .25 : .8) * (q.side ? 1.3 : 1); f.back = shut ? .3 : 1;
+    if (shut) { f.hp -= 1; sfx.punch(.4); if (!f.nagged || now() - f.nagged > 1600) { f.nagged = now(); pop(a.x, 480, f.low ? 'Blocked! Go high' : 'Blocked! Go low', '#cfd6e6', 60); } return; }
+    const n = Math.round((open ? 9 : 5) * (q.up ? 1.3 : 1) * clamp(q.power, .8, 1.3)); f.hp -= n; p.landed++; f.combo = now() - (f.comboT || 0) < 900 ? f.combo + 1 : 1; f.comboT = now(); const pts = (open ? 3 : 2) + (f.combo >= 3 ? 1 : 0); p.score += pts; sfx.punch(open ? 1.2 : 1); splash(a.x + f.hx * -40, a.y, open ? '#ffe45c' : '#fff', open ? 16 : 8, 1.1); shake = Math.max(shake, open ? .28 : .14);
+    pops = pops.filter(q => q.who !== p); pop(a.x + (i ? 210 : -210) * (players.length > 1 ? .55 : 1), 470, f.combo >= 3 ? f.combo + ' hit combo! +' + pts : kind + ' +' + pts, open ? '#ffe45c' : COLORS[p.i], f.combo >= 3 ? 78 : 58); pops[pops.length - 1].who = p; if (f.combo >= 3) sfx.combo(f.combo);
+    if (f.hp <= 0) { f.st = 'down'; f.t = 0; f.side = i ? -1 : 1; p.beaten++; const bonus = 20 + (p.beaten - 1) * 5; p.score += bonus; mark(p, true); sfx.bell(); sfx.cheer(); bigFlash(); pop(a.x, 380, 'Knockout! +' + bonus, '#ffe45c', 130); speak('Knockout!'); }
+  },
+  update(dt) {
+    for (const p of players) {
+      const f = p.foe, m = p.mv; if (!f || !m) continue; f.t += dt; f.hx = lerp(f.hx, 0, Math.min(1, dt * 9)); f.back = lerp(f.back || 0, 0, Math.min(1, dt * 7)); p.ouch = Math.max(0, p.ouch - dt * 1.6); for (const q of p.fist) q.t += dt;
+      if (f.st === 'enter' && f.t > 1.5) { f.st = 'rest'; f.t = 0; f.wait = 2.4; } else if (f.st === 'down' && f.t > 2.3) rival(p);
+      else if (f.st === 'rest') { f.sw -= dt; if (f.sw < 0) { f.low = !f.low; f.sw = rnd(1.1, 2); } if (f.t > f.wait && timeLeft > 2.5) { let pool = f.moves.filter(k => !(k === 'jab' && oneHand() && Math.random() < .5)); f.move = pick(pool); f.side = pick([-1, 1]); f.st = 'wind'; f.t = 0; f.len = rule().wind / pace(); f.safe = false; sfx.whoosh(); } }
+      else if (f.st === 'wind') { if (f.t > f.len) { f.st = 'strike'; f.t = 0; sfx.whoosh(); } if (f.t > f.len - .15 && defends(p, f.move)) f.safe = true; }
+      else if (f.st === 'strike') { if (defends(p, f.move)) f.safe = true; if (f.t > STRIKE + clamp(stats.lag / 1000, .04, .16) + .06) strike(p); }
+      else if (f.st === 'open' && f.t > f.len) { f.st = 'rest'; f.t = 0; f.wait = rnd(...rule().rest); }
+    }
+  },
+  scene() {
+    const two = players.length > 1, m = players[0].mv || {}, c = World.cam; Object.assign(c, { x: lerp(c.x, two ? 0 : clamp(m.steer || 0, -1, 1) * .55, .2), y: lerp(c.y, two ? 1.6 : 1.58 + clamp(m.y || 0, -1, .5) * .42, .25), z: two ? 2.75 : 2.05, pitch: -.07, yaw: 0, roll: two ? 0 : lerp(c.roll, -clamp(m.steer || 0, -1, 1) * .05, .15), fov: 60 });
+    World.sky = { top: '#0c0720', low: '#2a1440', sun: [.2, .8, .55], glow: '#000000' }; World.fog = [9, 34]; World.look();
+    World.put('box', 0, -.1, -1, { s: [4, .1, 4], col: '#d9e2f2', alt: '#cbd6ea', mode: 3, every: 2 }); World.put('plate', 0, .012, -.8, { s: [1.5, 1, 1.5], col: '#e0394c' }); World.put('plate', 0, .02, -.8, { s: [1.3, 1, 1.3], col: '#d9e2f2' });
+    for (const s of [-1, 1]) { World.put('post', s * 3.9, 0, -4.9, { s: [.13, 1.75, .13], col: s < 0 ? '#ff4f5e' : '#35a6ff' }); for (const y of [.65, 1.1, 1.55]) World.put('box', s * 3.9, y, -1, { s: [.035, .035, 3.9], col: '#ffffff' }); }
+    for (const [y, col] of [[.65, '#ff4f5e'], [1.1, '#ffffff'], [1.55, '#35a6ff']]) World.put('box', 0, y, -4.9, { s: [3.9, .04, .04], col });
+    for (let i = -2; i < 3; i++) World.put('crowd', i * 6.2, -.3 + Math.abs(Math.sin(stateT * 3 + i)) * .1, -8.5 - Math.abs(i) * -.4, { s: 1.15, ry: -i * .14, col: '#a99cc8' }); for (const s of [-1, 1]) World.put('crowd', s * 8.2, -.3 + Math.abs(Math.sin(stateT * 3.3 + s)) * .1, -2, { ry: -s * 1.4, s: 1.1, col: '#a99cc8' });
+    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 3.4; World.put('box', x, 5.2, -5, { s: [.8, .1, .3], col: '#fff8dc', glow: 1 }); World.put('spike', x, 5.1, -4.6, { s: [2.1, -5.1, 1.5], col: ['#ffd21f', '#ff4f79', '#35e0ff', '#ffd21f'][i], a: .07 + .03 * Math.sin(stateT * 2 + i), glow: 1, add: true }); }
+    for (const p of players) {
+      const f = p.foe; if (!f) continue; World.shadow(px(p), -.35, .62); const [q, gloves] = pose(p); drawBody(q, LOOKS[f.look], f.shirt, 0, { gloves, deep: .13 });
+      // the player's own gloves, exactly where their hands are, shooting forward on a punch
+      const cxs = reach(p), sx = two ? W * (p.i ? .75 : .25) : W / 2, k = clamp((two ? 95 : 150) / cxs.sw, .5, 1.6);
+      [15, 16].forEach((n, i) => { if (armOff(i)) return; const w = joint(p, n), z = p.fist[i], out = z.t < .26 ? Math.sin(z.t / .26 * Math.PI) : 0; if (!w || w.v < .15) return; const t = World.at(px(p), z.low ? 1.12 : 1.6, .1), side = i ? 1 : -1, x = lerp(sx + side * Math.max(two ? 62 : 95, (w.x - cxs.x) * k * side), t.x + side * 34, out * .85), y = lerp(690 + (w.y - cxs.y) * k * .9, t.y, out * .85), far = lerp(1.05, two ? 2.3 : 1.7, out), v = World.from(x, y, far); World.put('glove', ...v, { s: two ? .1 : .115, rz: clamp((sx - x) / 900, -.6, .6), ry: i ? 0 : Math.PI, rx: -.5 - out * .6, col: COLORS[p.i], front: true }); });
+    }
+  },
+  draw() {
+    this.scene(); const two = players.length > 1;
+    for (const p of players) {
+      const f = p.foe, x = two ? W * (p.i ? .75 : .25) : W / 2, w = two ? 420 : 620; if (!f) continue; gauge(x - w / 2, 172, w, f.hp / f.max, f.hp < f.max * .3 ? '#ff5a66' : '#7be04a', 26); text(f.name, x, 138, 46);
+      if (f.st === 'wind') { const k = f.t / f.len, [s, col] = CUE[f.move]; text(s, x, 285, 125 * (1 + Math.sin(stateT * 18) * .04), col); const a = World.at(px(p), 1.45, 0); ring(a.x, a.y, 90 + (1 - k) * 230, col, 10); }
+      if (f.st === 'open') text('Hit now!', x, 285, 110 + Math.sin(stateT * 20) * 8, '#7be04a'); if (f.st === 'rest' && f.t > .35) text(f.low ? 'Hit the head!' : 'Hit the body!', x, 268, 70, '#ffffff'); if (f.st === 'enter') fit((p.beaten ? 'Next up: ' : 'First up: ') + f.name, 300, 92, '#ffe45c', x, two ? W * .46 : W * .9);
+      if (p.ouch > 0 && !calm) { const q = g.createRadialGradient(x, 500, 200, x, 500, two ? 560 : 1000); q.addColorStop(0, '#ff204000'); q.addColorStop(1, '#ff2040'); g.globalAlpha = p.ouch * .6; g.fillStyle = q; g.fillRect(two ? (p.i ? W / 2 : 0) : 0, 0, two ? W / 2 : W, H); g.globalAlpha = 1; }
+    }
+  },
+  summary: p => `${p.beaten} knocked out, ${p.landed} punches landed, ${p.dodged} dodged`,
+  icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 92, '#ffd21f'); const s = Math.sin(T / 210); for (const [q, z, col] of [[-1, 1 + s * .12, '#e02f3f'], [1, 1 - s * .12, '#c01f30']]) { g.save(); g.translate(q * 38, 6 - z * 6); g.scale(z * q, z); g.strokeStyle = INK; g.lineWidth = 7; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-24, 30, 46, 34, 8); g.fill(); g.stroke(); g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, 38, 42, 0, 0, TAU); g.fill(); g.stroke(); g.beginPath(); g.ellipse(-28, 6, 13, 22, .3, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#ffffff66'; g.beginPath(); g.ellipse(12, -20, 11, 7, .5, 0, TAU); g.fill(); g.restore(); } ring(0, 0, 92, '#fff', 8); g.restore(); },
+  peek: () => players.map(p => p.foe && { st: p.foe.st, move: p.foe.move, low: p.foe.low, left: p.foe.st === 'wind' ? p.foe.len - p.foe.t : 0 }),
+});
+}
+
+// Smash Rally: tennis with a real swing. Timing and the direction of your hand steer the ball.
+{
+const FAR = -12, NETZ = -5.6, GRAV = 9.8;
+const FOES = [{ name: 'Marcus', look: 1, shirt: '#0ea5b7' }, { name: 'Ava', look: 0, shirt: '#e0457b' }, { name: 'Leo', look: 8, shirt: '#7c3aed' }, { name: 'Zoe', look: 9, shirt: '#f97316' }];
+const rule = () => [{ fly: 1.9, win: .36, r: 175, foe: 3.6, reach: 1.15 }, { fly: 1.5, win: .28, r: 145, foe: 5.0, reach: 1.25 }, { fly: 1.2, win: .22, r: 125, foe: 6.2, reach: 1.35 }][lvl()];
+let ball, foe, turnI, rally, rest, longest, trail;
+const lerp3 = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
+function path(b) { // where the ball is now. It bounces once on the way to the player
+  const k = b.t / b.fly, x = lerp(b.a[0], b.b[0], k), z = lerp(b.a[2], b.b[2], k); let y;
+  if (b.bounce && k < 1.25) { const q = .68; if (k < q) { const u = k / q; y = lerp(b.a[1], .12, u) + Math.sin(u * Math.PI) * b.h; } else { const u = (k - q) / (1 - q); y = lerp(.12, b.b[1], u) + Math.sin(Math.min(1, u) * Math.PI) * .35; } }
+  else y = lerp(b.a[1], b.b[1], k) + Math.sin(Math.min(1, k) * Math.PI) * b.h; return [x, Math.max(.12, y), z];
+}
+function toPlayer(from) { // the rival sends the ball to a spot this player can reach
+  turnI = players.length > 1 ? 1 - turnI : 0; const p = players[turnI] || players[0], R = rule(), s = oneHand() ? (save.way === 2 ? -1 : 1) : pick([-1, 1]), high = Math.random() < .22, [sx, sy] = spot(p, s * rnd(.8, 1.65), high ? -1.35 : rnd(-.45, .5), 150);
+  ball = { to: 'you', p, sx, sy, high, a: from, b: World.from(sx, sy, 2.3), t: 0, fly: R.fly * (1 - Math.min(.28, rally * .018)) / pace(), h: 1.5 + rnd(0, .7), bounce: true }; foe.swing = 0; sfx.pong();
+}
+function toFoe(p, vx, power, smash) {
+  const from = path(ball), tx = clamp(vx, -3.6, 3.6); ball = { to: 'foe', p, a: from, b: [tx, 1.1, FAR], t: 0, fly: smash ? .62 : lerp(1.25, .8, clamp(power, 0, 1)), h: smash ? .1 : 1.3 - clamp(power, 0, 1) * .7, bounce: false, smash }; foe.aim = tx + rnd(-.25, .25); foe.late = smash ? .2 : .08;
+}
+const serve = () => { rally = 0; turnI = players.length > 1 ? turnI : 0; toPlayer([foe.x + .5, 1.7, FAR]); };
+GAMES.push({
+  id: 'rally', title: 'Smash Rally', line: 'Swing as the ball reaches your ring', tip: () => 'Swing across to aim. Swing hard to smash!', bg: ['#1d4ed8', '#2a5ce6'], tint: '#0a1e5a55', stars: [[40, 80, 130], [50, 105, 175], [60, 130, 220]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 80,
+  coach: () => [['Wait for the ring', () => [[[-.8, .6], [1.3, .1]]]], ['Swing through it', t => { const s = Math.sin(t * 7); return [[[-.8, .8], [.3 + s * 1.4, -.1 - Math.cos(t * 7) * .3]]]; }], ['Swing down to smash', t => { const k = .5 - .5 * Math.cos(t * 7); return [[[-.8, .8], [.8 - k * .4, -1.6 + k * 2]]]; }]],
+  begin() { World.cam.x = 0; foe = { i: Math.floor(Math.random() * 4), x: 0, swing: 9, legs: 0, aim: 0, late: 0, sad: 0 }; ball = null; turnI = 1; rally = 0; longest = 0; rest = 1; trail = []; for (const p of players) Object.assign(p, { hits: 0, wins: 0, sw2: [9, 9] }); },
+  hand(p, h, x0, y0, x1, y1, fast) {
+    const i = p.hands.indexOf(h); if (!ball || ball.to !== 'you' || ball.p !== p || ball.gone) return; const sw = reach(p).sw, sp = Math.hypot(h.vx, h.vy) / sw; if (!(fast || sp > 2.6)) return;
+    const R = rule(), late = ball.t - ball.fly - clamp(stats.lag / 1000, 0, .12), W2 = R.win * aid(p); if (Math.abs(late) > W2) return;
+    const dx = x1 - x0, dy = y1 - y0, k = clamp(((ball.sx - x0) * dx + (ball.sy - y0) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (Math.hypot(ball.sx - x0 - dx * k, ball.sy - y0 - dy * k) > R.r * aid(p)) return;
+    const power = clamp((sp - 2.5) / 6, 0, 1), smash = ball.high && h.vy > Math.abs(h.vx) * .5 || power > .92, sweet = Math.abs(late) < W2 * .4; rally++; longest = Math.max(longest, rally); p.hits++; p.chain++; p.best = Math.max(p.best, p.chain); p.sw2[i] = 0; mark(p, true);
+    const pts = 1 + (sweet ? 1 : 0) + (smash ? 2 : 0) + Math.min(3, Math.floor(rally / 5)); p.score += pts; sfx.pong(); if (smash) { sfx.punch(1); shake = Math.max(shake, .35); } splash(ball.sx, ball.sy, smash ? '#ff8a1f' : '#d9ff4a', smash ? 24 : 10, 1.1);
+    pop(ball.sx, ball.sy - 90, (smash ? 'Smash!' : sweet ? 'Sweet hit!' : late < 0 ? 'Early' : 'Late') + ' +' + pts, smash ? '#ff8a1f' : sweet ? '#ffe45c' : COLORS[p.i], smash ? 100 : 66); toFoe(p, clamp(h.vx / sw * .55, -3.2, 3.2) + (sweet ? 0 : late * 4), power, smash);
+  },
+  update(dt) {
+    const R = rule(); foe.swing += dt; foe.sad = Math.max(0, foe.sad - dt); for (const p of players) p.sw2 = (p.sw2 || [9, 9]).map(v => v + dt);
+    if (!ball) { rest -= dt; if (rest < 0 && timeLeft > 2) serve(); foe.x = lerp(foe.x, 0, dt * 2); foe.legs += dt * 4; return; }
+    if (!players.includes(ball.p)) { ball = null; rest = .8; return; } ball.t += dt; const at = path(ball); trail.push(at); if (trail.length > 9) trail.shift();
+    if (ball.to === 'you') {
+      const k = ball.t / ball.fly; if (!ball.hop && k > .68) { ball.hop = true; tone(300, .06, 'sine', .3, .6); } foe.x = lerp(foe.x, 0, dt * 1.4); foe.legs += dt * 5;
+      if (ball.t > ball.fly + R.win * 1.2 + .12) { const p = ball.p; mark(p, false); p.chain = 0; sfx.miss(); pop(ball.sx, ball.sy, 'Missed!', '#ff9aa5', 80); ball = null; rest = 1.1; rally = 0; }
+    } else {
+      foe.late -= dt; const go = foe.aim - foe.x; if (foe.late < 0) { const v = R.foe * Math.max(.85, 1.6 - rally * .09) * dt, step = clamp(go, -v, v); foe.x += step; foe.legs += Math.abs(step) * 5 + dt * 2; }
+      if (ball.t >= ball.fly && !ball.past) { if (Math.abs(ball.b[0] - foe.x) < R.reach) toPlayer([ball.b[0], 1.1, FAR]); else { const p = ball.p, n = 6 + Math.min(12, rally); ball.past = true; p.wins++; p.score += n; foe.sad = 1.6; sfx.cheer(); sfx.gold(); fitWin = ['Winner! +' + n, 1.7, COLORS[p.i]]; if (p.wins % 3 === 0) { foe.next = true; } } }
+      if (ball && ball.past && ball.t > ball.fly + .7) { ball = null; rest = 1.1; rally = 0; if (foe.next) { foe.next = false; foe.i = (foe.i + 1) % 4; } }
+    }
+    if (fitWin[1] > 0) fitWin[1] -= dt;
+  },
+  scene() {
+    const c = World.cam, m = players.length > 1 ? 0 : clamp(players[0].mv?.steer || 0, -1, 1); Object.assign(c, { x: lerp(c.x, m * .35, .12), y: 2.15, z: 2.3, pitch: -.075, yaw: 0, roll: 0, fov: 56 });
+    World.sky = { top: '#2a7be6', low: '#cfeaff', sun: [-.4, .6, .5], glow: '#fff2c0' }; World.fog = [45, 120]; World.look();
+    World.put('box', 0, -.13, -10, { s: [60, .1, 50], col: '#2f9e64', alt: '#2b945d', mode: 2, every: 6 }); World.put('box', 0, -.1, -5.6, { s: [5.6, .1, 9], col: '#2b62d9' }); for (const x of [-4.4, 4.4, -3.3, 3.3]) World.put('box', x, .012, -5.6, { s: [.05, .01, 7.9], col: '#ffffff', glow: .4 }); for (const z of [-13.5, -9.6, -1.6, 2.3]) World.put('box', 0, .012, z, { s: [z === -9.6 || z === -1.6 ? 3.3 : 4.4, .01, .05], col: '#ffffff', glow: .4 }); World.put('box', 0, .012, -5.6, { s: [.05, .01, 4], col: '#ffffff', glow: .4 });
+    for (const x of [-2.4, 2.4]) World.put('net', x, 0, NETZ, { s: [1.2, 1, 1] }); for (const s of [-1, 1]) World.put('post', s * 4.85, 0, NETZ, { s: [.07, 1.1, .07], col: '#1f2937' });
+    const yay = foe.sad > 0 ? .3 : .05; for (let i = -2; i < 3; i++) World.put('crowd', i * 6.4, .5 + Math.abs(Math.sin(stateT * 5 + i)) * yay, -18.5, { s: 1.25 }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) World.put('crowd', s * 11, .5 + Math.abs(Math.sin(stateT * 5.5 + i)) * yay, -3 - i * 6, { s: 1.25, ry: -s * Math.PI / 2 }); World.put('box', 0, .35, -17.2, { s: [16, .5, .1], col: '#1e3a8a' }); for (const s of [-1, 1]) World.put('box', s * 9.6, .35, -9, { s: [.1, .5, 14], col: '#1e3a8a' });
+    for (let i = 0; i < 4; i++) World.put('cloud', (i - 1.5) * 30, 19 + hash(i) * 6, -85, { s: 5, glow: .5 });
+    // rival
+    const f = FOES[foe.i], sw = foe.swing, k = sw < .4 ? sw / .4 : 1, L = foe.sad ? [-.5, -.75] : [-.75, .55], R = foe.sad ? [.5, -.75] : k < 1 ? [lerp(1.7, -.4, k), lerp(.2, -.5, k)] : [1.05, .35]; { const body = madePose(0, 0, 100, [L, R]); drawBody(inWorld(body, foe.x, 0, FAR, { back: false, phase: foe.sad ? null : foe.legs, tall: 1.12 }), LOOKS[f.look], f.shirt, 0, { racket: k < 1 ? 1.2 - k * 2.2 : -.5 }); World.shadow(foe.x, FAR, .6); }
+    if (ball) {
+      const b = path(ball), front = b[2] > -10; trail.forEach((q, i) => World.put('dot', ...q, { s: .05 + i * .008, col: ball.smash ? '#ff8a1f' : '#eaff8a', a: i / trail.length * .4, glow: 1, front: true })); World.put('ball', ...b, { s: ball.to === 'you' ? .15 : .17, col: '#d9ff4a', glow: .3, front }); World.shadow(b[0], b[2], .22, .03);
+    }
+    // each player's rackets follow their hands
+    for (const p of players) p.hands.forEach((h, i) => { if (armOff(i) || !fresh(h)) return; const e = joint(p, 13 + i), x = h.rx ?? h.x, y = h.ry ?? h.y, a = e ? Math.atan2(x - e.x, e.y - y) : 0, v = World.from(x, y, 1.9); World.put('racket', ...v, { s: .62, rz: -clamp(a, -1.25, 1.25), rx: -.25, ry: clamp(h.vx / 3000, -.7, .7), col: COLORS[p.i], front: true }); });
+  },
+  draw() {
+    this.scene(); if (ball && ball.to === 'you' && !ball.gone) { const k = clamp(ball.t / ball.fly, 0, 1), col = COLORS[ball.p.i], ready = Math.abs(ball.t - ball.fly) < rule().win * .6; g.globalAlpha = clamp(k * 4, 0, 1); circle(ball.sx, ball.sy, 74, ready ? '#7be04a66' : col + '30'); ring(ball.sx, ball.sy, 74, ready ? '#7be04a' : '#fff', 8); ring(ball.sx, ball.sy, 74 + (1 - k) * 200, col, 10); g.globalAlpha = 1; if (ready) text(ball.high ? 'Smash!' : 'Swing!', ball.sx, ball.sy + 120, 56, '#7be04a'); }
+    if (fitWin[1] > 0) fit(fitWin[0], 230, 140, fitWin[2]); else if (rally >= 3) fit('Rally ' + rally, 200, 76 + Math.min(40, rally * 2), '#ffe45c'); else if (!ball && timeLeft > 3) fit('Get ready. ' + FOES[foe.i].name + ' to serve', 220, 70);
+  },
+  summary: p => `${p.hits} hits, ${p.wins} winners, longest rally ${longest}`,
+  icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 92, '#2b62d9'); g.save(); g.beginPath(); g.arc(0, 0, 92, 0, TAU); g.clip(); g.strokeStyle = '#ffffff90'; g.lineWidth = 5; g.beginPath(); g.moveTo(-100, 40); g.lineTo(100, 40); g.moveTo(0, 40); g.lineTo(0, 100); g.stroke(); g.restore(); const s = Math.sin(T / 330); g.save(); g.translate(-14, 34); g.rotate(.45 + s * .45); g.strokeStyle = INK; g.lineWidth = 20; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 42); g.lineTo(0, 0); g.stroke(); g.fillStyle = '#ffffff30'; g.strokeStyle = '#ffd21f'; g.lineWidth = 11; g.beginPath(); g.ellipse(0, -46, 36, 46, 0, 0, TAU); g.fill(); g.stroke(); g.restore(); circle(46 + s * 12, -30 - Math.abs(s) * 16, 19, '#d9ff4a'); ring(0, 0, 92, '#fff', 8); g.restore(); },
+  drop(p) { if (ball && ball.p === p) { ball = null; rest = .8; } }, peek: () => ball && { ...ball, left: ball.fly - ball.t },
+});
+let fitWin = ['', 0, '#fff'];
+}
+
+// Star Guardian: beams from your hands, a shield from crossed arms, and a power blast you charge by bringing your hands together.
+{
+let side = 1, turnP = 0, fired = 0, foes, bolts, shots, wait, wave, kills, spin, booms, energy, boss, note;
+const rule = () => [{ gap: 1.35, hp: 1, fire: 5.2, orb: 2.6 }, { gap: 1, hp: 1.5, fire: 3.8, orb: 2.1 }, { gap: .78, hp: 2, fire: 2.9, orb: 1.7 }][lvl()];
+const TYPES = { drone: { hp: 2, pts: 1, r: 1.4, v: 9 }, brute: { hp: 6, pts: 3, r: 1.9, v: 5.5 }, rock: { hp: 3, pts: 2, r: 1.5, v: 13 }, boss: { hp: 70, pts: 30, r: 3.6, v: 5 } };
+function spawn(k) { // each invader heads for a spot that one of the players can point at
+  const s = TYPES[k], stop = k === 'boss' ? -19 : k === 'brute' ? -13 : -10 - rnd(0, 4); side = -side; turnP++; const [sx, sy] = spot(players[turnP % players.length], side * rnd(.45, 2.1), rnd(-1.5, .25), 140), v = World.vp ? World.from(sx, sy, -stop) : [side * 4, 2]; if (k === 'boss') { v[0] = 0; v[1] = 3.5; }
+  foes.push({ k, x: v[0] * 2.2 + side * rnd(3, 12), y: v[1] + rnd(0, 8), z: -75, tx: v[0], ty: v[1], stop: k === 'rock' ? 4 : stop, hp: s.hp * rule().hp * (k === 'boss' ? (players.length > 1 ? 1.6 : 1) : 1), max: s.hp * rule().hp * (k === 'boss' ? (players.length > 1 ? 1.6 : 1) : 1), t: rnd(0, 6), fire: rnd(1.5, 3), life: 0, hit: 0, ry: rnd(0, 6) }); }
+function boom(o, size = 1) { booms.push({ x: o.x, y: o.y, z: o.z, t: 0, s: size }); }
+function hurt(o, n, p) {
+  if (o.dead) return; o.hp -= n; o.hit = 1; if (o.hp > 0) return; o.dead = true; const s = TYPES[o.k], a = World.at(o.x, o.y, o.z); kills++; p.kills++; p.chain = now() - (p.chainT || 0) < 1500 ? p.chain + 1 : 1; p.chainT = now(); p.best = Math.max(p.best, p.chain); const pts = s.pts + (p.chain >= 4 ? 1 : 0); p.score += pts; mark(p, true); boom(o, s.r); splash(a.x, a.y, o.k === 'brute' ? '#c77dff' : '#4df3ff', o.k === 'boss' ? 60 : 14, o.k === 'boss' ? 2 : 1);
+  if (o.k === 'boss') { boss = null; sfx.boom(); sfx.cheer(); bigFlash(); shake = 1; for (const q of players) q.score += 15; note = ['Boss destroyed!', 2.4, '#ffe45c']; speak('Boss destroyed!'); wave++; wait = 2; } else { noise(.22, 900, 120, .7, 'lowpass'); if (p.chain >= 4) pops = pops.filter(q => q.who !== p); pop(a.x, a.y, p.chain >= 4 ? p.chain + ' chain! +' + pts : '+' + pts, COLORS[p.i], p.chain >= 4 ? 74 : 54); if (p.chain >= 4) pops[pops.length - 1].who = p; }
+}
+const mids = p => { const [a, b] = p.hands; return { x: ((a.rx ?? a.x) + (b.rx ?? b.x)) / 2, y: ((a.ry ?? a.y) + (b.ry ?? b.y)) / 2 }; };
+GAMES.push({
+  id: 'hero', title: 'Star Guardian', line: 'Point your hands to fire at the invaders', tip: () => oneHand() ? 'Keep your hand on the target!' : 'Hands together: charge. Pull apart: blast!', bg: ['#2a1a6e', '#33207f'], tint: '#0a052a66', stars: [[60, 120, 190], [75, 150, 245], [90, 180, 300]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 90,
+  coach: () => oneHand() ? [['Point to fire', t => { const s = Math.sin(t * 2.5); return [[[-1.2, -.5 + s * .5], [1.2, -.5 - s * .5]]]; }]] : [['Point to fire', t => { const s = Math.sin(t * 2.5); return [[[-1.3, -.5 + s * .5], [1.3, -.5 - s * .5]]]; }], ['Hands together', t => { const s = .1 + Math.sin(t * 25) * .03; return [[[-s, .1], [s, .1]]]; }], ['Pull apart: blast!', t => { const s = .12 + Math.max(0, Math.sin(t * 4)) * 1.6; return [[[-s, -.1], [s, -.1]]]; }], ['Cross arms: shield', () => [[[.4, .2], [-.4, .2]]]]],
+  begin() { foes = []; bolts = []; shots = []; booms = []; wait = .4; wave = 0; kills = 0; spin = fired = 0; boss = null; note = ['Defend the planet!', 2, '#fff']; for (const p of players) Object.assign(p, { kills: 0, charge: 0, blocks: 0, blasts: 0, cool: [0, 0], shield: 0, hurtT: 0 }); },
+  update(dt) {
+    const R = rule(), done = 1 - timeLeft / SECONDS; spin += dt; wait -= dt; if (note[1] > 0) note[1] -= dt;
+    if (!boss && (wave === 0 && done > .42 || wave === 1 && done > .78)) { spawn('boss'); boss = foes[foes.length - 1]; boss.stage = wave; sfx.power(); note = ['Boss incoming!', 2.2, '#ff9aa5']; speak('Boss incoming!'); if (wave === 1) boss.hp = boss.max *= .8; }
+    if (wait < 0 && timeLeft > 3 && foes.length < 9) { const n = 1 + (Math.random() < done ? 1 : 0) + (players.length > 1 ? 1 : 0); for (let i = 0; i < n; i++) spawn(done > .12 && Math.random() < .2 ? 'brute' : done > .06 && Math.random() < .25 ? 'rock' : 'drone'); wait = R.gap * rnd(.9, 1.4) * (boss ? 2.6 : 1) * (1 - done * .25) / pace(); }
+    for (const o of foes) {
+      o.t += dt; o.life += dt; o.hit = Math.max(0, o.hit - dt * 6); const s = TYPES[o.k];
+      if (o.k === 'rock') { o.z += s.v * dt * 1.3; const k = clamp((o.z + 75) / 75, 0, 1); o.x = lerp(o.x, o.tx, dt * .7); o.y = lerp(o.y, o.ty * .6 + .5, dt * .7); if (o.z > -3.5) { o.dead = true; const p = [...players].sort((a, b) => Math.abs(World.at(o.x, o.y, -4).x - reach(a).x) - Math.abs(World.at(o.x, o.y, -4).x - reach(b).x))[0]; this.struck(p, o); } }
+      else { if (o.z < o.stop) o.z += s.v * dt * (o.z < -30 ? 3.6 : 1.6); const w = o.k === 'boss' ? 5 : .9; o.x = lerp(o.x, o.tx + Math.sin(o.t * .9) * w, dt * 1.2); o.y = lerp(o.y, o.ty + Math.sin(o.t * 1.4) * (o.k === 'boss' ? 1 : .5), dt * 1.2);
+        o.fire -= dt; if (o.fire < 0 && o.z > -48 && timeLeft > 3) { o.fire = o.k === 'boss' ? R.fire * .42 : R.fire * rnd(.9, 1.7); if (spin - fired > [4.2, 3.2, 2.2][lvl()] * (o.k === 'boss' ? .7 : 1)) { fired = spin; const p = pick(players); shots.push({ p, a: [o.x, o.y - .2, o.z + 1], t: 0, fly: R.orb / pace(), big: o.k === 'boss', from: o }); tone(300, .35, 'sawtooth', .12, 2); } } }
+    }
+    for (const s of shots) {
+      s.t += dt; if (s.t < s.fly) continue; s.dead = true; const p = players.includes(s.p) ? s.p : players[0];
+      if (now() - p.shield < 320) { p.blocks++; p.score += 2; mark(p, true); sfx.save(); const c = reach(p); splash(c.x, c.y, '#7be8ff', 22, 1.3); pop(c.x, c.y - c.sw * 1.5, 'Reflected! +2', '#7be8ff', 80); if (!s.from.dead) { bolts.push({ p, x: s.a[0], y: 0, z: -5, to: s.from, n: s.big ? 7 : 5, big: true }); } } else this.struck(p, s);
+    }
+    for (const p of players) {
+      const m = p.mv; if (!m) continue; const two = !oneHand() && p.hands.every(fresh); if (m.cross && two) { p.shield = now(); p.charge = Math.max(0, p.charge - dt); }
+      const c0 = reach(p), q0 = mids(p), near = two && m.near && !m.cross && Math.abs(q0.x - c0.x) < c0.sw * .75 && q0.y > c0.y - c0.sw * .35; if (near) { const was = p.charge; p.charge = Math.min(1, p.charge + dt / .95); if (was === 0) sfx.power(); if (was < 1 && p.charge >= 1) sfx.gold(); p.full = p.charge >= .55 ? now() : p.full; }
+      else if (p.charge > .5 && two && m.spread > .75 && now() - (p.full || 0) < 700) { const k = p.charge, c = mids(p); p.charge = 0; p.blasts++; sfx.boom(); sfx.laser(); shake = Math.max(shake, .5); const v = World.from(c.x, c.y, 26); booms.push({ x: v[0], y: v[1], z: v[2], t: 0, s: 4 + k * 3, wave: true, col: COLORS[p.i], a: World.from(c.x, c.y, 3) }); let n = 0; for (const o of foes) { const a = World.at(o.x, o.y, o.z); if (Math.hypot(a.x - c.x, a.y - c.y) < 270 + k * 190 + TYPES[o.k].r * a.k) { n++; hurt(o, 9 * k, p); } } for (const s of shots) if (s.t > .25) s.dead = true; pop(c.x, c.y, n ? 'Power blast!' : 'Blast!', '#ffe45c', 110); }
+      else if (!near) p.charge = Math.max(0, p.charge - dt * (now() - (p.full || 0) < 700 ? .2 : 2));
+      p.hands.forEach((h, i) => { // a raised hand fires steadily at whatever it points to
+        p.cool[i] -= dt; if (armOff(i) || !fresh(h) || near || m.cross || p.cool[i] > 0) return; const c = reach(p); if (h.y > c.y + c.sw * 1.05) return; p.cool[i] = .17; const x = h.rx ?? h.x, y = h.ry ?? h.y; let best = null, far = 1e9;
+        for (const o of foes) { if (o.dead || o.z < -70) continue; const a = World.at(o.x, o.y, o.z), d = Math.hypot(a.x - x, a.y - y) - TYPES[o.k].r * a.k; if (d < 62 * aid(p) && d < far) { far = d; best = o; } }
+        const v = World.from(x, y, 2.6), e = best ? null : World.from(x, y, 60); bolts.push({ p, x: v[0], y: v[1], z: v[2], to: best, e, n: 1 }); if (best) sfx.laser(); });
+    }
+    for (const b of bolts) { const t = b.to ? [b.to.x, b.to.y, b.to.z] : b.e, d = Math.hypot(t[0] - b.x, t[1] - b.y, t[2] - b.z), s = 95 * dt; b.go = [(t[0] - b.x) / d, (t[1] - b.y) / d, (t[2] - b.z) / d]; if (d < s + .6) { b.dead = true; if (b.to && !b.to.dead) { hurt(b.to, b.n, b.p); if (!b.to.dead) booms.push({ x: b.x, y: b.y, z: b.z, t: .5, s: .45 }); } } b.x += b.go[0] * s; b.y += b.go[1] * s; b.z += b.go[2] * s; }
+    for (const b of booms) b.t += dt * (b.wave ? 1.7 : 2.4); foes = foes.filter(o => !o.dead); bolts = bolts.filter(b => !b.dead).slice(-60); shots = shots.filter(s => !s.dead); booms = booms.filter(b => b.t < 1);
+  },
+  struck(p, o) { p.score = Math.max(0, p.score - 3); p.chain = 0; p.hurtT = 1; mark(p, false); shake = Math.max(shake, .9); sfx.boom(); const c = reach(p); pop(c.x, c.y - c.sw, 'Hit! -3', '#ff5a66', 90); splash(c.x, c.y, '#ff8a1f', 20, 1.3); },
+  scene() {
+    const c = World.cam; Object.assign(c, { x: lerp(c.x, (players.length > 1 ? 0 : clamp(players[0].mv?.steer || 0, -1, 1)) * 1.2, .08), y: 1.4, z: 0, pitch: .02, yaw: 0, roll: 0, fov: 60 }); World.sky = { top: '#070318', low: '#2b1458', sun: [.55, .5, .5], glow: '#000000' }; World.fog = [70, 260]; World.look();
+    World.put('stars', c.x, 0, 0, { s: 50, glow: 1, nofog: 1, ry: spin * .012 }); World.put('globe', 38, 24, -150, { s: 21, col: '#ff9d5c', rz: .4 }); World.put('hoop', 38, 24, -150, { s: [34, 34, 6], rx: 1.25, ry: .3, col: '#ffd9a8' }); World.put('ball', -62, 10, -170, { s: 9, col: '#7be8ff' }); World.put('globe', 0, -126, -60, { s: 120, col: '#2f7de0', ry: spin * .004 }); for (let i = 0; i < 7; i++) World.put('cloud', (hash(i + 3) - .5) * 90, -9 - Math.abs(hash(i + 3) - .5) * 26, -70 - hash(i + 30) * 26, { s: [5, 1.2, 3], a: .3, glow: .6 });
+    for (let i = 0; i < 26; i++) { const z = -((i * 7.3 + 400 - spin * 26 % 190) % 190); World.put('dot', (hash(i) - .5) * 70, hash(i + 60) * 34 - 9, z, { s: [.05, .05, 1.2], col: '#cfe8ff', glow: 1 }); }
+    for (const o of foes) { const tint = o.hit > .3 ? '#ffffff' : o.k === 'brute' ? '#a56bff' : o.k === 'boss' ? '#b9a6ff' : o.k === 'rock' ? '#c9a48c' : '#7f8cff'; World.put(o.k, o.x, o.y, o.z, { s: o.k === 'rock' ? 1.7 : 1.6, col: tint, glow: o.hit * .7, rz: o.k === 'rock' ? o.t : Math.sin(o.t * 1.6) * .16, ry: o.k === 'rock' ? o.t * .7 : Math.sin(o.t) * .2, rx: o.k === 'boss' ? .22 : 0 }); }
+    for (const b of bolts) if (b.go) { const col = b.big ? '#7be8ff' : COLORS[b.p.i], ry = Math.atan2(-b.go[0], -b.go[2]), rx = Math.asin(clamp(b.go[1], -1, 1)); World.put('dot', b.x, b.y, b.z, { s: [b.big ? .3 : .09, b.big ? .3 : .09, 1.5], rx, ry, col, glow: 1 }); World.put('dot', b.x, b.y, b.z, { s: [b.big ? .7 : .22, b.big ? .7 : .22, 2], rx, ry, col, glow: 1, a: .35, add: true }); }
+    for (const s of shots) { const k = s.t / s.fly, p = players.includes(s.p) ? s.p : players[0], q = reach(p), e = World.from(q.x, q.y, 3), v = lerp3(s.a, e, k * k * .5 + k * .5), z = s.big ? .7 : .45; World.put('dot', ...v, { s: z, col: '#ff4f5e', glow: 1 }); World.put('dot', ...v, { s: z * (1.6 + Math.sin(stateT * 20) * .2), col: '#ff8a5e', a: .4, add: true, glow: 1 }); }
+    for (const b of booms) { const k = 1 - b.t; if (b.wave) { const v = lerp3(b.a, [b.x, b.y, b.z], Math.min(1, b.t * 1.8)); World.put('ball', ...v, { s: b.s * (.25 + b.t), col: b.col, a: k * .75, add: true, glow: 1 }); World.put('ball', ...v, { s: b.s * (.15 + b.t * .55), col: '#ffffff', a: k * .8, add: true, glow: 1 }); World.put('hoop', ...v, { s: b.s * (.4 + b.t * 1.5), col: '#ffffff', a: k, add: true, glow: 1 }); } else { World.put('dot', b.x, b.y, b.z, { s: b.s * (.5 + b.t * 1.5), col: '#ffb020', a: k * .8, add: true, glow: 1 }); World.put('dot', b.x, b.y, b.z, { s: b.s * (.3 + b.t * .7), col: '#ffffff', a: k * .8, add: true, glow: 1 }); } }
+    // the hero in front, seen from behind, with glowing hands
+    for (const p of players) {
+      const q = poseOf(p), two = players.length > 1; if (q) drawBody(inWorld(q, c.x * .6 + (two ? (p.i ? 1.9 : -1.9) : 0), -1.25 + Math.sin(stateT * 2 + p.i) * .06, -4.3, { tuck: .35, tilt: clamp(p.mv?.steer || 0, -1, 1) * .12 }), lookOf(p), COLORS[p.i], 0, { back: true });
+    }
+  },
+  draw(T) {
+    this.scene();
+    for (const p of players) {
+      const m = p.mv || {}, c = reach(p), hs = p.hands.filter((h, i) => fresh(h) && !armOff(i)), sh = now() - p.shield < 200;
+      if (sh) { g.globalAlpha = .28; circle(c.x, c.y + c.sw * .4, c.sw * 2.1, '#7be8ff'); g.globalAlpha = 1; ring(c.x, c.y + c.sw * .4, c.sw * 2.1, '#dffaff', 12); }
+      else if (p.charge > .02) { const q = mids(p), r = 22 + p.charge * 62 + Math.sin(T / 40) * 6; g.globalAlpha = .35; circle(q.x, q.y, r * 1.7, COLORS[p.i]); g.globalAlpha = .9; circle(q.x, q.y, r, COLORS[p.i]); circle(q.x, q.y, r * .6, '#fff'); g.globalAlpha = 1; if (p.charge >= .99) text('Pull apart!', q.x, q.y - 190, 70, '#ffe45c'); }
+      else for (const h of hs) { const x = h.rx ?? h.x, y = h.ry ?? h.y; ring(x, y, 40, COLORS[p.i], 6); circle(x, y, 13, '#fff'); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + T / 900; g.strokeStyle = COLORS[p.i]; g.lineWidth = 7; g.beginPath(); g.moveTo(x + Math.cos(a) * 34, y + Math.sin(a) * 34); g.lineTo(x + Math.cos(a) * 56, y + Math.sin(a) * 56); g.stroke(); } }
+      if (p.hurtT > 0) { p.hurtT -= .03; if (!calm) { g.globalAlpha = Math.max(0, p.hurtT) * .3; g.fillStyle = '#ff2040'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; } }
+      const s = shots.filter(s => s.p === p).sort((a, b) => (a.fly - a.t) - (b.fly - b.t))[0]; if (s && s.fly - s.t < 1.5 && !sh) { ring(c.x, c.y, 120 + (s.fly - s.t) * 240, '#ff5a66', 9); text(oneHand() ? 'Look out!' : 'Shield!', c.x, clamp(c.y - c.sw * 1.9, 250, 800), 84, '#ff9aa5'); }
+    }
+    if (boss) { gauge(W / 2 - 300, 172, 600, boss.hp / boss.max, '#c77dff', 26); text('Boss', W / 2, 138, 44); } if (note[1] > 0) fit(note[0], 285, 120, note[2]);
+  },
+  summary: p => `${p.kills} invaders stopped, ${p.blasts} power blasts, ${p.blocks} reflected`,
+  icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 92, '#120a38'); for (let i = 0; i < 14; i++) circle((hash(i) - .5) * 150, (hash(i + 9) - .5) * 150, 2.5, '#fff'); const p = 1 + Math.sin(T / 160) * .12; g.globalAlpha = .4; circle(0, 26, 46 * p, '#35e0ff'); g.globalAlpha = 1; circle(0, 26, 28 * p, '#35e0ff'); circle(0, 26, 15 * p, '#fff'); g.strokeStyle = '#35e0ff'; g.lineWidth = 9; g.lineCap = 'round'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 20, 0); g.lineTo(s * 38, -36); g.stroke(); } g.fillStyle = '#a56bff'; g.beginPath(); g.ellipse(0, -48, 42, 15, 0, 0, TAU); g.fill(); g.fillStyle = '#7be8ff'; g.beginPath(); g.arc(0, -54, 19, Math.PI, 0); g.fill(); ring(0, 0, 92, '#fff', 8); g.restore(); },
+  drop(p) { shots = shots.filter(s => s.p !== p); bolts = bolts.filter(b => b.p !== p); }, peek: () => ({ foes: foes.map(o => ({ k: o.k, z: o.z, ...World.at(o.x, o.y, o.z), x3: o.x })), shots: shots.map(s => ({ p: s.p, left: s.fly - s.t })), boss: !!boss }),
+});
+const lerp3 = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
+}
+
+// Sky Riders: your arms are the wings. Tilt to turn, lift to climb.
+{
+const V = [17, 21, 25];
+let dist, speed, rings, gap, n, lastR, boost;
+const rule = () => [{ gap: 34, r: 3.3, turn: 5 }, { gap: 32, r: 2.8, turn: 7 }, { gap: 30, r: 2.4, turn: 9 }][lvl()], X = 13, own = p => players.length > 1 ? (p.i ? 5.6 : -5.6) : 0, side = () => players.length > 1 ? 7 : X; // with two players, each has a line of rings
+function addRing() {
+  const R = rule(), two = players.length > 1, a = { x: clamp(lastR.x + rnd(-1, 1) * R.turn, -side() + 2, side() - 2), y: clamp(lastR.y + rnd(-.6, .6) * R.turn, 5, 16) }; lastR = a; n++; const gold = n % 6 === 0; rings.push({ k: 'ring', d: gap, x: a.x, y: a.y, r: (two ? .92 : 1) * (gold ? R.r * .85 : R.r), gold });
+  if (n > 3 && Math.random() < [.2, .4, .55][lvl()]) { const s = Math.random() < .5 ? -1 : 1; rings.push({ k: 'storm', d: gap + R.gap / 2, x: clamp(a.x + s * rnd(3.5, 6), -side(), side()), y: a.y + rnd(-1.5, 1.5), r: 1.9 }); }
+  else if (Math.random() < .55) for (let i = 1; i < 4; i++) rings.push({ k: 'star', d: gap + i * 7, x: clamp(a.x + Math.sin(i + n) * 2.4, -side(), side()), y: a.y + Math.cos(i + n) * 1.4, r: 1.7 }); gap += R.gap;
+}
+GAMES.push({
+  id: 'sky', title: 'Sky Riders', line: 'Spread your arms and fly through the rings', tip: () => 'Tilt to turn. Arms high to climb, low to dive', bg: ['#0369a1', '#0878b5'], tint: '#04243a55', stars: [[40, 75, 115], [50, 95, 150], [55, 110, 180]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 75,
+  coach: () => oneHand() ? [['Lean to turn', t => [[[-1.5, 0], [1.5, 0]], Math.sin(t * 2) * .5]], ['Hand high: climb', () => [[[-1.2, -1], [1.2, -1]]]], ['Hand low: dive', () => [[[-1.1, .9], [1.1, .9]]]]] : [['Tilt to turn', t => { const s = Math.sin(t * 2) * .7; return [[[-1.7, s], [1.7, -s]]]; }], ['Arms high: climb', () => [[[-1.3, -1.05], [1.3, -1.05]]]], ['Arms low: dive', () => [[[-1.15, .95], [1.15, .95]]]]],
+  begin() { dist = 0; speed = V[lvl()]; rings = []; gap = 48; n = 0; lastR = { x: 0, y: 9 }; boost = 0; Object.assign(World.cam, { x: 0, y: 10 }); for (const p of players) Object.assign(p, { fx: 0, fy: 9, fvx: 0, fvy: 0, through: 0, stars: 0, zap: 0 }); },
+  update(dt) {
+    boost = Math.max(0, boost - dt); speed = lerp(speed, V[lvl()] * pace() * (1 + (1 - timeLeft / SECONDS) * .25) * (boost ? 1.35 : 1), dt * 2); dist += speed * dt; while (gap < dist + 170) addRing();
+    for (const p of players) {
+      const m = p.mv; if (!m) continue; const w = [15, 16].map(i => joint(p, i)), c = reach(p), one = oneHand(), h = w[save.way === 2 ? 0 : 1], bank = one ? clamp(m.steer * 1.4, -1, 1) : clamp(m.bank * 1.35 + m.lean * .5, -1, 1), lift = one && h ? clamp((c.y - h.y) / c.sw, -1.5, 1.5) : m.lift;
+      p.bank = lerp(p.bank || 0, bank, Math.min(1, dt * 12)); p.fvx = lerp(p.fvx, bank * 15, Math.min(1, dt * 5)); p.fvy = lerp(p.fvy, clamp((lift + .05) * 1.5, -1, 1) * 9.5, Math.min(1, dt * 4.5)); if (Math.abs(lift) < .18) p.fvy *= .9; p.zap = Math.max(0, p.zap - dt);
+      p.fx = clamp(p.fx + p.fvx * dt, -side() - 1, side() + 1); p.fy = clamp(p.fy + p.fvy * dt, 2.2, 18); if (p.fy === 2.2 && Math.random() < .3) { const a = World.at(p.fx + own(p), 1, 0); splash(a.x + rnd(-60, 60), a.y, '#e8fbff', 3, .6); }
+    }
+    for (const o of rings) {
+      const at = o.d - dist; if (at > 1 || at < -3) continue; o.who ||= {};
+      for (const p of players) {
+        if (o.who[p.i]) continue; const d = Math.hypot(o.x - p.fx, o.y - p.fy - .2), a = World.at(o.x + own(p), o.y, 0), hit = d < o.r * (o.k === 'storm' ? .85 : aid(p)) + (o.k === 'ring' ? .25 : .5);
+        if (hit) { o.who[p.i] = 'hit'; if (o.k === 'storm') { p.zap = 1; p.chain = 0; p.score = Math.max(0, p.score - 3); shake = Math.max(shake, .7); sfx.boom(); pop(a.x, a.y, 'Zap! -3', '#ff9aa5', 90); } else if (o.k === 'star') { p.stars++; p.score++; sfx.coin(p.stars % 8); } else { mark(p, true); p.through++; p.chain++; p.best = Math.max(p.best, p.chain); const mid = d < o.r * .4, pts = (o.gold ? 5 : 2) + (mid ? 1 : 0) + (p.chain >= 5 ? 1 : 0); p.score += pts; boost = o.gold ? 2.2 : Math.max(boost, .5); o.gold ? sfx.gold() : sfx.pad(p.chain); splash(a.x, a.y, o.gold ? '#ffe45c' : '#fff', 18, 1.5); pop(a.x, a.y - 230, (o.gold ? 'Golden ring!' : mid ? 'Bullseye!' : p.chain >= 5 ? p.chain + ' in a row!' : 'Through!') + ' +' + pts, o.gold ? '#ffe45c' : COLORS[p.i], 70); } }
+        else if (at < -2 && o.k === 'ring') { o.who[p.i] = 'miss'; mark(p, false); if (p.chain >= 5) pop(a.x, a.y, 'Streak lost', '#ff9aa5', 60); p.chain = 0; }
+      }
+    }
+    rings = rings.filter(o => o.d > dist - 12);
+  },
+  scene() {
+    const two = players.length > 1, mx = players.reduce((a, p) => a + p.fx + own(p), 0) / players.length, my = players.reduce((a, p) => a + p.fy, 0) / players.length, wide = two ? Math.abs(players[0].fx - players[1].fx - 11.2) + Math.abs(players[0].fy - players[1].fy) : 0, c = World.cam; Object.assign(c, { x: lerp(c.x, mx * .9, .12), y: lerp(c.y, my * .92 + 1.7, .12), z: lerp(c.z, 7.2 + (two ? 2 : 0) + wide * .3 + (two ? 2 : 0), .1), pitch: -.1, yaw: 0, roll: two ? 0 : lerp(c.roll, -(players[0].bank || 0) * .16, .1), fov: 60 + clamp(speed - 20, 0, 12) * .9 });
+    const e = clamp(1 - timeLeft / SECONDS, 0, 1); World.sky = { top: mix3('#1f86ea', '#4a3aa8', e * e), low: mix3('#d6f1ff', '#ffb691', e * e), sun: [.25, lerp(.55, .2, e), -.8], glow: mix3('#fff6d0', '#ffce85', e) }; World.fog = [80, 210]; World.look();
+    World.put('box', c.x, -.6, -120, { s: [300, .5, 160], col: mix3('#1c8fd6', '#5a5fc0', e * e), alt: mix3('#2399de', '#6a68c8', e * e), mode: 3, slide: -dist, every: 14 });
+    const n0 = Math.floor(dist / 26); for (let i = n0 - 1; i < n0 + 9; i++) for (const s of [-1, 1]) { const h = hash(i * 3 + s), z = dist - i * 26 - h * 14, x = s * (18 + h * 34), q = 1.5 + hash(i + s * 9) * 1.8; World.put('isle', x, -.2, z, { s: q, ry: h * 6 }); World.put(h > .5 ? 'palm' : 'tree', x + q, q * 1.0, z + .5, { s: 1.6, ry: h * 9 }); World.put(h > .3 ? 'palm' : 'tree', x - q * .9, q * .8, z - .6, { s: 1.5, ry: h * 4 }); if (h > .72) World.put('peak', x + s * 9, -.5, z - 6, { s: 3 + h * 2 }); }
+    for (let i = 0; i < 9; i++) { const h = hash(i + 200), z = -((i * 23 + 2070 - dist * .8 % 207) % 207) + 6; World.put('cloud', (h - .5) * 100 + (h > .5 ? 14 : -14), 15 + hash(i + 77) * 14, z, { s: 2.4 + h * 2, glow: .85 }); }
+    const want = rings.find(o => o.k === 'ring' && o.d > dist + .5);
+    for (const o of rings) { const z = dist - o.d, front = z > .7; if (z < -165) continue; for (const p of players) { const ox = o.x + own(p), got = o.who?.[p.i] === 'hit';
+      if (o.k === 'ring') { const col = got ? '#7be04a' : o.gold ? '#ffd21f' : o === want ? (players.length > 1 ? COLORS[p.i] : '#ff6a3d') : '#ffffff'; World.put('hoop', ox, o.y, z, { s: o.r * (got ? 1.12 : 1), col, glow: .45, front }); if (o === want || o.gold) World.put('hoop', ox, o.y, z, { s: o.r * (1.1 + Math.sin(stateT * 6) * .04), col, a: .4, glow: 1, front }); }
+      else if (o.k === 'star') { if (!got) World.put('star', ox, o.y, z, { s: 1.35, ry: stateT * 3 + o.d, glow: .35, front }); } else World.put('storm', ox, o.y, z, { s: 1.7, front }); } }
+    for (const p of players) {
+      const q = poseOf(p); if (!q) continue; const w = inWorld(q, p.fx + own(p), p.fy - 1.5, 0, { tilt: (p.bank || 0) * .25, tuck: .5, crouch: 0 }); World.put('wing', p.fx + own(p), p.fy + .12, .3, { s: [1.05, 1, 1], rz: -(p.bank || 0) * .75, rx: -clamp(p.fvy, -9, 9) * .03, col: COLORS[p.i], front: true }); if (!(p.zap && Math.floor(now() / 80) % 2)) drawBody(w, lookOf(p), COLORS[p.i], 0, { back: true }); World.put('blob', p.fx + own(p), .02, 0, { s: [1.2, 1, .6], a: .18, glow: 1 });
+      if (boost > 0) for (const s of [-1, 1]) World.put('dot', p.fx + own(p) + s * 1.8, p.fy + .3 - s * (p.bank || 0), 1.6, { s: [.05, .05, 1.8], col: '#ffffff', a: .5, glow: 1, front: true });
+    }
+  },
+  draw() {
+    this.scene(); const o = rings.find(o => o.k === 'ring' && o.d > dist + 1); if (o) for (const p of players) { const dx = o.x - p.fx, dy = o.y - p.fy, a = World.at(p.fx + own(p), p.fy, 0); if (Math.hypot(dx, dy) > o.r * .9 && o.d - dist < 45) { const q = Math.atan2(-dy, dx), x = a.x + Math.cos(q) * 210, y = a.y + Math.sin(q) * 190; g.save(); g.translate(x, y); g.rotate(q); g.fillStyle = COLORS[p.i]; g.strokeStyle = INK; g.lineWidth = 9; g.lineJoin = 'round'; g.beginPath(); g.moveTo(38, 0); g.lineTo(-20, -32); g.lineTo(-6, 0); g.lineTo(-20, 32); g.closePath(); g.stroke(); g.fill(); g.restore(); } }
+    if (stateT < 6) fit(stateT < 3 ? 'Arms out wide!' : 'Follow the arrow to each ring', 200, 84, '#ffe45c');
+  },
+  summary: p => `${p.through} rings, ${p.stars} stars, best streak ${p.best}`,
+  icon(x, y, k, T) { g.save(); g.translate(x, y); g.scale(k, k); circle(0, 0, 92, '#7fd0ff'); g.save(); g.beginPath(); g.arc(0, 0, 92, 0, TAU); g.clip(); for (const [a, b, r] of [[-50, 46, 26], [-20, 52, 30], [60, 60, 34]]) circle(a, b, r, '#ffffffcc'); g.restore(); ring(0, -8, 52, '#ff6a3d', 13); g.rotate(Math.sin(T / 420) * .3); g.fillStyle = '#ffd21f'; g.strokeStyle = INK; g.lineWidth = 6; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, -22); g.lineTo(76, 2); g.lineTo(22, 12); g.lineTo(0, 30); g.lineTo(-22, 12); g.lineTo(-76, 2); g.closePath(); g.stroke(); g.fill(); g.restore(); g.save(); g.translate(x, y); ring(0, 0, 92 * k, '#fff', 8 * k); g.restore(); },
+  peek: () => { const o = rings.find(o => o.k === 'ring' && o.d > dist); return o && { x: o.x, y: o.y, at: o.d - dist }; },
+});
+}
+
 // ---- Screens: hub, setup, join, play, over ----
 // The TV version has no camera picture, so it draws cartoon players instead (see link/tv.js)
 let cartoon = false, drawPeople = () => {}, linkTip = () => '', soundTip = () => '';
 let state = 'home', stateT = 0, game = null, tiles = [], timeLeft = 0, paused = false, lost = false, lastCount = 0, wantPlayers = 1, result = null, party = null, focus = -1, uiT = 0, switchT = 0, behind = [], lostT = 0, session = 0;
 const held = () => paused || lost, missing = () => !useMouse && players.some(p => now() - p.seen > 1500), PEOPLE = ['Auto', '1 player', '2 players'];
-const playable = () => GAMES.filter(q => !(q.needsBody && useMouse)), here = () => useMouse ? 1 : save.people || players.filter(p => now() - p.seen < 1500).length || 1;
+const blocked = q => q.needsBody && useMouse ? 'Needs the camera' : q.needs3D && !(P3.ready && World.ready) ? (stateT < 9 ? 'Getting ready' : 'Needs a newer device') : '';
+let page = 0; // the menu has two pages: big adventures, then quick games
+const playable = () => GAMES.filter(q => !blocked(q)), here = () => useMouse ? 1 : save.people || players.filter(p => now() - p.seen < 1500).length || 1;
 function set(s) { state = s; stateT = uiT = 0; tiles = []; focus = -1; settled = s !== 'play'; for (const p of players) for (const h of p.hands) h.trail = []; }
 const tile = (x, y, w, h, act, face, o = {}) => ({ x, y, w, h, act, face, hold: 0, in: false, ...o });
 const label = (s, size, w, col) => () => fit(typeof s === 'string' ? s : s(), 2, size, col, 0, w - 26);
 function hub() {
   set('hub'); game = null; party = null; lostT = 0; wantPlayers = useMouse ? 1 : 2; players.length = 1; music.start('menu'); music.rate = 1; confetti = [];
-  const w = Math.min(228, W * .225), h = 236, at = i => [W / 2 + (i % 4 - 1.5) * (w + 18), 322 + Math.floor(i / 4) * (h + 20)]; // kept close to the middle so everyone can reach
-  GAMES.forEach((q, i) => { const off = q.needsBody && useMouse; tiles.push(tile(...at(i), w, h, () => join(q), T => {
-    g.globalAlpha = off ? .45 : 1; q.icon(0, -22, .74, T); g.globalAlpha = 1; fit(q.title, 90, 38, '#fff', 0, w - 22); if (off) fit('Needs the camera', 46, 28, '#ffe45c', 0, w - 24);
+  if (useMouse) page = 1; const big = page === 0, cols = big ? 3 : 4, list = GAMES.filter(q => !!q.big === big), all = Math.min(966, W * .9 + 54), w = (all - (cols - 1) * 18) / cols, h = 236, at = i => [W / 2 + (i % cols - (cols - 1) / 2) * (w + 18), 322 + Math.floor(i / cols) * (h + 20)]; // kept close to the middle so everyone can reach
+  const turn = to => () => { page = to; const m = music.song; hub(); music.song = m; };
+  list.forEach((q, i) => tiles.push(tile(...at(i), w, h, () => { if (!blocked(q)) join(q); }, T => {
+    const off = blocked(q); g.globalAlpha = off ? .45 : 1; q.icon(0, -22, .74, T); g.globalAlpha = 1; fit(q.title, 90, 38, '#fff', 0, w - 22); if (off) fit(off, 46, 28, '#ffe45c', 0, w - 24);
     const st = save.stars[q.id] || 0; if (st) for (let s = 0; s < 3; s++) star(-w / 2 + 28 + s * 28, -h / 2 + 28, 11, s < st ? '#ffd21f' : '#ffffff40');
-  }, { col: q.bg[0], off })); });
-  tiles.push(tile(...at(GAMES.length), w, h, () => { party = { order: playable().filter(q => !q.noParty).map(q => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1]), i: 0, wins: [0, 0], stars: 0 }; join(party.order[0]); }, T => { for (let i = 0; i < 5; i++) star(Math.cos(i * TAU / 5 + T / 1500) * 58, -26 + Math.sin(i * TAU / 5 + T / 1500) * 58, 21, COLORS.concat('#ff4f79', '#7be04a', '#fff')[i]); fit('Party mix', 90, 38, '#fff', 0, w - 22); }, { col: '#c2410c' }));
+  }, { col: q.bg[0], game: q, off: !!blocked(q) })));
+  if (big) tiles.push(tile(...at(5), w, h, turn(1), T => { [['juice', -78, -34], ['beat', 0, -34], ['shape', 78, -34]].forEach(([id, x, y], i) => { const q = GAMES.find(q => q.id === id); g.save(); g.translate(x, y + Math.sin(T / 400 + i) * 5); q.icon(0, 0, .4, T); g.restore(); }); fit('Quick games', 90, 38, '#fff', 0, w - 22); fit('7 more, plus Party mix', 46, 28, '#ffe45c', 0, w - 24); }, { col: '#c2410c' }));
+  else tiles.push(tile(...at(list.length), w, h, () => { const mix = q => q.map(q => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1]), ok = playable().filter(q => !q.noParty), order = mix([...mix(ok.filter(q => q.big)).slice(0, 3), ...mix(ok.filter(q => !q.big)).slice(0, 4)]); party = { order, i: 0, wins: [0, 0], stars: 0 }; join(party.order[0]); }, T => { for (let i = 0; i < 5; i++) star(Math.cos(i * TAU / 5 + T / 1500) * 58, -26 + Math.sin(i * TAU / 5 + T / 1500) * 58, 21, COLORS.concat('#ff4f79', '#7be04a', '#fff')[i]); fit('Party mix', 90, 38, '#fff', 0, w - 22); }, { col: '#c2410c' }));
   // settings row
   const row = [[() => 'Level: ' + LEVELS[save.level], () => { save.level = (save.level + 1) % 4; }]]; if (!useMouse) row.unshift([() => 'Players: ' + (save.people || 'Auto'), () => { save.people = (save.people + 1) % 3; }], [() => WAYS[save.way], () => { save.way = (save.way + 1) % 4; }]);
-  const all = w * 4 + 54, bw = (all - (row.length - 1) * 18) / row.length; row.forEach(([s, f], i) => tiles.push(tile(W / 2 - all / 2 + bw / 2 + i * (bw + 18), 764, bw, 104, () => { f(); keep(); }, label(s, 38, bw), { col: '#4a1f5c', stay: true })));
+  if (!big && !useMouse) row.unshift([() => 'Adventures', turn(0)]);
+  const bw = (all - (row.length - 1) * 18) / row.length; row.forEach(([s, f], i) => tiles.push(tile(W / 2 - all / 2 + bw / 2 + i * (bw + 18), 764, bw, 104, () => { f(); keep(); }, label(s, 38, bw), { col: s() === 'Adventures' ? '#1c7a45' : '#4a1f5c', stay: s() !== 'Adventures' })));
 }
 function lineUp(n) { // decide who is who, left to right
   wantPlayers = useMouse ? 1 : save.people || 2; const first = players[0], same = players.length === n && players.every(p => p.vb && now() - p.seen < 1500); if (!same) { players = [first]; first.i = 0; if (n > 1) players.push(player(1)); }
@@ -992,8 +1532,9 @@ function lineUp(n) { // decide who is who, left to right
 function addPlayer(f) { // whoever stands on the left is Yellow
   const p = player(1); p.vb = { x: f.x, y: f.y, sw: f.sw }; p.seen = now(); players.push(p); players.sort((a, b) => a.vb.x - b.vb.x).forEach((q, i) => { q.i = i; }); raisedAt = 0; raiser = null; sfx.choose(); speak('Player two is in!'); stateT = Math.min(stateT, 1.8);
 }
+const J = () => game && game.coach ? 4.6 : 2.6; // how long the ready screen lasts before the countdown
 function join(q) { if (q) game = q; set('join'); lastCount = 9; SECONDS = party ? PARTY_SECONDS : game.seconds || 60; lineUp(here()); music.stop(); speak(game.line); confetti = []; }
-function start() { set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; music.start(game.id); game.begin(); sfx.go(); speak('Go!'); }
+function start() { set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; for (const p of players) p.mv = freshMoves(); music.start(game.id); game.begin(); sfx.go(); speak('Go!'); }
 // Active minutes, kept only on this device
 let active = 0; const dayKey = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'); };
 function logTime() { const k = dayKey(); save.days[k] = (save.days[k] || 0) + active; active = 0; const ks = Object.keys(save.days); if (ks.length > 60) delete save.days[ks[0]]; }
@@ -1027,14 +1568,15 @@ function update(dt) {
   }
   if (lostT && state === 'play') { lostT = 0; tiles = []; }
   if (state !== 'hub' && state !== 'play' && gone) { lostT += dt; if (lostT > 90) { hub(); return; } } else lostT = 0; // everyone left: back to the menu
-  stateT += dt;
+  stateT += dt; for (const t of tiles) if (t.game) t.off = !!blocked(t.game);
+  if (state === 'play' && blocked(game)) { hub(); return; }
   if (state === 'hub' && raiser && now() - raisedAt > 700 && !players[0].hands.some(h => fresh(h) && h.y < reach(players[0]).y + 60)) { const f = raiser; players = [player(0)]; players[0].vb = { x: f.x, y: f.y, sw: f.sw }; players[0].seen = now(); raisedAt = 0; raiser = null; sfx.hover(); }
   if (tiles.length) useTiles(dt);
   if (state === 'join') {
     // A second player joins by raising a hand, any time before the countdown ends
     if (!useMouse && !save.people && players.length === 1 && raiser && now() - raisedAt > 350) addPlayer(raiser);
-    if (!save.people && players.length > 1 && gone && stateT < 2.6) { switchT += dt; if (switchT > 4) { players = players.filter(p => now() - p.seen < 1500); if (!players.length) players = [player(0)]; players[0].i = 0; switchT = 0; } } else switchT = 0;
-    if (missing()) stateT = Math.min(stateT, 1.6); const n = 3 - Math.floor(stateT - 2.6); if (stateT > 2.6 && n !== lastCount && n > 0) { lastCount = n; sfx.tick(); } if (stateT > 5.6) start();
+    if (!save.people && players.length > 1 && gone && stateT < J()) { switchT += dt; if (switchT > 4) { players = players.filter(p => now() - p.seen < 1500); if (!players.length) players = [player(0)]; players[0].i = 0; switchT = 0; } } else switchT = 0;
+    if (missing()) stateT = Math.min(stateT, 1.6); const n = 3 - Math.floor(stateT - J()); if (stateT > J() && n !== lastCount && n > 0) { lastCount = n; sfx.tick(); } if (stateT > J() + 3) start();
   } else if (state === 'play') {
     if (players.some(p => p.cross && now() - p.cross > 1000)) { togglePause(); return; }
     timeLeft -= dt; active += dt; const c = Math.ceil(timeLeft); if (c <= 5 && c > 0 && c !== lastCount) { lastCount = c; sfx.tick(); }
@@ -1073,7 +1615,7 @@ function advice() { // the most useful thing to fix about the room, if anything
 }
 function draw(T) {
   g.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
-  if (state === 'home' || useMouse || cartoon) { scenery(T / 1000, game ? game.bg : ['#5b1a8c', '#6a23a0']); if (cartoon && state !== 'home') drawPeople(T); } else { g.clearRect(0, 0, W, H); if (!(P3.ready && game && game.ownPeople && state === 'play')) { g.fillStyle = game ? game.tint : '#2a0a4455'; g.fillRect(0, 0, W, H); } }
+  if (state === 'home' || useMouse || cartoon) { scenery(T / 1000, game ? game.bg : ['#5b1a8c', '#6a23a0']); if (cartoon && state !== 'home') drawPeople(T); } else { g.clearRect(0, 0, W, H); if (!(P3.ready && game && (game.ownPeople && state === 'play' || coaching()))) { g.fillStyle = game ? game.tint : '#2a0a4455'; g.fillRect(0, 0, W, H); } }
   if (state === 'home') {
     const s = Math.min(1.2, W / 1400); GAMES.forEach((q, i) => { g.save(); g.translate(W * [.1, .9, .12, .88][i], 1000 * [.2, .2, .8, .8][i] + Math.sin(T / 700 + i) * 14); g.rotate(Math.sin(T / 1100 + i * 2) * .12); q.icon(0, 0, s, T); g.restore(); }); return;
   }
@@ -1083,8 +1625,10 @@ function draw(T) {
   if (state === 'hub') { fit('Wave Arcade', 78, 92); fit(tip || (useMouse ? 'Click a game' : 'Hold your hand over a game'), 162, 42, '#ffe45c'); if (activity()) fit(activity(), 862, 38); if (soundTip()) fit(soundTip(), 925, 38, '#ffe45c'); }
   if (state === 'join') {
     if (missing()) { fit(two ? 'Both players, step into view' : 'Step into view of the camera', 430, 84); if (two) fit(players.filter(p => now() - p.seen < 1500).length + ' of 2 found. Stand side by side', 540, 56, '#ffe45c'); }
-    else if (stateT > 2.6) text(clamp(3 - Math.floor(stateT - 2.6), 1, 3), W / 2, 480, 300); else { if (party) fit('Game ' + (party.i + 1) + ' of ' + party.order.length, 70, 50, '#ffe45c'); game.icon(W / 2, 290, 1.5, T); fit(game.title, 520, 110); fit(game.line, 630, 66); fit(game.tip(), 715, 50, '#ffe45c'); if (!useMouse) fit(two ? '2 players' : save.people ? '1 player' : others.length ? 'Second player: raise a hand to join' : '1 player. A friend can raise a hand to join', 830, 50, !two && others.length ? '#7be04a' : '#fff'); }
-    if (two && !missing()) { tags(); const [a, b] = players.map(reach); if (Math.abs(a.x - b.x) < Math.max(a.sw, b.sw) * 2.6) fit('Spread out a little so you do not bump', 910, 46, '#ff9aa5'); }
+    else if (stateT > J()) text(clamp(3 - Math.floor(stateT - J()), 1, 3), W / 2, 480, 300);
+    else if (game.coach) { fit((party ? 'Game ' + (party.i + 1) + ' of ' + party.order.length + ': ' : '') + game.title, 95, 104); fit(game.line, 190, 58); coach(game.coach(), T); fit(game.tip(), 868, 48, '#ffe45c'); fit(two ? '2 players' : save.people ? '1 player' : others.length ? 'Second player: raise a hand to join' : '1 player. A friend can raise a hand to join', 940, 42, !two && others.length ? '#7be04a' : '#fff'); }
+    else { if (party) fit('Game ' + (party.i + 1) + ' of ' + party.order.length, 70, 50, '#ffe45c'); game.icon(W / 2, 290, 1.5, T); fit(game.title, 520, 110); fit(game.line, 630, 66); fit(game.tip(), 715, 50, '#ffe45c'); if (!useMouse) fit(two ? '2 players' : save.people ? '1 player' : others.length ? 'Second player: raise a hand to join' : '1 player. A friend can raise a hand to join', 830, 50, !two && others.length ? '#7be04a' : '#fff'); }
+    if (two && !missing() && !(game.coach && stateT < J())) { tags(); const [a, b] = players.map(reach); if (Math.abs(a.x - b.x) < Math.max(a.sw, b.sw) * 2.6) fit('Spread out a little so you do not bump', 910, 46, '#ff9aa5'); }
   }
   if (state === 'play') {
     text(players[0].score, 50, 75, 110, COLORS[0], 'left'); if (two) text(players[1].score, W - 50, 75, 110, COLORS[1], 'right');
@@ -1099,12 +1643,15 @@ function draw(T) {
     fit(party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? `Rounds won: Yellow ${party.wins[0]}, Blue ${party.wins[1]}` : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 650, 48, '#ffe45c'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 708, 38, '#bdf4ff');
   }
   if (paused) { g.fillStyle = INK + 'c0'; g.fillRect(0, 0, W, H); fit('Paused', 300, 180); if (!useMouse) fit('Tip: cross your arms above your head to pause', 460, 44, '#ffe45c'); }
-  drawTiles(T); if (state !== 'play' || paused || lost) drawHands(T); drawConfetti();
+  drawTiles(T); if (state !== 'play' && state !== 'join' || paused || lost) drawHands(T); drawConfetti();
   if (showStats) text(`Tracking ${stats.fps.toFixed(0)} per second, ${stats.ms.toFixed(0)} ms, ${stats.mode}, delay ${stats.lag.toFixed(0)} ms, light ${light.toFixed(0)}`, 30, 975, 26, '#fff', 'left');
 }
 function tags() { for (const p of players) if (p.vb) { const c = reach(p); text(NAMES[p.i], c.x, clamp(c.y - c.sw * 1.75, 210, 900), 46, COLORS[p.i]); } }
 let prev = now(), showStats = false;
-function show3D() { const own = game && game.ownPeople && state === 'play', c = game ? rgb(game.bg[0]) : [.2, .1, .3]; P3.back = c; P3.clear = own && !cartoon ? [...c, .94] : null; P3.flush(); }
+const coaching = () => state === 'join' && game.coach && !missing() && stateT <= J();
+function show3D() {
+  const own = game && game.ownPeople && state === 'play', c = game ? rgb(game.bg[0]) : [.2, .1, .3]; World.on = !!(own && game.needs3D && World.ready && World.vp); P3.back = c; P3.clear = World.on ? [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, .94] : coaching() && !cartoon ? [...c, .86] : null; P3.flush(); World.list.length = 0;
+}
 function loop() {
   requestAnimationFrame(loop); // first, so one bad frame can never stop the game
   const T = now(), dt = Math.min(.05, (T - prev) / 1000); prev = T; if (tracking && !useMouse) frameView(dt);

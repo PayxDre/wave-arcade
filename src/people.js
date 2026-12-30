@@ -53,6 +53,6 @@ function madePose(x, y, sw, [L, R], dx = 0, dy = 0) {
 let photos = null;
 function snapMenus() {
   const one = (hands, look, shirt, sw, y, o = {}) => P3.photo(190, 190, [{ pose: madePose(95, y, sw, hands), look: LOOKS[look], shirt, o }]);
-  photos = { quick: [one([[-.6, -1.55], [.6, -1.55]], 8, '#e0457b', 40, 100), one([[-1.95, 0], [1.95, 0]], 1, '#7c3aed', 40, 72), one([[-1.6, -.9], [1.6, -.9]], 9, '#0ea5b7', 40, 90), one([[-.6, -1.55], [.75, 1.35]], 0, '#e0457b', 40, 100)], mirror: [2, 3, 5, 6, 7, 11].map((l, i) => one([[-1, .5], [1, .5]], l, ['#e0457b', '#7c3aed', '#f97316'][i % 3], 58, 118)) };
+  photos = { dash: [0, 1, 2, 3].map(i => { const s = Math.sin(i * TAU / 4) * .5, m = madePose(95, 62, 34, [[-.75, .55 + s], [.75, .55 - s]]); m.j[27].y -= Math.max(0, s) * 50; m.j[28].y -= Math.max(0, -s) * 50; return P3.photo(190, 190, [{ pose: m, look: LOOKS[0], shirt: COLORS[0], o: {} }]); }), quick: [one([[-.6, -1.55], [.6, -1.55]], 8, '#e0457b', 40, 100), one([[-1.95, 0], [1.95, 0]], 1, '#7c3aed', 40, 72), one([[-1.6, -.9], [1.6, -.9]], 9, '#0ea5b7', 40, 90), one([[-.6, -1.55], [.75, 1.35]], 0, '#e0457b', 40, 100)], mirror: [2, 3, 5, 6, 7, 11].map((l, i) => one([[-1, .5], [1, .5]], l, ['#e0457b', '#7c3aed', '#f97316'][i % 3], 58, 118)) };
 }
 const showPhoto = (list, i) => { const c = list[Math.floor(i) % list.length]; g.drawImage(c, -c.w / 2, -c.h / 2, c.w, c.h); };
