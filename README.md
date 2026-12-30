@@ -23,6 +23,9 @@ A laptop or desktop with a webcam works too: open the same address in Chrome or 
 
 **For everyone:** the Auto level follows how each player is doing. Set the game to Standing, Sitting, Left hand or Right hand, and it only asks for moves and targets that fit. Big flashes are limited, and devices set to reduce motion get no shaking or flashing.
 
+## Karaoke (early test)
+Open `karaoke.html` on a computer or TV connected to a speaker, and scan its code with up to five phones. Each phone is a microphone with autotune, echo, harmony and other voices. Play a YouTube karaoke video, your own music file, or the free practice song. Voices go straight to that screen and are never recorded.
+
 ## Privacy
 The phone finds your body position itself and sends only joint positions to the TV. Video is never sent or saved. The tracking library's usage reports are blocked. Pairing uses the public [PeerJS](https://peerjs.com) service, which sees the four-letter code and network addresses, not video or movement. You can run your own: see `src/site/config.js`.
 
@@ -35,7 +38,7 @@ Some TVs, many from before 2022, cannot connect straight to a phone. `relay/` is
 - `src/track.js` camera and tracking engine. `src/core.js` players, sound and music. `src/main.js` menus. `src/people3d.js` 3D players. `src/world.js` 3D worlds. `src/moves.js` reads jumps, ducks, leans, running and punches. `src/site/` pairing over the internet.
 - `server/` is an optional desktop program that does the same on a home network without a website.
 - Build: `./get-vendor.sh` once, then `python3 build.py`.
-- Test: `test/bot.js` and `test/big.sh` (simulated players), `test/punch.js` and `test/moves.js` (moves noticed and false alarms), `test/crowd.js` (the real tracker on one to five people), `test/identity.js` (players keep their identity), `test/five.js`, `test/guide.js`, `test/votes.js`, `test/site.js` (phone and TV together), `test/ux.js` (menus, joining, pausing, party), `test/webkit.js` (Safari's engine), `test/slow.js` (slow TVs), `test/motion.js` (smoothness measurements), `test/soak.js` (long sessions), `test/oldtv.js` (old TV browsers). `test/serve.sh` runs the site and pairing locally.
+- Test: `test/bot.js` and `test/big.sh` (simulated players), `test/punch.js` and `test/moves.js` (moves noticed and false alarms), `test/crowd.js` (the real tracker on one to five people), `test/identity.js` (players keep their identity), `test/five.js`, `test/guide.js`, `test/votes.js`, `test/karaoke.js` and `test/voice.js`, `test/site.js` (phone and TV together), `test/ux.js` (menus, joining, pausing, party), `test/webkit.js` (Safari's engine), `test/slow.js` (slow TVs), `test/motion.js` (smoothness measurements), `test/soak.js` (long sessions), `test/oldtv.js` (old TV browsers). `test/serve.sh` runs the site and pairing locally.
 
 ## Licence
 MIT. It includes MediaPipe (Apache 2.0), PeerJS (MIT), qrcode-generator (MIT) and Lilita One (Open Font License); see `licenses/`. The 3D players are built by `tools/people.py` from [MakeHuman](https://www.makehumancommunity.org) assets, which are public domain (CC0). They are adults, and skin under clothing is never included.

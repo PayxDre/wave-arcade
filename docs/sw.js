@@ -1,5 +1,5 @@
 // Keeps a copy of the game on the device, so it opens quickly and phone-only play works without internet.
-const V = 'wave-df63c52f', CORE = ['./', 'index.html', 'tv.html', 'phone.html', 'play.html', 'config.js', 'icon.png', 'manifest.webmanifest'];
+const V = 'wave-4e0aa9d6', CORE = ['./', 'index.html', 'tv.html', 'phone.html', 'play.html', 'config.js', 'icon.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(CORE))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'wave-engine-1878138b').map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

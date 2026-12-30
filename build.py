@@ -55,6 +55,8 @@ site('phone.html',inline.sub('',L('phone.html')),HEAD=HEAD,CODE=CODE,CONNECT=' h
 site('play.html',inline.sub('',(R/'src/index.html').read_text()).replace('connect-src blob: data:',"connect-src 'self' blob: data:").replace("img-src data: blob:","img-src 'self' data: blob:; manifest-src 'self'").replace('worker-src blob:',"worker-src 'self' blob:").replace('</title>','</title>'+HEAD),WORKER=W,GAME='</script>'+ASSET+'<script>'+GAME)
 STEPS="<li>Point your phone's camera at the code.</li><li>Tap <b>Be the TV's camera</b>.</li><li>Clear some space, stand the phone sideways under the TV and step back.</li>"
 site('tv.html',L('tv.html').replace('<p id="url"></p>','<p id="url"></p><p id="letters"></p>').replace('</style>','#letters{font:400 7vh/1.1 Lilita,sans-serif;letter-spacing:.18em;margin:0;color:#ffd21f}#qr{width:40vh;height:40vh}</style>'+HEAD),STEPS=STEPS,QRLIB=QR+'</script><script src="config.js"></script><script>'+old(PEER),TV=old(poly+GAME_TV.replace('/*LINK*/',"const PEOPLE_URL = 'engine/people.bin';\n"+Q('tv-peer.js'))))
+KA=lambda n:(R/'src/karaoke'/n).read_text()
+site('karaoke.html',KA('karaoke.html'),VOICE=KA('voice.js'),QRLIB=QR,PEER=PEER,APP=KA('karaoke.js'))
 site('index.html',Q('index.html')); shutil.copyfile(R/'src/site/config.js',D/'config.js'); shutil.copyfile(R/'src/site/icon.png',D/'icon.png'); shutil.copyfile(R/'src/site/manifest.webmanifest',D/'manifest.webmanifest'); (D/'.nojekyll').write_text(''); shutil.copytree(R/'licenses',D/'licenses')
 ver=hashlib.sha256(b''.join(sorted(f.read_bytes() for f in D.glob('*.*') if f.is_file()))).hexdigest()[:8]
 site('sw.js',Q('sw.js'),VERSION=ver,ENGINE=E)
