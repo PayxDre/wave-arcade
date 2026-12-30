@@ -1,3 +1,4 @@
+let SHAPES; // the poses, shared with Mind Moves
 // Shape Shifter: strike the pose cut into the wall before it reaches you.
 {
 // Each arm is [upper arm, forearm] in degrees: 0 is straight out to the side, 90 is up, -90 is down.
@@ -32,6 +33,7 @@ function match(p, arms) { // 0 to 1, from the angles of both upper arms and fore
   });
   return { part, all: part.reduce((a, b) => a + b, 0) / part.length * .6 + Math.min(...part) * .4 };
 }
+SHAPES = { POSES, match, points };
 GAMES.push({
   id: 'shape', title: 'Shape Shifter', line: 'Copy the shape in the wall with your arms', tip: () => 'Hold the pose until the wall hits!', bg: ['#0b6e7d', '#0e8294'], tint: '#04323a55', stars: [[8, 16, 26], [12, 24, 38], [16, 32, 50]], needsBody: true,
   begin() { wall = null; prev = null; gapT = .3; for (const p of players) { p.passed = 0; p.walls = 0; p.m = null; p.near = []; } },
