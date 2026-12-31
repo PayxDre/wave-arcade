@@ -8308,7 +8308,7 @@ let SHAPES;
       const k = Math.abs(beat(t2 / 2));
       return [[[-0.7, -0.6 - k], [0.7, -0.6 - k]]];
     } },
-    { say: "Clap 4 times!", two: 1, reps: 4, on: (p) => D(...both2(p)) < reach(p).sw * 0.5, off: (p) => D(...both2(p)) > reach(p).sw * 0.85, demo: (t2) => {
+    { say: "Clap 4 times!", two: 1, reps: 4, on: (p) => D(...both2(p)) < reach(p).sw * 0.5, off: (p) => D(...both2(p)) > reach(p).sw * 0.74, demo: (t2) => {
       const k = 0.1 + Math.abs(beat(t2)) * 0.9;
       return [[[-k, 0.1], [k, 0.1]]];
     } },
@@ -10757,7 +10757,7 @@ let SHAPES;
         j.pop = 0.5;
         sfx.slice();
         splash(...scr(p, 0, 1.6), "#ffd21f", 9, 0.7);
-      } else if (!tap && (oneHand() ? !h || h.vy > -0.5 : m.spread > 0.95)) j.on = false;
+      } else if (!tap && (oneHand() ? !h || h.vy > -0.5 : m.spread > 0.74)) j.on = false;
       j.fill = j.n / 3;
       if (j.n >= 3) finishJob2(p);
     },

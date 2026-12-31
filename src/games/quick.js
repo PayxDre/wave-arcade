@@ -25,7 +25,7 @@ const el = p => [joint(p, 13), joint(p, 14)], hips = p => [joint(p, 23), joint(p
 // reps: how many times to go back and forth. spin: how many turns
 LIST.push(
   { say: 'Raise the roof!', reps: 4, on: p => ws(p, w => w.y < reach(p).y - reach(p).sw * 1.15), off: p => ws(p, w => w.y > reach(p).y - reach(p).sw * .8), demo: t => { const k = Math.abs(beat(t / 2)); return [[[-.7, -.6 - k], [.7, -.6 - k]]]; } },
-  { say: 'Clap 4 times!', two: 1, reps: 4, on: p => D(...both(p)) < reach(p).sw * .5, off: p => D(...both(p)) > reach(p).sw * .85, demo: t => { const k = .1 + Math.abs(beat(t)) * .9; return [[[-k, .1], [k, .1]]]; } },
+  { say: 'Clap 4 times!', two: 1, reps: 4, on: p => D(...both(p)) < reach(p).sw * .5, off: p => D(...both(p)) > reach(p).sw * .74, demo: t => { const k = .1 + Math.abs(beat(t)) * .9; return [[[-k, .1], [k, .1]]]; } },
   { say: 'Run on the spot!', legs: 1, add: p => (p.mv?.run || 0) > .3 ? .75 : 0, demo: t => { const k = beat(t) * .5; return [[[-.7, .6 + k], [.7, .6 - k]], 0, -Math.abs(k) * .25]; } },
   { say: 'Star jumps! Two!', legs: 1, reps: 2, on: p => ws(p, w => up(p, w, head(p))), off: p => ws(p, w => down(p, w)), demo: t => { const k = Math.abs(beat(t / 2)); return [[[-.8 - Math.sin(k * 3) * .8, 1.3 - k * 2.8], [.8 + Math.sin(k * 3) * .8, 1.3 - k * 2.8]], 0, -Math.sin(k * 3) * .4]; } },
   { say: 'Swim!', two: 1, reps: 5, on: p => { const [l, q] = both(p); return l.y < q.y - reach(p).sw * .35; }, off: p => { const [l, q] = both(p); return q.y < l.y - reach(p).sw * .35; }, demo: t => { const k = beat(t); return [[[-.6 - Math.abs(k) * .4, -.4 + k * .9], [.6 + Math.abs(k) * .4, -.4 - k * .9]]]; } },
