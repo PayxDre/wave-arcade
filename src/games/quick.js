@@ -61,7 +61,7 @@ function win(p) {
   const base = race ? [5, 3, 2, 1, 1][order - 1] : c0.still || c0.trap ? 2 : t < len * .4 ? 3 : 2; p.wins++; p.chain++; p.best = Math.max(p.best, p.chain); const bonus = p.chain % 5 === 0 ? 5 : 0; let pts = base * worth() + bonus; const top = lead();
   if (twist === 'steal' && race && order === 1) { const from = top && top !== p ? top : [...players].filter(q => q !== p).sort((a, b) => b.score - a.score)[0], n = Math.min(5, from.score); from.score -= n; pts += n; const f = reach(from); if (n) pop(f.x, f.y - f.sw * 1.1, '-' + n + '!', '#ff9aa5', 70); }
   p.score += pts; const c = reach(p); splash(c.x, c.y, COLORS[p.i], order === 1 ? 24 : 12, 1.2); bonus || order === 1 && race ? sfx.combo(p.chain) : sfx.pass(); pop(c.x, c.y - c.sw * 1.6, (bonus ? p.chain + ' in a row! +' : race ? ['1st! +', '2nd +', '3rd +', '4th +', '5th +'][order - 1] : pick(['Yes! +', 'Nice! +', 'Got it! +'])) + pts, order === 1 ? '#ffe45c' : COLORS[p.i], (order === 1 ? 92 : 68) * (many() ? .75 : 1));
-  const l = lead(); if (l && l !== leader && players.length > 1) { leader = l; if (round > 2) { say2(NAMES[l.i] + ' takes the lead!', 1800); sfx.gold(); } }
+  const l = lead(); if (l && l !== leader && players.length > 1) { leader = l; if (round > 2) { say2(nameOf(l) + ' takes the lead!', 1800); sfx.gold(); } }
 }
 GAMES.push({
   id: 'quick', title: 'Quick Fire', line: 'Do what it says, fast!', tip: () => players.length > 1 ? 'First one done gets the most points!' : 'It gets quicker and quicker', bg: ['#b45309', '#c9640f'], tint: '#3a1a0355', stars: [[24, 48, 78], [30, 60, 98], [34, 70, 115]], needsBody: true,

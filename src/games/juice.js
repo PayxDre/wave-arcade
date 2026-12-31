@@ -42,7 +42,7 @@ GAMES.push({
   },
   hand(p, h, x0, y0, x1, y1, fast) {
     if (!fast) return; const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy || 1;
-    for (const o of items.slice()) { const k = clamp(((o.x - x0) * dx + (o.y - y0) * dy) / L, 0, 1); if (Math.hypot(o.x - x0 - dx * k, o.y - y0 - dy * k) < o.r + (o.kind === 'bomb' ? -8 : 28 + (aid(p) - 1) * 90)) hit(p, o, Math.atan2(dy, dx)); }
+    for (const o of items.slice()) { if (o.kind === 'bomb' && guest && Math.hypot(o.x - guest.x, o.y - guest.y) < 260) continue; /* no booms while reaching for Munch */ const k = clamp(((o.x - x0) * dx + (o.y - y0) * dy) / L, 0, 1); if (Math.hypot(o.x - x0 - dx * k, o.y - y0 - dy * k) < o.r + (o.kind === 'bomb' ? -8 : 28 + (aid(p) - 1) * 90)) hit(p, o, Math.atan2(dy, dx)); }
   },
   draw(T) {
     for (const s of stains) { g.globalAlpha = .55 * (1 - s.t / 1.8); g.fillStyle = s.col; g.beginPath(); g.arc(s.x, s.y + s.t * 20, s.r * .7, 0, TAU); for (const [a, d, r] of s.b) { const x = s.x + Math.cos(a) * d * s.r, y = s.y + Math.sin(a) * d * s.r + s.t * 20; g.moveTo(x, y); g.arc(x, y, r * s.r * .6, 0, TAU); } g.fill(); } g.globalAlpha = 1;

@@ -15,11 +15,13 @@ async function openCamera() { const t = await Tracker.camera({ facingMode: facin
 // Short spoken help while the person walks back from the phone. Uses only voices stored on the phone.
 let spoke = '', spokeAt = 0, settled = false, box = null;
 function tell(s) { if (settled || s === spoke && now() - spokeAt < 7000 || now() - spokeAt < 2500) return; spoke = s; spokeAt = now(); try { const u = new SpeechSynthesisUtterance(s), v = speechSynthesis.getVoices().filter(v => v.localService && v.lang.startsWith('en')); if (!v.length) return; u.voice = v[0]; speechSynthesis.speak(u); } catch {} }
+// Says what the TV asks for, when the TV has no voice of its own
+function aloud(s) { try { const v = speechSynthesis.getVoices().filter(v => v.localService && v.lang.startsWith('en')); if (!v.length) return; const u = new SpeechSynthesisUtterance(s); u.voice = v[0]; u.pitch = 1.15; settled = true; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} }
 // ---- Link to the TV: see phone-ws.js (desktop program) and phone-peer.js (website) ----
 let linked = false, tvs = 0, problem = '';
 /*LINK*/
 let tv = null;
-const heard = m => { if (m.reset && Tracker.up) Tracker.boot(Tracker.where).catch(e => Tracker.failed(e)); if (m.n) want = m.n; if (m.tv) tv = m.tv; if (m.ping !== undefined) send({ pong: m.ping, at: now() }); if (m.tvs !== undefined) tvs = m.tvs; };
+const heard = m => { if (m.reset && Tracker.up) Tracker.boot(Tracker.where).catch(e => Tracker.failed(e)); if (m.n) want = m.n; if (typeof m.say === 'string') aloud(m.say.slice(0, 160)); if (m.tv) tv = m.tv; if (m.ping !== undefined) send({ pong: m.ping, at: now() }); if (m.tvs !== undefined) tvs = m.tvs; };
 function result({ poses, tops, t, ms, mode }) {
   if (!live) return; const T = now(), r = x => Math.round(x * 1e4) / 1e4; fps += (1000 / Math.max(1, T - lastDone) - fps) * .1; lastDone = T; if (poses.length) { seen = T; const p = poses[0]; box = Math.abs(p[11][0] - p[12][0]); }
   send({ t: Math.round(t * 10) / 10, size: [video.videoWidth, video.videoHeight], light: Math.round(light), ms: Math.round(ms), mode, tops, poses: poses.map(p => KEYS.flatMap(k => p[k].map(r))) });
@@ -42,7 +44,7 @@ $('go').onclick = async () => {
   $('go').disabled = true;
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: 'NoCamera' });
-    linkReset(); say('Allow the camera when asked.'); await openCamera(); say('Warming up.'); await Tracker.start(); live = true; startedAt = now(); settled = false; link();
+    linkReset(); try { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); } catch {} /* phones allow speech only after a tap */ say('Allow the camera when asked.'); await openCamera(); say('Warming up.'); await Tracker.start(); live = true; startedAt = now(); settled = false; link();
     stayOn(); $('live').hidden = false; $('menu').hidden = true; say('');
   } catch (e) { console.error(e); Tracker.shut(); stop({ NotAllowedError: 'The camera is blocked. Allow it for this page in your browser settings, then try again.', NoCamera: 'This browser will not share the camera here. Make sure the address starts with https, and use Chrome or Safari.', NotReadableError: 'Another app is using the camera. Close it, then try again.' }[e.name] || 'That did not start: ' + e.message); }
 };

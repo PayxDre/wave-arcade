@@ -7,6 +7,7 @@ const KEYS = [0, 7, 8, 11, 12, 13, 14, 15, 16, 19, 20, 23, 24, 25, 26, 27, 28];
 linkTip = () => !phones ? 'Waiting for the phone to connect' : now() - lastPose > 2500 ? 'Phone connected. Check that its page is open' : '';
 // Asking the phone for its clock gives a true delay, not a guess
 let clock = null, pings = [];
+self.farVoice = s => { if (phones) link.send({ n: wantNow(), say: String(s).slice(0, 160) }); };
 const ping = () => ({ ping: now() });
 function heard(m) {
   if (m.phones !== undefined) { phones = m.phones; offset = clock = null; pings = []; if (phones) told = 0; showLink(); return; }
@@ -34,10 +35,10 @@ const health = () => ({ fps: Math.round(stats.draw || 0), lag: Math.round(stats.
 setInterval(() => { if (phones && pings.length < 8) link.send(ping()); }, 250); setInterval(() => link.send({ n: wantNow(), ...ping() }), 2000);
 self.restartTracking = () => link.send({ n: wantNow(), reset: 1 });
 let entering = false;
-function enterGame() { if (state === 'home') { $('home').hidden = true; hub(); } }
+function enterGame() { if (state === 'home') { $('home').hidden = true; opening(); } }
 function showLink() { $('state').textContent = phones ? 'Phone connected!' : 'Waiting for your phone'; }
 // The game starts by itself; TVs only allow sound after a button press
-const wake = () => { if (!ac) { audioOn(); if (state === 'hub') { music.song = null; music.start('menu'); } } };
+const wake = () => { if (!ac) { audioOn(); if (state === 'hub' || state === 'pick') { music.song = null; music.start('menu'); } } };
 addEventListener('keydown', wake); addEventListener('mousedown', wake); $('go').onclick = wake; $('go').focus();
 soundTip = () => ac ? '' : 'Press OK on the remote for sound';
 function showCode(address, label) {
@@ -54,7 +55,7 @@ scenery = (t, bg) => {
   // In menus the tiles are painted here too, except one that is being chosen
   const menu = (state === 'hub' || state === 'over') && !paused && uiT > .3, hot = i => tiles[i].in || tiles[i].hold > 0 || focus === i || state === 'over'; let sign = '';
   tiles.forEach((q, i) => { q.still = menu && !hot(i); if (q.still) sign += i + ','; });
-  const key = [bg, innerWidth, innerHeight, quality, state, sign, sign && [page, tiles.map(t => t.off), dayDone(), starTotal(), save.level, save.people, save.way, (save.log || []).length > 0, JSON.stringify(save.stars)]].join(); if (key === backKey) return; backKey = key;
+  const key = [bg, innerWidth, innerHeight, quality, state, sign, sign && [menuKey(), tiles.map(t => t.off), dayDone(), starTotal(), save.level, save.people, save.way, (save.log || []).length > 0, JSON.stringify(save.stars)]].join(); if (key === backKey) return; backKey = key;
   const k = sign ? dpr : .5; back.width = innerWidth * k; back.height = innerHeight * k; const main = g; g = back.getContext('2d'); g.setTransform(S * k, 0, 0, S * k, 0, 0); liveScenery(4, bg); if (sign) drawTiles(now(), q => q.still); g = main;
 };
 // If the TV struggles, draw at a lower resolution instead of stuttering
@@ -80,4 +81,4 @@ addEventListener('resize', () => resize());
 resize();
 
 P3.load(() => fetch(PEOPLE_URL).then(r => r.arrayBuffer())).catch(e => console.warn('Flat players instead', e));
-drawPeople = T => { const coached = coaching(); $('people').style.opacity = state === 'hub' ? .5 : 1; g.globalAlpha = state === 'hub' ? .45 : 1; if (!coached && state !== 'report' && state !== 'pick' && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); g.globalAlpha = 1; };
+drawPeople = T => { const coached = coaching(); $('people').style.opacity = state === 'hub' ? .5 : 1; g.globalAlpha = state === 'hub' ? .45 : 1; if (!coached && state !== 'report' && state !== 'pick' && state !== 'write' && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); g.globalAlpha = 1; };

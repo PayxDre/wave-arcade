@@ -6,7 +6,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a
 const MOST = 5, COLORS = ['#ffd21f', '#35e0ff', '#ff6fae', '#7be04a', '#ff8f2e'], NAMES = ['Yellow', 'Blue', 'Pink', 'Green', 'Orange'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto', 'Little kids'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
 
 // ---- Saved settings and best scores ----
-let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], hats: [0, 0, 0, 0, 0], bonus: 0, daily: '', picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], hats: [0, 0, 0, 0, 0], help: [0, 0, 0, 0, 0], names: ['', '', '', '', ''], folk: {}, bonus: 0, daily: '', picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
 try { save = { ...save, ...JSON.parse(localStorage.waveArcade || '{}') }; } catch {}
 if (!save.picked || save.looks.length < MOST) save.looks = [3, 4, 6, 11, 14]; // Kitty, Dino, Bunny, Puppy and Fox until people choose for themselves
 const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } catch {} };
@@ -16,7 +16,8 @@ const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } cat
 const auto = () => save.level === 3, tiny = () => save.level === 4, lvl = () => tiny() ? 0 : auto() ? clamp(Math.round(save.skill[game && game.id] ?? .4), 0, 2) : save.level;
 const mark = (p, ok) => { if (ok) p.goodAt = now(); p.form = lerp(p.form ?? .8, ok ? 1 : 0, .12); };
 const pace = () => tiny() ? .7 : auto() ? clamp(1 + (players.reduce((a, p) => a + (p.form ?? .8), 0) / players.length - .8) * 1.1, .78, 1.25) : 1;
-const aid = p => tiny() ? 1.55 : auto() ? 1 + clamp((.72 - (p.form ?? .8)) * 1.1, 0, .5) : 1;
+const helped = p => tiny() || !!save.help[p.i]; // everyone on the Little kids level, or just this player
+const aid = p => helped(p) ? 1.55 : auto() ? 1 + clamp((.72 - (p.form ?? .8)) * 1.1, 0, .5) : 1;
 const sitting = () => save.way === 1, oneHand = () => save.way > 1, armOff = i => save.way === 2 ? i === 1 : save.way === 3 ? i === 0 : false;
 // Fewer big flashes and no shaking for people who ask their device for less motion
 const calm = self.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -67,10 +68,12 @@ const sfx = {
   miss() { tone(210, .3, 'sawtooth', .13, .6); }, pad(n) { tone(523 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][n % 8] / 12), .22, 'sine', .4); }, pass() { run(523, [0, 4, 7], .05, 'triangle', .3); },
 };
 // Spoken prompts help players who cannot read yet. Only voices stored on this computer are used.
+let spokeAt = -9e9; const hush = (ms = 3000) => now() - spokeAt > ms; // hush(): nothing has been said for a while, so a hint will not cut anyone off
 function speak(s) {
+  spokeAt = now();
   try {
-    if (!save.sound || !self.speechSynthesis) return;
-    const v = speechSynthesis.getVoices().filter(v => v.localService && v.lang.startsWith('en')); if (!v.length) return;
+    if (!save.sound) return; if (!self.speechSynthesis) { self.farVoice?.(s); return; } // a TV without a voice asks the phone to talk
+    const v = (speechSynthesis.getVoices() || []).filter(v => v.localService && v.lang.startsWith('en')); if (!v.length) { self.farVoice?.(s); return; }
     const u = new SpeechSynthesisUtterance(s); u.voice = v[0]; u.rate = 1.1; u.pitch = 1.2; const low = on => { if (bus && save.music && !music.quiet) bus.gain.setTargetAtTime(on ? .09 : .3, ac.currentTime, .08); }; u.onstart = () => low(true); u.onend = u.onerror = () => low(false); speechSynthesis.cancel(); speechSynthesis.speak(u); // the music dips so words are heard
   } catch {}
 }
@@ -270,6 +273,7 @@ function splash(x, y, col, n, power = 1) {
   if (drops.length > 260) drops.splice(0, drops.length - 260);
 }
 function pop(x, y, s, color, size = 60) {
+  if (players.length > 3) size *= .7;
   g.font = size + 'px Lilita, sans-serif'; const half = g.measureText(s).width / 2 + 24;
   for (const q of pops) if (q.t < .4 && Math.abs(q.y - y) < 60 && Math.abs(q.x - x) < 220) y -= 64; // stack, do not overlap
   pops.push({ x: clamp(x, half, Math.max(half, W - half)), y: clamp(y, 170, 900), s, color, size, t: 0 });

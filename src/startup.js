@@ -10,7 +10,7 @@ async function openCamera(id) {
   const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
   $('cams').replaceChildren(...cams.map((c, i) => new Option(c.label || 'Camera ' + (i + 1), c.deviceId, false, c.deviceId === cur))); $('cams').hidden = cams.length < 2;
 }
-function enter() { $('home').hidden = true; say(''); wakeBar(); hub(); navigator.wakeLock?.request('screen').catch(() => {}); }
+function enter() { $('home').hidden = true; say(''); wakeBar(); opening(); navigator.wakeLock?.request('screen').catch(() => {}); }
 $('go').onclick = async () => {
   audioOn(); $('go').disabled = true;
   try {

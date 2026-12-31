@@ -25,7 +25,7 @@ for (const [n, k] of Object.entries({ Bunny: .22, Panda: .34, Bear: .3, Frog: .4
 const CAST = ['Kitty', 'Puppy', 'Bunny', 'Panda', 'Bear', 'Fox', 'Tiger', 'Elephant', 'Monkey', 'Frog', 'Duck', 'Penguin', 'Shark', 'Dino', 'Dragon', 'Unicorn', 'Skeleton', 'Robot', 'Alien', 'Pumpkin', 'Astronaut', 'Royal', 'Ava', 'Marcus', 'Leo', 'Zoe'].map(n => LOOKS.findIndex(l => l.name === n));
 // Draws a player in 3D where the device can, or as a flat cartoon where it cannot
 const drawBody = (pose, look, shirt, T, o = {}) => { if (P3.ready) P3.add(pose, look, shirt, o); else drawFigure(pose, look, shirt, T, o); };
-const dressed = {}; const lookOf = p => { const l = save.looks[p.i] % LOOKS.length, h = Math.min(save.hats[p.i] || 0, hatsWon()); return h ? dressed[l + '-' + h] ||= Object.assign({}, LOOKS[l], { hat: h, gear: undefined }) : LOOKS[l]; };
+let tryOn = null; const dressed = {}; const lookOf = p => { const l = ((tryOn && tryOn[p.i]) ?? save.looks[p.i]) % LOOKS.length, h = Math.min(save.hats[p.i] || 0, hatsWon()); return h ? dressed[l + '-' + h] ||= Object.assign({}, LOOKS[l], { hat: h, gear: undefined }) : LOOKS[l]; };
 // A pose is { sw, j: { jointNumber: {x, y} } }
 function poseOf(p) {
   if (!p.joints || !p.vb || now() - p.seen > 700) return null; const j = {}, sw = reach(p).sw; for (const i of USED) { const q = joint(p, i); if (q && q.v > .25) j[i] = q; }

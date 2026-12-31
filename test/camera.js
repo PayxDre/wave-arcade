@@ -8,7 +8,7 @@ if(c==='mouse'){await p.waitForTimeout(400);await p.screenshot({path:O+'/home.pn
  const t0=Date.now();while(Date.now()-t0<9000){const o=await E(()=>{const o=game.peek().find(o=>o.kind!=='bomb'&&o.y<850);return o&&[o.x*S,o.y*S]});if(o){await p.mouse.move(o[0]-90,o[1]-50);await p.mouse.move(o[0]+90,o[1]+50,{steps:4})}else await p.waitForTimeout(30)}
  await p.keyboard.press('p');await p.waitForTimeout(150);const a=await E(()=>[timeLeft,music.beat()]);await p.waitForTimeout(700);const d=await E(()=>[timeLeft,music.beat()]);await p.keyboard.press('p');await p.keyboard.press('g');console.log('mouse score',await E(()=>players[0].score),'setup tiles',n,'pause drift (time, beats)',a[0]-d[0],d[1]-a[1],'hub',await E(()=>state));await b.close();return}
 if(c==='gpu')await E(()=>{const w=$('worker');w.textContent=w.textContent.replace('tg < 25','tg < 1e9').replace('middle(recent) < 9','true').replace('< 15','< 1e9').replaceAll('=== 40','=== 5').replace('shift();','length=5;')});
-await p.click('#go');await W(()=>state==='hub',70000);await p.waitForTimeout(c==='gpu'?14000:2500);
+await p.click('#go');await W(()=>(state==='hub'||state==='pick'),70000);await p.waitForTimeout(c==='gpu'?14000:2500);
 if(c==='gpu'){console.log('gpu mode:',await E(()=>[stats.mode,Math.round(stats.ms)+'ms',!!players[0].vb].join()));await b.close();return}
 await p.screenshot({path:`${O}/cam-${c}-hub.png`});const n=c==='two'?2:1,g=c==='two'?1:3;await p.evaluate(([n,g])=>{save.people=n;join(GAMES[g])},[n,g]);await W(()=>state==='play');await p.waitForTimeout(3300);await p.screenshot({path:`${O}/cam-${c}-play.png`});
 if(c==='one'){await E(()=>{Tracker.engine.stop()});await p.waitForTimeout(12000);const s=await E(()=>[now()-players[0].seen<400]);

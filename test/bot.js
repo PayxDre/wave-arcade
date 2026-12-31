@@ -30,7 +30,7 @@ await p.evaluate(([id,lv,np,skill,MISS])=>{
    else E=HH.map((h,k)=>[(B.x+(k?w:-w)+h[0])/2+(k?8:-8),(B.y+h[1])/2+14]);
    [13,14].forEach((j,k)=>set(j,...E[k]));[15,16].forEach((j,k)=>set(j,...HH[k]));[19,20].forEach((j,k)=>set(j,...HH[k]));poses.push(P);B.x=keep[0];B.y=keep[1]});
   onPoses({poses,t,ms:12,mode:'BOT'})},33);
- page=1;hub()},[id,+lv,+np,+skill,+(process.env.MISS||0)]);
+ page=placeOf(GAMES.find(q=>q.id===id));hub()},[id,+lv,+np,+skill,+(process.env.MISS||0)]);
 await p.waitForTimeout(900);
 if(shots)await p.screenshot({path:`${O}/${id}-hub.png`});
 // choose by holding a hand over tiles, exactly as a player would
