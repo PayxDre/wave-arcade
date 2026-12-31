@@ -41,11 +41,11 @@ SCENES.show = () => { const P = Paint, c = game.bg[0]; P.wash([0, shade(c, -.62)
 const sceneFor = () => state === 'over' ? 'podium' : state === 'pick' || state === 'write' ? (pickClub ? 'bar' : 'wardrobe') : game ? ({ sweat: 'gym', reps: 'gym', flow: 'dawn', sips: 'bar', kings: 'bar', flip: 'bar', danceoff: 'dance', limbo: 'dawn' }[game.id] || (SCENES[game.id] ? game.id : 'show')) : page === CLUB ? 'bar' : 'town';
 // ---- Munch the host, and your own character, stand either side of the menu ----
 let mini = () => {};
-const regulars = {}, regular = l => regulars[l] ||= P3.photo(340, 520, [{ pose: madePose(170, 215, 58, [[-1.0, .95], [1.0, .95]]), look: LOOKS[l], shirt: COLORS[l % 5], o: {} }]);
+let lastRegular = null; const regulars = {}, regular = l => regulars[l] ||= P3.photo(340, 520, [{ pose: madePose(170, 215, 58, [[-1.0, .95], [1.0, .95]]), look: LOOKS[l], shirt: COLORS[l % 5], o: {} }]);
 // Balloon with a character's own line in it
 function balloon(says, x, y, w = 340) { g.save(); g.translate(x, y); g.fillStyle = '#0d042640'; rounded(-w / 2 + 4, -44, w - 8, 110, 40); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-w / 2, -56, w, 112, 40); g.fill(); g.beginPath(); g.moveTo(-24, 54); g.lineTo(26, 54); g.lineTo(4, 90); g.fill(); g.font = '40px Lilita, sans-serif'; const m = g.measureText(says).width; plain(says, Math.min(38, 40 * (w - 36) / m), '#4b2388'); g.restore(); }
 function hosts(T) {
-  if (page === CLUB && W >= 1500 && P3.ready) { const i = Math.floor(T / 6000), free = CLUB_CAST.filter(l => !players.some(p => save.club[p.i] === l)), l = free[i * 5 % free.length], c = regular(l), x = W / 2 + Math.min(W / 2 - 170, 715), k = Math.min(1, T % 6000 / 260), up = Math.abs(Math.sin(T / 420)) * 12; g.save(); g.globalAlpha = k; g.drawImage(c, x - 170, 400 - up + (1 - k) * 40, 340, 520); g.restore(); balloon(LOOKS[l].quip, x - 8, 352, 330); }
+  if (page === CLUB && W >= 1500 && P3.ready) { const i = Math.floor(T / 6000), free = CLUB_CAST.filter(l => !players.some(p => save.club[p.i] === l)), pickL = n => free[n * 5 % free.length], next3 = pickL(i + 1), l = regulars[pickL(i)] || Sculpt.ready(LOOKS[pickL(i)]) ? pickL(i) : lastRegular ?? null; Sculpt.want(LOOKS[pickL(i)], LOOKS[next3]); if (l === null) { selfHost(T); return; } lastRegular = l; const c = regular(l), x = W / 2 + Math.min(W / 2 - 170, 715), k = Math.min(1, T % 6000 / 260), up = Math.abs(Math.sin(T / 420)) * 12; g.save(); g.globalAlpha = k; g.drawImage(c, x - 170, 400 - up + (1 - k) * 40, 340, 520); g.restore(); balloon(LOOKS[l].quip, x - 8, 352, 330); }
   else if (W >= 1500) munchHost(T); selfHost(T);
 }
 function munchHost(T) {

@@ -8,7 +8,7 @@ function go(p) { phase = p; t = 0; step = 0; if (p === 'show') { speak('Watch!')
 function begin() { cue(step); speak(COUNT[step] + '!'); for (const p of players) p.go1 = Object.assign({ m: 0, at: 0, shot: null, ding: false }); }
 function reveal() { for (const p of players) { const ok = p.got[step], c = column(p); if (ok) { sfx.pass(); p.score += 2; splash(c, 520, COLORS[p.i], 16, 1); } } if (!players.some(p => p.got[step])) sfx.miss(); }
 GAMES.push({
-  id: 'memory', title: 'Mind Moves', line: 'Remember the poses, then do them with your eyes closed', tip: () => 'Listen for the count. A chime means you got it!', bg: ['#312e81', '#3a37a0'], tint: '#0f0d3aee', stars: [[8, 20, 38], [8, 20, 38], [8, 20, 38]], needsBody: true, seconds: 150, ownPeople: true,
+  id: 'memory', cast: () => [LOOKS[22]], title: 'Mind Moves', line: 'Remember the poses, then do them with your eyes closed', tip: () => 'Listen for the count. A chime means you got it!', bg: ['#312e81', '#3a37a0'], tint: '#0f0d3aee', stars: [[8, 20, 38], [8, 20, 38], [8, 20, 38]], needsBody: true, seconds: 150, ownPeople: true,
   coach: () => [['Watch the poses', () => [[[-1.9, 0], [1.9, 0]]]], ['Close your eyes', () => [[[-.2, -.75], [.2, -.75]]]], ['Do them in order', t => [[[-1.9, 0], [1.9, 0]], [[-.6, -1.6], [.6, -1.6]], [[-1.3, -1.2], [1.3, 1]]].map(h => [h])[Math.floor(t) % 3]]],
   begin() { level = lvl() ? 3 : 2; solved = 0; music.cut(true); for (const p of players) p.rounds = 0; fresh2(); },
   update(dt) {

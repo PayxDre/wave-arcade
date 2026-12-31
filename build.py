@@ -2,8 +2,12 @@ import gzip,base64,pathlib
 R=pathlib.Path(__file__).parent; V=R/'vendor'
 h=(R/'src/index.html').read_text()
 GAME='\n'.join((R/'src'/f).read_text() for f in ['core.js','ui.js','sound.js','art.js','people3d.js','toys.js','world.js','moves.js','people.js','clubcast.js','letters.js','letters-data.js','names.js','setup.js','games/juice.js','games/saves.js','games/beat.js','games/shape.js','games/dance.js','games/quick.js','games/mirror.js','games/dash.js','games/ko.js','games/rally.js','games/hero.js','games/sky.js','games/cookie.js','games/cook.js','games/play.js','games/memory.js','games/school.js','games/bowl.js','games/adult.js','games/party.js','lobby.js','scenes.js','town.js','main.js'])
+# The characters are sculpted on a background thread, which gets its own copy of the shapes
+_S=lambda f:(R/'src'/f).read_text(); _L=lambda f,k:next(l for l in _S(f).splitlines() if l.startswith(k))
+SCULPT='\n'.join([_L('core.js','const TAU'),_L('core.js','const pick = '),_L('ui.js','const shades'),_L('world.js','const hash'),_S('people3d.js'),_S('toys.js'),_S('clubcast.js').split('const KID_LOOKS')[0],"self.onmessage = e => { const [k, d] = e.data; try { const g = solid(TOYS[k], d); postMessage([k, d, g.v, g.i], [g.v, g.i.buffer]); } catch (x) { postMessage([k, d, null, String(x)]); } };"])
 TRACK=(R/'src/track.js').read_text()
-GAME_TV=GAME.replace('/*STARTUP*/','')
+SCULPT_AT="'/*SCULPT*/'"; assert GAME.count(SCULPT_AT)==1; GAME0=GAME; GAME=GAME0.replace(SCULPT_AT,__import__('json').dumps(SCULPT).replace('</','<\\/'))
+GAME_TV=GAME0.replace('/*STARTUP*/','')
 GAME_TV+='\n'+(R/'src/link/tv.js').read_text()+'\n'+(R/'src/link/awake.js').read_text()
 GAME=GAME.replace('/*STARTUP*/',TRACK+(R/'src/startup.js').read_text())
 b=lambda p:base64.b64encode(gzip.compress(p.read_bytes(),9,mtime=0)).decode()
@@ -31,6 +35,7 @@ def old(code): # TV browsers can be years old, so translate the code down to old
     return r.stdout
 QR=(V/'node_modules/qrcode-generator/dist/qrcode.js').read_text()
 SRV="<li>Scan the code with your phone's camera.</li><li>If a privacy warning appears, choose Advanced or Show Details, then continue. It is your own computer.</li><li>Tap <b>Be the TV's camera</b> and stand the phone sideways under the TV.</li>"
+GAME_TV=GAME_TV.replace(SCULPT_AT,__import__('json').dumps(old(SCULPT)).replace('</','<\\/')) # translated for old TV browsers too
 fill('tv.html',QRLIB=QR,TV=old(poly+GAME_TV.replace('/*LINK*/',"const PEOPLE_URL = '/people.bin';\n"+L('tv-ws.js'))),STEPS=SRV)
 (R/'server/web/people.bin.gz').write_bytes(gzip.compress((R/'src/people.bin').read_bytes(),9,mtime=0)); (R/'server/web/play.html.gz').write_bytes(gzip.compress(o.read_bytes(),9,mtime=0))
 

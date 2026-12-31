@@ -20,7 +20,7 @@ function toFoe(p, vx, power, smash) {
 }
 const serve = () => { rally = 0; turnI = players.length > 1 ? turnI : 0; toPlayer([foe.x + .5, 1.7, FAR]); };
 GAMES.push({
-  id: 'rally', title: 'Smash Rally', line: 'Swing as the ball reaches your ring', tip: () => 'Swing across to aim. Swing hard to smash!', bg: ['#1d4ed8', '#2a5ce6'], tint: '#0a1e5a55', stars: [[40, 80, 130], [50, 105, 175], [60, 130, 220]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 80,
+  id: 'rally', cast: () => FOES.map(f => LOOKS[f.look]), title: 'Smash Rally', line: 'Swing as the ball reaches your ring', tip: () => 'Swing across to aim. Swing hard to smash!', bg: ['#1d4ed8', '#2a5ce6'], tint: '#0a1e5a55', stars: [[40, 80, 130], [50, 105, 175], [60, 130, 220]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 80,
   coach: () => [['Wait for the ring', () => [[[-.8, .6], [1.3, .1]]]], ['Swing through it', t => { const s = Math.sin(t * 7); return [[[-.8, .8], [.3 + s * 1.4, -.1 - Math.cos(t * 7) * .3]]]; }], ['Swing down to smash', t => { const k = .5 - .5 * Math.cos(t * 7); return [[[-.8, .8], [.8 - k * .4, -1.6 + k * 2]]]; }]],
   begin() { World.cam.x = 0; foe = { i: Math.floor(Math.random() * 4), x: 0, swing: 9, legs: 0, aim: 0, late: 0, sad: 0 }; ball = null; turnI = 1; rally = 0; longest = 0; rest = 1; missed = bat = 0; trail = []; for (const p of players) Object.assign(p, { hits: 0, wins: 0, sw2: [9, 9] }); },
   hand(p, h, x0, y0, x1, y1, fast) {
