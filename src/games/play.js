@@ -27,7 +27,7 @@ const TOYS2 = [
 function open(i) { k = (i + TOYS2.length) % TOYS2.length; since = 0; bits = []; for (const p of players) for (const h of p.hands) h.pen = h.sx = h.zap = h.fired = undefined; TOYS2[k].init(); tried.add(k); speak(TOYS2[k].name + '. ' + TOYS2[k].say); sfx.gold(); for (const p of players) p.score = tried.size; buttons(); }
 function buttons() { tiles = [tile(W - 125, 90, 210, 120, () => open(k + 1), label('Next', 54, 210), { col: '#be185d', stay: true, slow: 1.3 })]; focus = -1; }
 GAMES.push({
-  id: 'play', title: 'Playground', line: 'Ten magic things to do together', tip: () => 'No scores and no rush. Just play!', bg: ['#1b1446', '#241a5c'], tint: '#1b1446f0', stars: [[2, 5, 9], [2, 5, 9], [2, 5, 9]], needsBody: true, noParty: true, noScore: true, seconds: 300, ownPeople: true,
+  id: 'play', loose: true, title: 'Playground', line: 'Ten magic things to do together', tip: () => 'No scores and no rush. Just play!', bg: ['#1b1446', '#241a5c'], tint: '#1b1446f0', stars: [[2, 5, 9], [2, 5, 9], [2, 5, 9]], needsBody: true, noParty: true, noScore: true, seconds: 300, ownPeople: true,
   begin() { tried = new Set(); S = null; open(Math.floor(Math.random() * TOYS2.length)); },
   update(dt) { since += dt; if (!tiles.length) buttons(); TOYS2[k].update(dt); if (since > 38) open(k + 1); },
   draw(T) { for (const p of players) { const q = poseOf(p); if (q) drawBody(q, lookOf(p), COLORS[p.i], T); } TOYS2[k].draw(T); fit(TOYS2[k].name, 60, 78, '#fff', W / 2, W * .5); if (since < 6) fit(TOYS2[k].say, 930, 52, '#ffe45c'); },

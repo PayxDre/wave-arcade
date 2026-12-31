@@ -47,13 +47,14 @@ LIST.push(
   { say: 'Do NOT jump!', legs: 1, trap: 1, bad: p => now() - (p.mv?.jumped || 0) < 200, demo: t => [hang, 0, -Math.max(0, Math.sin(t * 7)) * .55] });
 LIST.splice(3, 0, { say: 'Touch your nose!', test: p => wr(p).some(w => D(w, head(p)) < reach(p).sw * .62), demo: () => [[[-.12, -.62], hang[1]]] });
 const apart = () => { const c = players.map(reach).sort((a, b) => a.x - b.x); return Math.min(...c.slice(1).map((q, i) => (q.x - c[i].x) / Math.max(q.sw, c[i].sw))); };
-const fits = c => !(c.legs && sitting()) && !(c.side && players.length > 1 && apart() < 5) && !(c.two && oneHand()) && !(c.arm !== undefined && armOff(c.arm)) && !(c.knees && players.some(p => !p.joints || p.joints[25].v < .5 || p.joints[26].v < .5)); // only ask for moves this player can make
+const GENTLE = ['Hands up!', 'Clap!', 'Arms out wide!', 'Touch your head!', 'Touch your nose!', 'Jump!', 'Wiggle!', 'Flap your wings!', 'Run on the spot!', 'Duck down!', 'Touch your toes!', 'Raise the roof!'], easygoing = () => tiny() || players.some(p => save.help[p.i]);
+const fits = c => (!easygoing() || GENTLE.includes(c.say)) && !(c.legs && sitting()) && !(c.side && players.length > 1 && apart() < 5) && !(c.two && oneHand()) && !(c.arm !== undefined && armOff(c.arm)) && !(c.knees && players.some(p => !p.joints || p.joints[25].v < .5 || p.joints[26].v < .5)); // only ask for moves this player can make
 let now_, last, t, len, rest, round, seen = [], twist, order, leader;
 const rush = () => timeLeft < 16, worth = () => (rush() ? 2 : 1) * (twist === 'double' ? 2 : 1), lead = () => { const s = [...players].sort((a, b) => b.score - a.score); return s.length > 1 && s[0].score > s[1].score ? s[0] : null; };
 function next() {
-  let c, tries = 0; do c = pick(LIST.filter(fits)); while (tries++ < 200 && (c === last || seen.includes(c) || (c.trap && (lvl() === 0 || round < 4 || Math.random() < .5)))); seen.push(c); if (seen.length > 14) seen.shift(); last = now_ = c; t = 0; round++; order = 0;
+  let c, tries = 0; do c = pick(LIST.filter(fits)); while (tries++ < 200 && (c === last || seen.includes(c) || (c.trap && (lvl() === 0 || round < 4 || Math.random() < .5)))); seen.push(c); if (seen.length > (easygoing() ? 6 : 14)) seen.shift(); last = now_ = c; t = easygoing() ? -1.4 : -.5; round++; order = 0;
   twist = round % 5 === 0 && players.length > 1 && lead() ? 'steal' : round % 4 === 0 ? 'double' : ''; // every so often a round is worth more
-  len = Math.max([2.6, 1.9, 1.5][lvl()], [4.6, 3.7, 3][lvl()] * (1 - round * .018) / pace()) + (c.still ? .3 : 0) + (c.reps > 2 || c.spin ? .9 : 0) - (c.trap ? .8 : 0);
+  len = Math.max([3.4, 2.4, 1.6][lvl()], [5.6, 4.6, 3.2][lvl()] * (1 - round * (easygoing() ? 0 : .012))) / pace() + (c.still ? .3 : 0) + (c.reps > 2 || c.spin ? .9 : 0) - (c.trap ? .8 : 0);
   for (const p of players) { p.done = p.out = false; p.fill = 0; p.flaps = 0; p.wing = 0; p.reps = 0; p.isOn = false; p.turned = 0; p.angle = null; p.place = 0; p.clapSeen = undefined; p.from = { ...reach(p) }; } speak(c.say.replace('NOT', 'not')); sfx.go();
 }
 function win(p) {
@@ -64,7 +65,7 @@ function win(p) {
   const l = lead(); if (l && l !== leader && players.length > 1) { leader = l; if (round > 2) { say2(nameOf(l) + ' takes the lead!', 1800); sfx.gold(); } }
 }
 GAMES.push({
-  id: 'quick', title: 'Quick Fire', line: 'Do what it says, fast!', tip: () => players.length > 1 ? 'First one done gets the most points!' : 'It gets quicker and quicker', bg: ['#b45309', '#c9640f'], tint: '#3a1a0355', stars: [[24, 48, 78], [30, 60, 98], [34, 70, 115]], needsBody: true,
+  id: 'quick', peekSay: () => now_ && now_.say, title: 'Quick Fire', line: 'Do what it says, fast!', tip: () => players.length > 1 ? 'First one done gets the most points!' : 'It gets quicker and quicker', bg: ['#b45309', '#c9640f'], tint: '#3a1a0355', stars: [[24, 48, 78], [30, 60, 98], [34, 70, 115]], needsBody: true,
   begin() { last = null; round = 0; rest = .1; now_ = null; seen = []; leader = null; twist = ''; for (const p of players) p.wins = p.firsts = 0; },
   update(dt) {
     if (!now_) { rest -= dt; if (rest <= 0 && timeLeft > 1.6) next(); return; }
@@ -80,12 +81,12 @@ GAMES.push({
       else if (t > .25 && c.test(p, p.from)) { p.fill += dt / (c.slow || .12); if (p.fill >= 1) win(p); } else p.fill = 0;
     }
     if (t >= len || players.every(p => p.done || p.out)) {
-      for (const p of players) if (!p.done) { if ((c.still || c.trap) && !p.out) win(p); else { mark(p, false); p.chain = 0; if (!p.out) { const n = reach(p); pop(n.x, n.y - n.sw * 1.5, 'Too slow!', '#ff9aa5', 70); } } }
-      if (players.every(p => !p.done)) sfx.miss(); now_ = null; rest = .55;
+      for (const p of players) if (!p.done) { if ((c.still || c.trap) && !p.out) win(p); else { mark(p, false); p.chain = 0; if (!p.out) { const n = reach(p); pop(n.x, n.y - n.sw * 1.5, pick(['Nice try!', 'Almost!', 'Next one!']), '#ffe45c', 70); } } }
+      if (players.every(p => !p.done)) sfx.miss(); slowBy = clamp(slowBy * (players.some(p => !p.done) ? 1.13 : t < len * .45 ? .95 : 1), 1, 1.8); now_ = null; rest = .55 * slowBy + (easygoing() ? .6 : 0); // too hard? The next one is slower
     }
   },
   draw(T) {
-    if (!now_) return; const c = now_, k = clamp(1 - t / len, 0, 1), z = 1 + Math.max(0, .25 - t) * 2; fit(c.say, 205, 118 * z, c.trap ? '#ff9aa5' : '#fff');
+    if (!now_) return; const c = now_, k = clamp(1 - t / len, 0, 1), z = 1 + clamp(.25 - Math.abs(t), 0, .25) * 2; fit(c.say, 205, 118 * z, c.trap ? '#ff9aa5' : '#fff');
     g.fillStyle = INK; g.beginPath(); g.roundRect(W / 2 - 310, 278, 620, 34, 17); g.fill(); g.fillStyle = k < .3 ? '#ff5a66' : '#ffd21f'; g.beginPath(); g.roundRect(W / 2 - 304, 284, Math.max(22, 608 * k), 22, 11); g.fill();
     if (twist || rush()) fit(twist === 'steal' ? 'Steal round! 1st place takes points' : rush() ? 'Final rush! Double points' : 'Double points!', many() ? 352 : 350, 52, '#ffe45c');
     if (players.length > 1) for (const p of players) { const q = reach(p), w0 = Math.min(200, W / players.length - 50), y0 = clamp(q.y + q.sw * 1.9, 560, 900); if (p.done) text(p.place ? ['1st', '2nd', '3rd', '4th', '5th'][p.place - 1] : 'Safe', q.x, y0, 54, p.place === 1 ? '#ffe45c' : COLORS[p.i]); else if (!p.out) gauge(clamp(q.x - w0 / 2, 20, W - w0 - 20), y0, w0, p.fill || 0, COLORS[p.i], 24); }

@@ -32,7 +32,7 @@ const Tracker = {
     await this.load(); this.shut(); this.where = where; const src = $('worker').textContent, me = {}; let ready; const up = new Promise((ok, no) => { ready = { ok, no }; });
     const hear = m => {
       if (this.engine !== me) return;
-      if (m.ready) ready.ok(); else if (m.free) { this.busy = false; this.next(); } else if (m.wait) this.sent = now() + 15000;
+      if (m.ready) ready.ok(); else if (m.free) { this.busy = false; this.sent = Math.min(this.sent, now()); this.next(); } /* the patience given for loading ends as soon as loading does */ else if (m.wait) this.sent = now() + 15000;
       else if (m.error) { ready.no(new Error(m.error)); this.failed(new Error(m.error)); }
       else { this.restarts = 0; if (this.first) { this.first.ok(); this.first = null; this.remember({ where, delegate: m.mode.slice(0, 3) }); } if (this.active()) this.onPose(m); this.sharpen(m); }
     };
@@ -80,6 +80,6 @@ const Tracker = {
     if (this.busy && !this.first && now() - this.sent > 6000) { this.failed(new Error('Tracking stopped responding')); return; }
     if (this.busy || now() - this.sent < this.pace() || video.readyState < 2 || !video.videoWidth || !(now() - (this.signal || -1e9) < 700 ? this.fresh : video.currentTime !== this.last)) return;
     this.busy = true; this.fresh = false; this.last = video.currentTime; this.sent = now(); const t = Math.min(this.sent, this.frameAt || this.sent);
-    try { const bmp = await this.grab(); if (this.frames++ % 30 === 0) this.measure(bmp); if (this.engine) this.engine.send({ bmp, t, n: this.want() }, [bmp]); } catch (e) { this.busy = false; }
+    try { const bmp = await this.grab(); if (this.frames++ % 30 === 0) this.measure(bmp); if (this.engine) this.engine.send({ bmp, t, n: this.want(), more: this.more ? this.more() : 0 }, [bmp]); } catch (e) { this.busy = false; }
   },
 };

@@ -63,6 +63,12 @@ function createTracker(post, load) {
     }
     return [...turn, ...folk.filter(f => !turn.includes(f) && f.hits === 1)].filter(f => f.miss === 0 && f.hits > 1).map(f => f.q);
   }
+  // While one or two people play on the quick engine, every so often look at one part of the picture for somebody new
+  let spare = null, round = 0; async function seek(img, poses) {
+    if (++round % 6) return; if (!one) { post({ wait: 1 }); one = await make(mode.slice(0, 3), 'MODEL', true); } const W = img.width, H = img.height, known = poses.map(p => measure(p, img)); const clash = b => known.some(o => Math.hypot(o.x - b.x, o.y - b.y) < Math.max(o.sw, b.sw) * .9); let q, b;
+    if (spare) { const s = spare.sw * 5.6; q = closeUp(img, spare.x - s / 2, spare.y - s * .27, s, known.filter(o => Math.abs(o.x - spare.x) < s).map(o => cover(o, spare))); b = q && measure(q, img); if (b && b.sure > .5 && !clash(b) && Math.hypot(b.x - spare.x, b.y - spare.y) < spare.sw * 2) { spare = { ...b, miss: 0 }; poses.push(q); } else if (++spare.miss > 2 || b && clash(b)) spare = null; return; }
+    const n = Math.ceil(W / H * 2), s = H * 1.02, x = (W - s) * (scan++ % n) / (n - 1); q = closeUp(img, x, 0, s, known.map(o => cover(o))); b = q && measure(q, img); if (b && b.sure > .6 && b.sw > W * .02 && !clash(b)) { spare = { ...b, miss: 0 }; poses.push(q); }
+  }
   let away = 0, blank = 0, scan = 0, next = 0, each = 12;
   // The colour of each person's top helps tell players apart when they cross
   function shirt(img, p) {
@@ -83,6 +89,7 @@ function createTracker(post, load) {
         if (!want) want = 1; const group = want > 2 || away > 0; if (!group && lm.looks !== want) { if (lm.looks !== undefined || Math.min(2, current) !== want) { await lm.setOptions({ numPoses: want }); recent.length = 0; } lm.looks = want; } if (want !== current) { if (!group) folk = []; current = want; } // the quick engine remembers how many it was last told to find
         if (group && !one) { post({ wait: 1 }); one = await make(mode.slice(0, 3), 'MODEL', true); }
         const a = performance.now(), r = group ? null : run(lm, data.bmp, data.t), poses = group ? crowd(data.bmp, want) : r.landmarks.map(p => p.map(q => [q.x, q.y, q.visibility ?? 1, q.z || 0])), ms = performance.now() - a; r?.close?.();
+        if (!group && data.more && poses.length) { await seek(data.bmp, poses); }
         post({ poses, tops: want > 1 ? poses.map(p => shirt(data.bmp, p)) : [], t: data.t, ms, mode, group }); if (!group) await upgrade(ms, data.bmp); // Nobody found for a while: they may be too far off for the quick way, so look closer
         if (want < 3) { if (!group) { blank = poses.length ? 0 : blank + 1; if (blank > 5) { away = 1; blank = 0; } } else { const near = folk.some(f => f.sw > data.bmp.width * .072); away = !folk.length ? (away > 90 ? 0 : away + 1) : near ? (away > 40 ? 0 : away + 1) : 1; if (!away) folk = []; } } data.bmp.close?.(); post({ free: 1 });
       }

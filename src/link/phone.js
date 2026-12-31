@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id), video = $('v'), over = $('o'), pen 
 const KEYS = [0, 7, 8, 11, 12, 13, 14, 15, 16, 19, 20, 23, 24, 25, 26, 27, 28], BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24]];
 let facing = 'user', live = false, want = 1, light = 255, fps = 0, lastDone = 0, seen = 0, wake, startedAt = 0;
 const say = s => { $('msg').textContent = s; };
-Object.assign(Tracker, { pace: () => now() - seen > 6000 && now() - startedAt > 15000 ? 110 : 20, want: () => want, active: () => live, onPose: m => { light = Tracker.light; result(m); }, onProgress: k => { if ($('go').disabled && k < 1) say('Getting ready: ' + Math.round(k * 100) + '%'); } });
+Object.assign(Tracker, { pace: () => now() - seen > 6000 && now() - startedAt > 15000 ? 110 : 20, want: () => want, more: () => more, active: () => live, onPose: m => { light = Tracker.light; result(m); }, onProgress: k => { if ($('go').disabled && k < 1) say('Getting ready: ' + Math.round(k * 100) + '%'); } });
 if (self.ASSETS) Tracker.load().catch(() => {}); // fetch while the person is still reading
 let revived = 0;
 async function openCamera() { const t = await Tracker.camera({ facingMode: facing, frameRate: { ideal: 30 } });
@@ -20,8 +20,8 @@ function aloud(s) { try { const v = speechSynthesis.getVoices().filter(v => v.lo
 // ---- Link to the TV: see phone-ws.js (desktop program) and phone-peer.js (website) ----
 let linked = false, tvs = 0, problem = '';
 /*LINK*/
-let tv = null;
-const heard = m => { if (m.reset && Tracker.up) Tracker.boot(Tracker.where).catch(e => Tracker.failed(e)); if (m.n) want = m.n; if (typeof m.say === 'string') aloud(m.say.slice(0, 160)); if (m.tv) tv = m.tv; if (m.ping !== undefined) send({ pong: m.ping, at: now() }); if (m.tvs !== undefined) tvs = m.tvs; };
+let tv = null, more = 0;
+const heard = m => { if (m.reset && Tracker.up) Tracker.boot(Tracker.where).catch(e => Tracker.failed(e)); if (m.n) { want = m.n; more = m.more ? 1 : 0; } if (typeof m.say === 'string') aloud(m.say.slice(0, 160)); if (m.tv) tv = m.tv; if (m.ping !== undefined) send({ pong: m.ping, at: now() }); if (m.tvs !== undefined) tvs = m.tvs; };
 function result({ poses, tops, t, ms, mode }) {
   if (!live) return; const T = now(), r = x => Math.round(x * 1e4) / 1e4; fps += (1000 / Math.max(1, T - lastDone) - fps) * .1; lastDone = T; if (poses.length) { seen = T; const p = poses[0]; box = Math.abs(p[11][0] - p[12][0]); }
   send({ t: Math.round(t * 10) / 10, size: [video.videoWidth, video.videoHeight], light: Math.round(light), ms: Math.round(ms), mode, tops, poses: poses.map(p => KEYS.flatMap(k => p[k].map(r))) });

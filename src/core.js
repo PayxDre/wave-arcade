@@ -6,7 +6,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a
 const MOST = 5, COLORS = ['#ffd21f', '#35e0ff', '#ff6fae', '#7be04a', '#ff8f2e'], NAMES = ['Yellow', 'Blue', 'Pink', 'Green', 'Orange'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto', 'Little kids'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
 
 // ---- Saved settings and best scores ----
-let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], hats: [0, 0, 0, 0, 0], help: [0, 0, 0, 0, 0], names: ['', '', '', '', ''], folk: {}, bonus: 0, daily: '', picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], hats: [0, 0, 0, 0, 0], tempo: 2, help: [0, 0, 0, 0, 0], names: ['', '', '', '', ''], folk: {}, bonus: 0, daily: '', picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
 try { save = { ...save, ...JSON.parse(localStorage.waveArcade || '{}') }; } catch {}
 if (!save.picked || save.looks.length < MOST) save.looks = [3, 4, 6, 11, 14]; // Kitty, Dino, Bunny, Puppy and Fox until people choose for themselves
 const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } catch {} };
@@ -15,7 +15,8 @@ const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } cat
 // Auto starts gently, follows how each round goes, and quietly helps whoever is behind
 const auto = () => save.level === 3, tiny = () => save.level === 4, lvl = () => tiny() ? 0 : auto() ? clamp(Math.round(save.skill[game && game.id] ?? .4), 0, 2) : save.level;
 const mark = (p, ok) => { if (ok) p.goodAt = now(); p.form = lerp(p.form ?? .8, ok ? 1 : 0, .12); };
-const pace = () => tiny() ? .7 : auto() ? clamp(1 + (players.reduce((a, p) => a + (p.form ?? .8), 0) / players.length - .8) * 1.1, .78, 1.25) : 1;
+let slowBy = 1; // games slow themselves down when people keep missing
+const pace = () => pace0() * [.55, .8, 1, 1.2][save.tempo ?? 2] * (players.some(p => save.help[p.i]) && !tiny() ? .62 : 1) / slowBy, pace0 = () => tiny() ? .6 : auto() ? clamp(1 + (players.reduce((a, p) => a + (p.form ?? .8), 0) / players.length - .8) * 1.1, .78, 1.25) : 1;
 const helped = p => tiny() || !!save.help[p.i]; // everyone on the Little kids level, or just this player
 const aid = p => helped(p) ? 1.55 : auto() ? 1 + clamp((.72 - (p.form ?? .8)) * 1.1, 0, .5) : 1;
 const sitting = () => save.way === 1, oneHand = () => save.way > 1, armOff = i => save.way === 2 ? i === 1 : save.way === 3 ? i === 0 : false;
@@ -180,7 +181,7 @@ function frameView(dt) {
 const toWorld = (x, y) => [(x - view.x) * view.s, (y - view.y) * view.s];
 const USED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 
-let menuReach = .3;
+let menuReach = .3, upSeen = -1e9;
 function onPoses({ poses, tops, t, ms, mode }) {
   const T = now(), [vw, vh] = vid(); if (!vw || !view.s) return;
   stats.fps += ((1000 / Math.max(1, T - stats.last)) - stats.fps) * .1; stats.last = T; stats.ms = ms; stats.mode = mode; stats.lag += (T - t - stats.lag) * .1;
@@ -205,8 +206,8 @@ function onPoses({ poses, tops, t, ms, mode }) {
   const waiting = players.filter(p => !got.has(p) && (!p.vb || T - p.seen > (players.length > 2 ? 2500 : 600))), rest = [...free].sort((a, b) => b.sw - a.sw).slice(0, waiting.length).sort((a, b) => a.x - b.x);
   rest.forEach((f, i) => { if (state !== 'play' || !waiting[i].vb || !f.top || !waiting[i].top || Math.hypot(...f.top.map((v, k) => v - waiting[i].top[k])) < 90) { got.set(waiting[i], f); free.delete(f); } });
   // Someone else in view can join, or take over the menu, by raising a hand. People just watching are ignored
-  others = [...free].filter(f => ![...got.values()].includes(f)); const up = others.find(f => { const n = f.q(0), h = [f.q(15), f.q(16)]; return h.some(w => w[2] > .5 && w[1] < n[1] - f.sw * .15); });
-  raisedAt = up ? raisedAt || T : 0; raiser = up || null;
+  others = [...free].filter(f => ![...got.values()].includes(f)); notice3(others, T); const up = others.find(f => { const n = f.q(0), h = [f.q(15), f.q(16)]; return h.some(w => w[2] > .5 && w[1] < n[1] - f.sw * .15); });
+  if (up) { raisedAt = raisedAt || T; raiser = up; upSeen = T; } else if (T - upSeen > 700) { raisedAt = 0; raiser = null; }
   for (const [p, f] of got) {
     if (t <= (p.at || -1e9) && t > p.at - 3000) continue; // an old position that arrived late
     const recent = T - p.seen < 600, old = recent && p.vb, dt = clamp((t - (p.at || 0)) / 1000, .005, .1), real = clamp((t - (p.at || 0)) / 1000, .01, .6), near = 1 - Math.exp(-real * 21); p.at = t;
@@ -309,6 +310,7 @@ function drawHands(T, bladed) {
     h.trail = h.trail.filter(q => T - q.t < 190); const n = h.trail.length; g.lineCap = 'round';
     if (bladed) for (const [col, w] of [[COLORS[p.i], 36], ['#fff', 15]]) { g.strokeStyle = col; for (let i = 1; i < n; i++) if (h.trail[i].fast) { g.lineWidth = w * i / n; g.beginPath(); g.moveTo(h.trail[i - 1].x, h.trail[i - 1].y); g.lineTo(h.trail[i].x, h.trail[i].y); g.stroke(); } }
     if (!bladed) for (let i = 1; i < n; i++) if (h.trail[i].fast) { g.globalAlpha = i / n * .5; circle(h.trail[i].x, h.trail[i].y, 7 + 17 * i / n, COLORS[p.i]); g.globalAlpha = 1; } // quick hands leave a glow behind them
+    if (T - h.t < 300 && mapped()) { if (!h.low && h.cx !== undefined) mitten(h.cx, h.cy, COLORS[p.i], h === p.hands[1]); continue; }
     if (T - h.t < 300) { const x = h.rx ?? h.x, y = h.ry ?? h.y; circle(x, y, 30, COLORS[p.i] + '55'); ring(x, y, 30, COLORS[p.i], 6); circle(x, y, 8, '#fff'); }
   }
 }

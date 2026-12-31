@@ -77,6 +77,12 @@ function createTracker(post, load) {
     }
     return [...turn, ...folk.filter(f => !turn.includes(f) && f.hits === 1)].filter(f => f.miss === 0 && f.hits > 1).map(f => f.q);
   }
+  // While one or two people play on the quick engine, every so often look at one part of the picture for somebody new
+  let spare = null, round = 0; async function seek(img, poses) {
+    if (++round % 6) return; if (!one) { post({ wait: 1 }); one = await make(mode.slice(0, 3), 'MODEL', true); } const W = img.width, H = img.height, known = poses.map(p => measure(p, img)); const clash = b => known.some(o => Math.hypot(o.x - b.x, o.y - b.y) < Math.max(o.sw, b.sw) * .9); let q, b;
+    if (spare) { const s = spare.sw * 5.6; q = closeUp(img, spare.x - s / 2, spare.y - s * .27, s, known.filter(o => Math.abs(o.x - spare.x) < s).map(o => cover(o, spare))); b = q && measure(q, img); if (b && b.sure > .5 && !clash(b) && Math.hypot(b.x - spare.x, b.y - spare.y) < spare.sw * 2) { spare = { ...b, miss: 0 }; poses.push(q); } else if (++spare.miss > 2 || b && clash(b)) spare = null; return; }
+    const n = Math.ceil(W / H * 2), s = H * 1.02, x = (W - s) * (scan++ % n) / (n - 1); q = closeUp(img, x, 0, s, known.map(o => cover(o))); b = q && measure(q, img); if (b && b.sure > .6 && b.sw > W * .02 && !clash(b)) { spare = { ...b, miss: 0 }; poses.push(q); }
+  }
   let away = 0, blank = 0, scan = 0, next = 0, each = 12;
   // The colour of each person's top helps tell players apart when they cross
   function shirt(img, p) {
@@ -97,6 +103,7 @@ function createTracker(post, load) {
         if (!want) want = 1; const group = want > 2 || away > 0; if (!group && lm.looks !== want) { if (lm.looks !== undefined || Math.min(2, current) !== want) { await lm.setOptions({ numPoses: want }); recent.length = 0; } lm.looks = want; } if (want !== current) { if (!group) folk = []; current = want; } // the quick engine remembers how many it was last told to find
         if (group && !one) { post({ wait: 1 }); one = await make(mode.slice(0, 3), 'MODEL', true); }
         const a = performance.now(), r = group ? null : run(lm, data.bmp, data.t), poses = group ? crowd(data.bmp, want) : r.landmarks.map(p => p.map(q => [q.x, q.y, q.visibility ?? 1, q.z || 0])), ms = performance.now() - a; r?.close?.();
+        if (!group && data.more && poses.length) { await seek(data.bmp, poses); }
         post({ poses, tops: want > 1 ? poses.map(p => shirt(data.bmp, p)) : [], t: data.t, ms, mode, group }); if (!group) await upgrade(ms, data.bmp); // Nobody found for a while: they may be too far off for the quick way, so look closer
         if (want < 3) { if (!group) { blank = poses.length ? 0 : blank + 1; if (blank > 5) { away = 1; blank = 0; } } else { const near = folk.some(f => f.sw > data.bmp.width * .072); away = !folk.length ? (away > 90 ? 0 : away + 1) : near ? (away > 40 ? 0 : away + 1) : 1; if (!away) folk = []; } } data.bmp.close?.(); post({ free: 1 });
       }
@@ -156,7 +163,7 @@ const Tracker = {
     await this.load(); this.shut(); this.where = where; const src = $('worker').textContent, me = {}; let ready; const up = new Promise((ok, no) => { ready = { ok, no }; });
     const hear = m => {
       if (this.engine !== me) return;
-      if (m.ready) ready.ok(); else if (m.free) { this.busy = false; this.next(); } else if (m.wait) this.sent = now() + 15000;
+      if (m.ready) ready.ok(); else if (m.free) { this.busy = false; this.sent = Math.min(this.sent, now()); this.next(); } /* the patience given for loading ends as soon as loading does */ else if (m.wait) this.sent = now() + 15000;
       else if (m.error) { ready.no(new Error(m.error)); this.failed(new Error(m.error)); }
       else { this.restarts = 0; if (this.first) { this.first.ok(); this.first = null; this.remember({ where, delegate: m.mode.slice(0, 3) }); } if (this.active()) this.onPose(m); this.sharpen(m); }
     };
@@ -204,14 +211,14 @@ const Tracker = {
     if (this.busy && !this.first && now() - this.sent > 6000) { this.failed(new Error('Tracking stopped responding')); return; }
     if (this.busy || now() - this.sent < this.pace() || video.readyState < 2 || !video.videoWidth || !(now() - (this.signal || -1e9) < 700 ? this.fresh : video.currentTime !== this.last)) return;
     this.busy = true; this.fresh = false; this.last = video.currentTime; this.sent = now(); const t = Math.min(this.sent, this.frameAt || this.sent);
-    try { const bmp = await this.grab(); if (this.frames++ % 30 === 0) this.measure(bmp); if (this.engine) this.engine.send({ bmp, t, n: this.want() }, [bmp]); } catch (e) { this.busy = false; }
+    try { const bmp = await this.grab(); if (this.frames++ % 30 === 0) this.measure(bmp); if (this.engine) this.engine.send({ bmp, t, n: this.want(), more: this.more ? this.more() : 0 }, [bmp]); } catch (e) { this.busy = false; }
   },
 };
 
 const KEYS = [0, 7, 8, 11, 12, 13, 14, 15, 16, 19, 20, 23, 24, 25, 26, 27, 28], BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24]];
 let facing = 'user', live = false, want = 1, light = 255, fps = 0, lastDone = 0, seen = 0, wake, startedAt = 0;
 const say = s => { $('msg').textContent = s; };
-Object.assign(Tracker, { pace: () => now() - seen > 6000 && now() - startedAt > 15000 ? 110 : 20, want: () => want, active: () => live, onPose: m => { light = Tracker.light; result(m); }, onProgress: k => { if ($('go').disabled && k < 1) say('Getting ready: ' + Math.round(k * 100) + '%'); } });
+Object.assign(Tracker, { pace: () => now() - seen > 6000 && now() - startedAt > 15000 ? 110 : 20, want: () => want, more: () => more, active: () => live, onPose: m => { light = Tracker.light; result(m); }, onProgress: k => { if ($('go').disabled && k < 1) say('Getting ready: ' + Math.round(k * 100) + '%'); } });
 if (self.ASSETS) Tracker.load().catch(() => {}); // fetch while the person is still reading
 let revived = 0;
 async function openCamera() { const t = await Tracker.camera({ facingMode: facing, frameRate: { ideal: 30 } });
@@ -260,8 +267,8 @@ function link() {
 }
 function send(m) { if (linked && !conn && sock?.readyState === 1) { if (sock.bufferedAmount < 4000) sock.send(JSON.stringify(m)); return; } if (linked && m.poses && fast?.readyState === 'open') { if (fast.bufferedAmount < 1500) fast.send(pack(m)); return; } const d = conn?.dataChannel; if (linked && d?.readyState === 'open' && d.bufferedAmount < 4000) conn.send(m); }
 
-let tv = null;
-const heard = m => { if (m.reset && Tracker.up) Tracker.boot(Tracker.where).catch(e => Tracker.failed(e)); if (m.n) want = m.n; if (typeof m.say === 'string') aloud(m.say.slice(0, 160)); if (m.tv) tv = m.tv; if (m.ping !== undefined) send({ pong: m.ping, at: now() }); if (m.tvs !== undefined) tvs = m.tvs; };
+let tv = null, more = 0;
+const heard = m => { if (m.reset && Tracker.up) Tracker.boot(Tracker.where).catch(e => Tracker.failed(e)); if (m.n) { want = m.n; more = m.more ? 1 : 0; } if (typeof m.say === 'string') aloud(m.say.slice(0, 160)); if (m.tv) tv = m.tv; if (m.ping !== undefined) send({ pong: m.ping, at: now() }); if (m.tvs !== undefined) tvs = m.tvs; };
 function result({ poses, tops, t, ms, mode }) {
   if (!live) return; const T = now(), r = x => Math.round(x * 1e4) / 1e4; fps += (1000 / Math.max(1, T - lastDone) - fps) * .1; lastDone = T; if (poses.length) { seen = T; const p = poses[0]; box = Math.abs(p[11][0] - p[12][0]); }
   send({ t: Math.round(t * 10) / 10, size: [video.videoWidth, video.videoHeight], light: Math.round(light), ms: Math.round(ms), mode, tops, poses: poses.map(p => KEYS.flatMap(k => p[k].map(r))) });

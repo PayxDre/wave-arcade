@@ -4512,7 +4512,7 @@ let g = canvas.getContext("2d");
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const pick = (a) => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a + (b - a) * k, now = () => performance.now();
 const MOST = 5, COLORS = ["#ffd21f", "#35e0ff", "#ff6fae", "#7be04a", "#ff8f2e"], NAMES = ["Yellow", "Blue", "Pink", "Green", "Orange"], LEVELS = ["Easy", "Normal", "Hard", "Auto", "Little kids"], WAYS = ["Standing", "Sitting", "Left hand", "Right hand"], INK = "#260a2e";
-let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], hats: [0, 0, 0, 0, 0], help: [0, 0, 0, 0, 0], names: ["", "", "", "", ""], folk: {}, bonus: 0, daily: "", picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], hats: [0, 0, 0, 0, 0], tempo: 2, help: [0, 0, 0, 0, 0], names: ["", "", "", "", ""], folk: {}, bonus: 0, daily: "", picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
 try {
   save = { ...save, ...JSON.parse(localStorage.waveArcade || "{}") };
 } catch (e) {
@@ -4533,7 +4533,11 @@ const mark = (p, ok) => {
   if (ok) p.goodAt = now();
   p.form = lerp((_a2 = p.form) != null ? _a2 : 0.8, ok ? 1 : 0, 0.12);
 };
-const pace = () => tiny() ? 0.7 : auto() ? clamp(1 + (players.reduce((a, p) => {
+let slowBy = 1;
+const pace = () => {
+  var _a2;
+  return pace0() * [0.55, 0.8, 1, 1.2][(_a2 = save.tempo) != null ? _a2 : 2] * (players.some((p) => save.help[p.i]) && !tiny() ? 0.62 : 1) / slowBy;
+}, pace0 = () => tiny() ? 0.6 : auto() ? clamp(1 + (players.reduce((a, p) => {
   var _a2;
   return a + ((_a2 = p.form) != null ? _a2 : 0.8);
 }, 0) / players.length - 0.8) * 1.1, 0.78, 1.25) : 1;
@@ -4890,7 +4894,7 @@ function frameView(dt) {
 }
 const toWorld = (x, y) => [(x - view.x) * view.s, (y - view.y) * view.s];
 const USED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
-let menuReach = 0.3;
+let menuReach = 0.3, upSeen = -1e9;
 function onPoses({ poses, tops, t, ms, mode }) {
   var _a2, _b, _c;
   const T = now(), [vw, vh] = vid();
@@ -4959,12 +4963,19 @@ function onPoses({ poses, tops, t, ms, mode }) {
     }
   });
   others = [...free].filter((f) => ![...got.values()].includes(f));
+  notice3(others, T);
   const up = others.find((f) => {
     const n = f.q(0), h = [f.q(15), f.q(16)];
     return h.some((w) => w[2] > 0.5 && w[1] < n[1] - f.sw * 0.15);
   });
-  raisedAt = up ? raisedAt || T : 0;
-  raiser = up || null;
+  if (up) {
+    raisedAt = raisedAt || T;
+    raiser = up;
+    upSeen = T;
+  } else if (T - upSeen > 700) {
+    raisedAt = 0;
+    raiser = null;
+  }
   for (const [p, f] of got) {
     if (t <= (p.at || -1e9) && t > p.at - 3e3) continue;
     const recent = T - p.seen < 600, old = recent && p.vb, dt = clamp((t - (p.at || 0)) / 1e3, 5e-3, 0.1), real = clamp((t - (p.at || 0)) / 1e3, 0.01, 0.6), near = 1 - Math.exp(-real * 21);
@@ -5249,6 +5260,10 @@ function drawHands(T, bladed) {
         circle(h.trail[i].x, h.trail[i].y, 7 + 17 * i / n, COLORS[p.i]);
         g.globalAlpha = 1;
       }
+    }
+    if (T - h.t < 300 && mapped()) {
+      if (!h.low && h.cx !== void 0) mitten(h.cx, h.cy, COLORS[p.i], h === p.hands[1]);
+      continue;
     }
     if (T - h.t < 300) {
       const x = (_a2 = h.rx) != null ? _a2 : h.x, y = (_b = h.ry) != null ? _b : h.y;
@@ -6121,9 +6136,9 @@ function solve({ sw, j }, man, o) {
   bone(out2, 2, Rc, S2, c0, top);
   bone(out2, 0, Rp, S2, p0, hip);
   for (let i = 0; i < 12; i++) out2[12 + i] = (out2[i] + out2[24 + i]) / 2;
-  const limb = (from, to, z, L, lean) => {
-    const d = [to[0] - from[0], to[1] - from[1], 0], flat = Math.hypot(d[0], d[1]), deep = Math.sqrt(Math.max(0, L * L - flat * flat));
-    d[2] = deep * clamp(z / (L * 0.35) + lean * away2, -1, 1);
+  const limb = (from, to, z, L2, lean) => {
+    const d = [to[0] - from[0], to[1] - from[1], 0], flat = Math.hypot(d[0], d[1]), deep = Math.sqrt(Math.max(0, L2 * L2 - flat * flat));
+    d[2] = deep * clamp(z / (L2 * 0.35) + lean * away2, -1, 1);
     return plus(from, d);
   };
   for (const [s, e, w, t, k] of [[-1, 13, 15, 19, 8], [1, 14, 16, 20, 5]]) {
@@ -6353,9 +6368,9 @@ function solid(make2, detail = 1) {
     },
     // A tapering tube with round ends along a list of [x, y, z, radius]
     limb(pts, col, nu = 14, nv = 22) {
-      const L = pts.length - 1;
+      const L2 = pts.length - 1;
       grid(nu, nv, (u, v2) => {
-        const t = clamp((v2 - 0.1) / 0.8, 0, 1) * L, i = Math.min(L - 1, Math.floor(t)), q = t - i, s = q * q * (3 - 2 * q), A = pts[i], Z = pts[i + 1], c = [0, 1, 2].map((k) => lerp(A[k], Z[k], q)), rr = lerp(A[3], Z[3], s), d2 = unit(sub(Z, A)), x = unit(cross(d2, Math.abs(d2[2]) > 0.8 ? [0, 1, 0] : [0, 0, 1])), y = cross(d2, x), end = v2 < 0.1 ? 1 - v2 / 0.1 : v2 > 0.9 ? (v2 - 0.9) / 0.1 : 0, g2 = Math.cos(end * Math.PI / 2), h = Math.sin(end * Math.PI / 2) * (v2 < 0.5 ? -1 : 1), a = u * TAU, n = plus([x[0] * Math.cos(a), x[1] * Math.cos(a), x[2] * Math.cos(a)], y, Math.sin(a));
+        const t = clamp((v2 - 0.1) / 0.8, 0, 1) * L2, i = Math.min(L2 - 1, Math.floor(t)), q = t - i, s = q * q * (3 - 2 * q), A = pts[i], Z = pts[i + 1], c = [0, 1, 2].map((k) => lerp(A[k], Z[k], q)), rr = lerp(A[3], Z[3], s), d2 = unit(sub(Z, A)), x = unit(cross(d2, Math.abs(d2[2]) > 0.8 ? [0, 1, 0] : [0, 0, 1])), y = cross(d2, x), end = v2 < 0.1 ? 1 - v2 / 0.1 : v2 > 0.9 ? (v2 - 0.9) / 0.1 : 0, g2 = Math.cos(end * Math.PI / 2), h = Math.sin(end * Math.PI / 2) * (v2 < 0.5 ? -1 : 1), a = u * TAU, n = plus([x[0] * Math.cos(a), x[1] * Math.cos(a), x[2] * Math.cos(a)], y, Math.sin(a));
         return [plus(plus(c, n, rr * g2), d2, rr * h), plus([n[0] * g2, n[1] * g2, n[2] * g2], d2, h)];
       }, col);
     },
@@ -7921,7 +7936,7 @@ function drawPerson(p, T) {
   const q = poseOf(p);
   if (q) drawBody(q, lookOf(p), COLORS[p.i], T);
 }
-function madePose(x, y, sw, [L, R], dx = 0, dy = 0) {
+function madePose(x, y, sw, [L2, R], dx = 0, dy = 0) {
   x += dx * sw;
   y += dy * sw;
   const at2 = (a, b) => ({ x: x + a * sw, y: y + b * sw }), elbow = ([hx, hy], s) => {
@@ -7929,7 +7944,7 @@ function madePose(x, y, sw, [L, R], dx = 0, dy = 0) {
     return at2(mx + s * h * 0.75, my + h * 0.55);
   };
   const low = Math.max(0, dy) * 0.75, foot = 3.75 - Math.max(0, dy);
-  return { sw, j: { 11: at2(-0.5, 0), 12: at2(0.5, 0), 13: elbow(L, -1), 14: elbow(R, 1), 15: at2(...L), 16: at2(...R), 23: at2(-0.35, 1.45), 24: at2(0.35, 1.45), 25: at2(-0.4 - low, 2.6 - low * 0.7), 26: at2(0.4 + low, 2.6 - low * 0.7), 27: at2(-0.42, foot), 28: at2(0.42, foot), 0: at2(0, -0.68), 7: at2(-0.24, -0.72), 8: at2(0.24, -0.72), head: at2(0, -0.72) } };
+  return { sw, j: { 11: at2(-0.5, 0), 12: at2(0.5, 0), 13: elbow(L2, -1), 14: elbow(R, 1), 15: at2(...L2), 16: at2(...R), 23: at2(-0.35, 1.45), 24: at2(0.35, 1.45), 25: at2(-0.4 - low, 2.6 - low * 0.7), 26: at2(0.4 + low, 2.6 - low * 0.7), 27: at2(-0.42, foot), 28: at2(0.42, foot), 0: at2(0, -0.68), 7: at2(-0.24, -0.72), 8: at2(0.24, -0.72), head: at2(0, -0.72) } };
 }
 let photos = null;
 function snapMenus() {
@@ -7954,16 +7969,16 @@ const Letters = {
   N: 32,
   // Same number of evenly spaced points for every path, centered and scaled, with the direction of travel at each
   prep(path2) {
-    const N = this.N, L = [0];
-    for (let i = 1; i < path2.length; i++) L.push(L[i - 1] + Math.hypot(path2[i][0] - path2[i - 1][0], path2[i][1] - path2[i - 1][1]));
-    const all = L[L.length - 1];
+    const N = this.N, L2 = [0];
+    for (let i = 1; i < path2.length; i++) L2.push(L2[i - 1] + Math.hypot(path2[i][0] - path2[i - 1][0], path2[i][1] - path2[i - 1][1]));
+    const all = L2[L2.length - 1];
     if (!all) return null;
     const P = [];
     let k = 1;
     for (let i = 0; i < N; i++) {
       const at2 = all * i / (N - 1);
-      while (k < L.length - 1 && L[k] < at2) k++;
-      const f = Math.min(1, Math.max(0, (at2 - L[k - 1]) / (L[k] - L[k - 1] || 1)));
+      while (k < L2.length - 1 && L2[k] < at2) k++;
+      const f = Math.min(1, Math.max(0, (at2 - L2[k - 1]) / (L2[k] - L2[k - 1] || 1)));
       P.push([path2[k - 1][0] + (path2[k][0] - path2[k - 1][0]) * f, path2[k - 1][1] + (path2[k][1] - path2[k - 1][1]) * f]);
     }
     return this.shape(P);
@@ -8414,10 +8429,10 @@ let SECONDS = 60;
     },
     hand(p, h, x0, y0, x1, y1, fast) {
       if (!fast) return;
-      const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy || 1;
+      const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1;
       for (const o of items.slice()) {
         if (o.kind === "bomb" && guest && Math.hypot(o.x - guest.x, o.y - guest.y) < 260) continue;
-        const k = clamp(((o.x - x0) * dx + (o.y - y0) * dy) / L, 0, 1);
+        const k = clamp(((o.x - x0) * dx + (o.y - y0) * dy) / L2, 0, 1);
         if (Math.hypot(o.x - x0 - dx * k, o.y - y0 - dy * k) < o.r + (o.kind === "bomb" ? -8 : 28 + (aid(p) - 1) * 90)) hit2(p, o, Math.atan2(dy, dx));
       }
     },
@@ -8908,9 +8923,10 @@ let SHAPES;
   const rule = () => [{ t: 5.2, ok: 0.42 }, { t: 3.8, ok: 0.5 }, { t: 2.7, ok: 0.56 }][lvl()];
   const PAINT = ["#ff8a1f", "#e0457b", "#2f9bff", "#7a4fe0", "#13a886"];
   const points = (arms, sw) => [-1, 1].map((s, i) => {
-    const [u, f] = arms[i].map((a) => a * TAU / 360), x0 = s * sw * 0.5, L = sw * 0.82, x1 = x0 + s * Math.cos(u) * L, y1 = -Math.sin(u) * L;
-    return [[x0, 0], [x1, y1], [x1 + s * Math.cos(f) * L * 1.12, y1 - Math.sin(f) * L * 1.12]];
+    const [u, f] = arms[i].map((a) => a * TAU / 360), x0 = s * sw * 0.5, L2 = sw * 0.82, x1 = x0 + s * Math.cos(u) * L2, y1 = -Math.sin(u) * L2;
+    return [[x0, 0], [x1, y1], [x1 + s * Math.cos(f) * L2 * 1.12, y1 - Math.sin(f) * L2 * 1.12]];
   });
+  let hit2 = 0;
   SHAPES = { POSES, match: match2, points };
   GAMES.push({
     id: "shape",
@@ -8940,7 +8956,7 @@ let SHAPES;
         const early = timeLeft > SECONDS - 14;
         let q;
         do
-          q = pick(POSES.filter((o) => o[3] <= (early ? 0 : lvl() + (timeLeft < 30 ? 1 : 0))));
+          q = pick(POSES.filter((o) => o[3] <= (early || tiny() || players.some((p) => save.help[p.i]) ? 0 : lvl() + (timeLeft < 30 ? 1 : 0))));
         while (q === prev2);
         prev2 = q;
         wall = { pose: q, arms: [q[1], q[2]], t: 0, total: R.t * (1 - (1 - timeLeft / SECONDS) * 0.28) / pace(), col: pick(PAINT) };
@@ -8954,6 +8970,13 @@ let SHAPES;
       for (const p of players) {
         p.m = match2(p, wall.arms);
         if (left < 0.45 && left > -0.12) p.near.push(p.m.all);
+      }
+      if (tiny() || players.some((p) => save.help[p.i])) {
+        hit2 = players.every((p) => away(p) || p.m && p.m.all >= R.ok / aid(p)) ? (hit2 || 0) + dt : 0;
+        if (hit2 > 0.7 && left > 0.5) {
+          wall.t = wall.total - 0.45;
+          hit2 = 0;
+        }
       }
       if (left < -0.12) {
         for (const p of players) {
@@ -8979,8 +9002,9 @@ let SHAPES;
           }
           p.m = null;
         }
+        slowBy = clamp(slowBy * (players.some((p) => p.chain === 0) ? 1.12 : 0.97), 1, 1.7);
         wall = null;
-        gapT = 0.75;
+        gapT = 0.75 * slowBy;
       }
     },
     draw() {
@@ -9199,13 +9223,13 @@ let SHAPES;
       c = pick(LIST.filter(fits));
     while (tries++ < 200 && (c === last || seen.includes(c) || c.trap && (lvl() === 0 || round < 4 || Math.random() < 0.5)));
     seen.push(c);
-    if (seen.length > 14) seen.shift();
+    if (seen.length > (easygoing() ? 6 : 14)) seen.shift();
     last = now_ = c;
-    t = 0;
+    t = easygoing() ? -1.4 : -0.5;
     round++;
     order = 0;
     twist = round % 5 === 0 && players.length > 1 && lead() ? "steal" : round % 4 === 0 ? "double" : "";
-    len2 = Math.max([2.6, 1.9, 1.5][lvl()], [4.6, 3.7, 3][lvl()] * (1 - round * 0.018) / pace()) + (c.still ? 0.3 : 0) + (c.reps > 2 || c.spin ? 0.9 : 0) - (c.trap ? 0.8 : 0);
+    len2 = Math.max([3.4, 2.4, 1.6][lvl()], [5.6, 4.6, 3.2][lvl()] * (1 - round * (easygoing() ? 0 : 0.012))) / pace() + (c.still ? 0.3 : 0) + (c.reps > 2 || c.spin ? 0.9 : 0) - (c.trap ? 0.8 : 0);
     for (const p of players) {
       p.done = p.out = false;
       p.fill = 0;
@@ -9392,7 +9416,8 @@ let SHAPES;
     const c = players.map(reach).sort((a, b) => a.x - b.x);
     return Math.min(...c.slice(1).map((q, i) => (q.x - c[i].x) / Math.max(q.sw, c[i].sw)));
   };
-  const fits = (c) => !(c.legs && sitting()) && !(c.side && players.length > 1 && apart() < 5) && !(c.two && oneHand()) && !(c.arm !== void 0 && armOff(c.arm)) && !(c.knees && players.some((p) => !p.joints || p.joints[25].v < 0.5 || p.joints[26].v < 0.5));
+  const GENTLE = ["Hands up!", "Clap!", "Arms out wide!", "Touch your head!", "Touch your nose!", "Jump!", "Wiggle!", "Flap your wings!", "Run on the spot!", "Duck down!", "Touch your toes!", "Raise the roof!"], easygoing = () => tiny() || players.some((p) => save.help[p.i]);
+  const fits = (c) => (!easygoing() || GENTLE.includes(c.say)) && !(c.legs && sitting()) && !(c.side && players.length > 1 && apart() < 5) && !(c.two && oneHand()) && !(c.arm !== void 0 && armOff(c.arm)) && !(c.knees && players.some((p) => !p.joints || p.joints[25].v < 0.5 || p.joints[26].v < 0.5));
   let now_, last, t, len2, rest, round, seen = [], twist, order, leader;
   const rush = () => timeLeft < 16, worth = () => (rush() ? 2 : 1) * (twist === "double" ? 2 : 1), lead = () => {
     const s = [...players].sort((a, b) => b.score - a.score);
@@ -9400,6 +9425,7 @@ let SHAPES;
   };
   GAMES.push({
     id: "quick",
+    peekSay: () => now_ && now_.say,
     title: "Quick Fire",
     line: "Do what it says, fast!",
     tip: () => players.length > 1 ? "First one done gets the most points!" : "It gets quicker and quicker",
@@ -9484,18 +9510,19 @@ let SHAPES;
             p.chain = 0;
             if (!p.out) {
               const n = reach(p);
-              pop(n.x, n.y - n.sw * 1.5, "Too slow!", "#ff9aa5", 70);
+              pop(n.x, n.y - n.sw * 1.5, pick(["Nice try!", "Almost!", "Next one!"]), "#ffe45c", 70);
             }
           }
         }
         if (players.every((p) => !p.done)) sfx.miss();
+        slowBy = clamp(slowBy * (players.some((p) => !p.done) ? 1.13 : t < len2 * 0.45 ? 0.95 : 1), 1, 1.8);
         now_ = null;
-        rest = 0.55;
+        rest = 0.55 * slowBy + (easygoing() ? 0.6 : 0);
       }
     },
     draw(T) {
       if (!now_) return;
-      const c = now_, k = clamp(1 - t / len2, 0, 1), z = 1 + Math.max(0, 0.25 - t) * 2;
+      const c = now_, k = clamp(1 - t / len2, 0, 1), z = 1 + clamp(0.25 - Math.abs(t), 0, 0.25) * 2;
       fit(c.say, 205, 118 * z, c.trap ? "#ff9aa5" : "#fff");
       g.fillStyle = INK;
       g.beginPath();
@@ -9651,6 +9678,7 @@ let SHAPES;
   ];
   GAMES.push({
     id: "mirror",
+    loose: true,
     title: "Magic Mirror",
     line: "Clap to change what you look like",
     tip: () => "Your own character comes back after",
@@ -10051,10 +10079,10 @@ let SHAPES;
     }
   }, pose2 = function(p) {
     const f = p.foe, T = stateT * 3 + p.i, bob = Math.sin(T) * 0.05, s = f.side;
-    let L = f.low ? [-0.42, 0.75] : [-0.3, -0.3], R = f.low ? [0.42, 0.75] : [0.3, -0.3], zl = 0.8, zr = 0.8, dx = Math.sin(T * 0.5) * 0.16, dy = 0.08 + bob, gl = [1, 1];
+    let L2 = f.low ? [-0.42, 0.75] : [-0.3, -0.3], R = f.low ? [0.42, 0.75] : [0.3, -0.3], zl = 0.8, zr = 0.8, dx = Math.sin(T * 0.5) * 0.16, dy = 0.08 + bob, gl = [1, 1];
     const wind = clamp(f.t / 0.22, 0, 1), go2 = f.st === "strike" ? clamp(f.t / STRIKE, 0, 1) : 0, put = (h, xy, z, big = 1) => {
       if (h < 0) {
-        L = xy;
+        L2 = xy;
         zl = z;
         gl[0] = big;
       } else {
@@ -10079,20 +10107,20 @@ let SHAPES;
       }
     }
     if (f.st === "open") {
-      L = [-0.9, 1.1 + Math.sin(T * 3) * 0.1];
+      L2 = [-0.9, 1.1 + Math.sin(T * 3) * 0.1];
       R = [0.9, 1.1 - Math.sin(T * 3) * 0.1];
       zl = zr = 0.1;
       dx = Math.sin(T * 2.4) * 0.3;
       dy = 0.16;
     }
     if (f.st === "enter") {
-      L = [-0.6, -1.5 + Math.sin(T * 4) * 0.1];
+      L2 = [-0.6, -1.5 + Math.sin(T * 4) * 0.1];
       R = [0.6, -1.5 - Math.sin(T * 4) * 0.1];
       zl = zr = 0;
       dy = -Math.abs(Math.sin(T * 2)) * 0.12;
     }
     dx += f.hx * 0.5;
-    const c = World.at(px(p) + dx * 0.42, 1.44, -0.35 - f.back * 0.5), sw = c.k * 0.45, m = madePose(c.x, c.y, sw, [L, R], 0, Math.max(0, dy));
+    const c = World.at(px(p) + dx * 0.42, 1.44, -0.35 - f.back * 0.5), sw = c.k * 0.45, m = madePose(c.x, c.y, sw, [L2, R], 0, Math.max(0, dy));
     m.j[15].z = -zl * sw / 0.7;
     m.j[16].z = -zr * sw / 0.7;
     m.j[13].z = m.j[15].z * 0.35;
@@ -10558,9 +10586,9 @@ let SHAPES;
       World.put("box", 0, 0.35, -17.2, { s: [16, 0.5, 0.1], col: "#1e3a8a" });
       for (const s of [-1, 1]) World.put("box", s * 9.6, 0.35, -9, { s: [0.1, 0.5, 14], col: "#1e3a8a" });
       for (let i = 0; i < 4; i++) World.put("cloud", (i - 1.5) * 30, 19 + hash(i) * 6, -85, { s: 5, glow: 0.5 });
-      const f = FOES[foe.i], sw = foe.swing, k = sw < 0.4 ? sw / 0.4 : 1, L = foe.sad ? [-0.5, -0.75] : [-0.75, 0.55], R = foe.sad ? [0.5, -0.75] : k < 1 ? [lerp(1.7, -0.4, k), lerp(0.2, -0.5, k)] : [1.05, 0.35];
+      const f = FOES[foe.i], sw = foe.swing, k = sw < 0.4 ? sw / 0.4 : 1, L2 = foe.sad ? [-0.5, -0.75] : [-0.75, 0.55], R = foe.sad ? [0.5, -0.75] : k < 1 ? [lerp(1.7, -0.4, k), lerp(0.2, -0.5, k)] : [1.05, 0.35];
       {
-        const body = madePose(0, 0, 100, [L, R]);
+        const body = madePose(0, 0, 100, [L2, R]);
         drawBody(inWorld(body, foe.x, 0, FAR, { back: false, phase: foe.sad ? null : foe.legs, tall: 1.12 }), LOOKS[f.look], f.shirt, 0, { racket: k < 1 ? 1.2 - k * 2.2 : -0.5 });
         World.shadow(foe.x, FAR, 0.6);
       }
@@ -11297,8 +11325,8 @@ let SHAPES;
 }
 {
   let make2 = function(n) {
-    const L = LEVELS2[n % LEVELS2.length];
-    return { n, L, c: [], m: L.m.map((w) => ({ ...w, u: 0, v: 0, fired: 0, px: w.x })), got: 0, lost: 0, events: [] };
+    const L2 = LEVELS2[n % LEVELS2.length];
+    return { n, L: L2, c: [], m: L2.m.map((w) => ({ ...w, u: 0, v: 0, fired: 0, px: w.x })), got: 0, lost: 0, events: [] };
   }, bump2 = function(c, x0, y0, x1, y1, vx, vy, bounce = 0.12) {
     const dx = x1 - x0, dy = y1 - y0, k = clamp(((c.x - x0) * dx + (c.y - y0) * dy) / (dx * dx + dy * dy || 1), 0, 1), nx = c.x - x0 - dx * k, ny = c.y - y0 - dy * k, d = Math.hypot(nx, ny);
     if (d >= R || d < 1e-6) return false;
@@ -12116,16 +12144,16 @@ let SHAPES;
         for (let i = 0; i < 3; i++) World.put("thin", x, TOP + 0.335, z, { s: [0.1 + i * 0.11, 0.1 + i * 0.11, 0.3], rx: Math.PI / 2, rz: a, col: "#ffffff", a: 0.35, glow: 1, ...F });
       }
       if (w === "chop") {
-        const [c0, c1, r, L] = VEG[a1], n = Math.min(9, j.n), cut = L * n / 9;
+        const [c0, c1, r, L2] = VEG[a1], n = Math.min(9, j.n), cut = L2 * n / 9;
         World.put("box", x, TOP + 0.05, z, { s: [0.95 * (many() ? 0.9 : 1), 0.05, 0.42], col: "#e3b983", ...F });
-        const left = x - L / 2, y = TOP + 0.1 + r;
-        if (cut < L - 0.02) {
-          World.put("rod", left + (L - cut) / 2, y, z, { s: [(L - cut) / 2, r, r], col: c0, ...F });
-          World.put("rod", left + (L - cut), y, z, { s: [0.012, r * 0.97, r * 0.97], col: c1, ...F });
+        const left = x - L2 / 2, y = TOP + 0.1 + r;
+        if (cut < L2 - 0.02) {
+          World.put("rod", left + (L2 - cut) / 2, y, z, { s: [(L2 - cut) / 2, r, r], col: c0, ...F });
+          World.put("rod", left + (L2 - cut), y, z, { s: [0.012, r * 0.97, r * 0.97], col: c1, ...F });
           if (a1 === "carrot") for (const s of [-1, 0, 1]) World.put("spike", left, y, z + s * 0.05, { s: [0.05, 0.3, 0.05], rz: 1.35 + s * 0.3, col: "#4f9f3f", ...F });
         }
-        for (let i = 0; i < n; i++) World.put("rod", left + L - (i + 0.5) * L / 9 + 0.1 + (n - i) * 0.012, y - 0.02 - Math.min(0.1, (n - i) * 0.02), z + (i * 7 % 3 - 1) * 0.03, { s: [L / 22, r, r], rz: 0.22 + (n - i) * 0.06, col: i % 2 ? c0 : c1, ...F });
-        const down = j.hit > 0, kx = left + Math.max(0.05, L - cut);
+        for (let i = 0; i < n; i++) World.put("rod", left + L2 - (i + 0.5) * L2 / 9 + 0.1 + (n - i) * 0.012, y - 0.02 - Math.min(0.1, (n - i) * 0.02), z + (i * 7 % 3 - 1) * 0.03, { s: [L2 / 22, r, r], rz: 0.22 + (n - i) * 0.06, col: i % 2 ? c0 : c1, ...F });
+        const down = j.hit > 0, kx = left + Math.max(0.05, L2 - cut);
         World.put("knife", kx + 0.02, down ? TOP + 0.16 : clamp(h.y, TOP + 0.5, 2.5), z + 0.1, { s: 1.15, ...F });
       }
       if (w === "shake") {
@@ -12296,7 +12324,7 @@ let SHAPES;
     }
     return -v;
   }, bolt2 = function(x0, y0, x1, y1, col, w, wild) {
-    const n = Math.max(4, Math.round(Math.hypot(x1 - x0, y1 - y0) / 42)), pts = [[x0, y0]], L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L, ny = (x1 - x0) / L;
+    const n = Math.max(4, Math.round(Math.hypot(x1 - x0, y1 - y0) / 42)), pts = [[x0, y0]], L2 = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L2, ny = (x1 - x0) / L2;
     for (let i = 1; i < n; i++) {
       const t = i / n, j = (Math.random() - 0.5) * wild * Math.sin(t * Math.PI);
       pts.push([lerp(x0, x1, t) + nx * j, lerp(y0, y1, t) + ny * j]);
@@ -12872,6 +12900,7 @@ let SHAPES;
   ];
   GAMES.push({
     id: "play",
+    loose: true,
     title: "Playground",
     line: "Ten magic things to do together",
     tip: () => "No scores and no rush. Just play!",
@@ -13425,12 +13454,12 @@ const kidsGame = { noScore: true, noParty: true, kids: true, seconds: 120, tint:
     const x0 = clamp(many() ? c.x : c.x, z * 0.5 + 40, W - z * 0.5 - 40) - wide * z / 2, y0 = clamp(c.y - c.sw * 1.45, 290, 890 - z);
     p.sky = { l, z, s: 0, k: 0, t: 0, idle: 0, won: 0, S: S2.map((P) => {
       const all = [];
-      let L = 0;
-      for (let i2 = 1; i2 < P.length; i2++) L += Math.hypot(P[i2][0] - P[i2 - 1][0], P[i2][1] - P[i2 - 1][1]);
-      const n = Math.max(3, Math.round(L * 7));
+      let L2 = 0;
+      for (let i2 = 1; i2 < P.length; i2++) L2 += Math.hypot(P[i2][0] - P[i2 - 1][0], P[i2][1] - P[i2 - 1][1]);
+      const n = Math.max(3, Math.round(L2 * 7));
       let i = 1, a = 0;
       for (let k = 0; k <= n; k++) {
-        const at2 = L * k / n;
+        const at2 = L2 * k / n;
         while (i < P.length - 1 && a + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) < at2) {
           a += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
           i++;
@@ -14210,6 +14239,657 @@ const kidsGame = { noScore: true, noParty: true, kids: true, seconds: 120, tint:
     // for test/bowl.js
   });
 }
+function person(x, y, k, col, arms, { face = true, ghost = false, glow = 0 } = {}) {
+  g.save();
+  g.translate(x, y);
+  g.scale(k, k);
+  g.lineCap = g.lineJoin = "round";
+  if (glow) {
+    circle(0, 10, 118, "#7be04a" + Math.round(glow * 90).toString(16).padStart(2, "0"));
+  }
+  const parts = (c, w) => {
+    var _a2;
+    g.strokeStyle = g.fillStyle = c;
+    g.lineWidth = 27 + w;
+    for (const [s, h] of [[-1, arms[0]], [1, arms[1]]]) {
+      const hx = h[0] * 50, hy = h[1] * 50, sx = s * 30, mx = (sx + hx) / 2, my = hy / 2, d = Math.hypot(hx - sx, hy) / 2, b = (_a2 = h[2]) != null ? _a2 : Math.sqrt(Math.max(0, 46 * 46 - d * d)) * 0.8;
+      g.beginPath();
+      g.moveTo(sx, 0);
+      g.quadraticCurveTo(mx + s * b, my + b * 0.35, hx, hy);
+      g.stroke();
+    }
+    g.beginPath();
+    g.moveTo(-17, 78);
+    g.lineTo(-19, 136);
+    g.moveTo(17, 78);
+    g.lineTo(19, 136);
+    g.stroke();
+    g.beginPath();
+    g.roundRect(-34 - w / 2, -14 - w / 2, 68 + w, 104 + w, 28);
+    g.fill();
+    g.beginPath();
+    g.arc(0, -56, 37 + w / 2, 0, TAU);
+    g.fill();
+  };
+  if (ghost) {
+    g.setLineDash([]);
+    parts("#ffffff", 14);
+    parts("#5b4a80", 0);
+  } else {
+    parts(INK, 16);
+    parts(col, 0);
+  }
+  for (const h of arms) circle(h[0] * 50, h[1] * 50, 17, ghost ? "#fff" : "#ffe0bd");
+  if (face) {
+    circle(-13, -60, 5.5, INK);
+    circle(13, -60, 5.5, INK);
+    g.strokeStyle = INK;
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(0, -52, 14, 0.35, Math.PI - 0.35);
+    g.stroke();
+  }
+  g.restore();
+}
+const UP = [[-0.95, 1.45], [0.9, -2.2]], waving = (T) => {
+  const k = clamp(Math.sin(T / 520) * 1.8 + 1.1, 0, 1);
+  return [[-0.95, 1.45], [lerp(1, 0.9, k) + Math.sin(k * Math.PI) * 1.05 + Math.sin(T / 110) * 0.14 * k, lerp(1.45, -2.2, k)]];
+}, onHead = (T) => {
+  const k = clamp(Math.sin(T / 520) * 1.8 + 1.1, 0, 1), o = Math.sin(k * Math.PI) * 0.7;
+  return [[-lerp(1, 0.56, k) - o, lerp(1.4, -1.85, k), 20 + k * 54], [lerp(1, 0.56, k) + o, lerp(1.4, -1.85, k), 20 + k * 54]];
+};
+const dial = (x, y, r, k, col = "#7be04a", w = 18) => {
+  g.lineCap = "round";
+  ring(x, y, r, INK + "b0", w + 8);
+  if (k > 0) {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.beginPath();
+    g.arc(x, y, r, -TAU / 4, -TAU / 4 + TAU * Math.min(1, k));
+    g.stroke();
+  }
+};
+const tickMark = (x, y, k) => {
+  circle(x, y, 34 * k, "#1c9a4a");
+  ring(x, y, 34 * k, "#fff", 6 * k);
+  g.strokeStyle = "#fff";
+  g.lineWidth = 11 * k;
+  g.lineCap = g.lineJoin = "round";
+  g.beginPath();
+  g.moveTo(x - 15 * k, y + 1 * k);
+  g.lineTo(x - 4 * k, y + 13 * k);
+  g.lineTo(x + 17 * k, y - 12 * k);
+  g.stroke();
+};
+function turtle(x, y, k, T = 0) {
+  g.save();
+  g.translate(x, y);
+  g.scale(k, k);
+  const s = Math.sin(T / 340) * 5;
+  for (const q of [-34, 26]) {
+    g.fillStyle = "#7ec850";
+    g.beginPath();
+    g.ellipse(q + s * 0.6, 34, 13, 17, 0, 0, TAU);
+    g.fill();
+  }
+  circle(66 + s, 2, 21, "#7ec850");
+  circle(73 + s, -4, 5, INK);
+  g.fillStyle = "#2f8f4a";
+  g.strokeStyle = INK;
+  g.lineWidth = 5;
+  g.beginPath();
+  g.arc(0, 22, 54, Math.PI, 0);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.strokeStyle = "#8fdc7a";
+  g.lineWidth = 6;
+  g.beginPath();
+  g.moveTo(-24, 20);
+  g.lineTo(-13, -16);
+  g.moveTo(24, 20);
+  g.lineTo(13, -16);
+  g.moveTo(-34, 0);
+  g.lineTo(34, 0);
+  g.stroke();
+  g.restore();
+}
+function rabbit(x, y, k, T = 0) {
+  g.save();
+  g.translate(x, y - Math.abs(Math.sin(T / 170)) * 14 * k);
+  g.scale(k, k);
+  g.fillStyle = "#fff";
+  g.strokeStyle = INK;
+  g.lineWidth = 5;
+  for (const a of [-0.25, 0.12]) {
+    g.save();
+    g.translate(34, -26);
+    g.rotate(a);
+    g.beginPath();
+    g.ellipse(0, -32, 10, 32, 0, 0, TAU);
+    g.fill();
+    g.stroke();
+    g.fillStyle = "#ffb3c7";
+    g.beginPath();
+    g.ellipse(0, -30, 4, 22, 0, 0, TAU);
+    g.fill();
+    g.fillStyle = "#fff";
+    g.restore();
+  }
+  circle(-56, 16, 14, "#fff");
+  g.beginPath();
+  g.ellipse(-8, 16, 48, 32, 0, 0, TAU);
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.arc(36, -8, 25, 0, TAU);
+  g.fill();
+  g.stroke();
+  circle(44, -12, 5, INK);
+  circle(60, -4, 5, "#ff7a9a");
+  g.restore();
+}
+function houseIcon(x, y, k) {
+  g.save();
+  g.translate(x, y);
+  g.scale(k, k);
+  g.fillStyle = "#ffe08a";
+  g.strokeStyle = INK;
+  g.lineWidth = 6;
+  g.lineJoin = "round";
+  g.beginPath();
+  g.rect(-42, -8, 84, 64);
+  g.fill();
+  g.stroke();
+  g.fillStyle = "#e8415a";
+  g.beginPath();
+  g.moveTo(-62, -4);
+  g.lineTo(0, -60);
+  g.lineTo(62, -4);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.fillStyle = "#8a5a30";
+  g.fillRect(-14, 16, 28, 40);
+  g.restore();
+}
+const playIcon = (x, y, k) => {
+  g.fillStyle = "#fff";
+  g.strokeStyle = INK;
+  g.lineWidth = 7 * k;
+  g.lineJoin = "round";
+  g.beginPath();
+  g.moveTo(x - 32 * k, y - 46 * k);
+  g.lineTo(x + 50 * k, y);
+  g.lineTo(x - 32 * k, y + 46 * k);
+  g.closePath();
+  g.stroke();
+  g.fill();
+};
+const mapped = () => !useMouse && menuReach > 0 && (state !== "play" || paused || lost) && state !== "write";
+function steady(dt) {
+  if (!mapped()) return;
+  const rows = state === "pick" && !paused;
+  for (const p of players) {
+    const c = reach(p), n = rows ? players.length : 1, mid = rows ? column(p) : W / 2, half2 = rows ? Math.min(430, W / n * 0.46) : Math.min(W * 0.46, 720);
+    p.hands.forEach((h) => {
+      var _a2, _b;
+      if (!fresh(h)) {
+        h.cx = void 0;
+        return;
+      }
+      const dx = (((_a2 = h.rx) != null ? _a2 : h.x) - c.x) / c.sw, dy = (((_b = h.ry) != null ? _b : h.y) - c.y) / c.sw, x = clamp(mid + dx / 1.6 * half2, mid - half2 * 1.04, mid + half2 * 1.04), y = 540 + (dy + 0.1) * 340;
+      h.low = dy > 1.13;
+      if (h.cx === void 0) {
+        h.cx = x;
+        h.cy = y;
+      }
+      const far = Math.hypot(x - h.cx, y - h.cy), k = 1 - Math.exp(-dt * (far > 260 ? 14 : far > 26 ? 7.5 : 2));
+      h.cx = lerp(h.cx, x, k);
+      h.cy = lerp(h.cy, y, k);
+    });
+  }
+}
+const pointX = (h) => {
+  var _a2;
+  return mapped() && h.cx !== void 0 ? h.cx : (_a2 = h.rx) != null ? _a2 : h.x;
+}, pointY = (h) => {
+  var _a2;
+  return mapped() && h.cx !== void 0 ? h.cy : (_a2 = h.ry) != null ? _a2 : h.y;
+};
+function mitten(x, y, col, right) {
+  g.save();
+  g.translate(x, y);
+  if (right) g.scale(-1, 1);
+  g.fillStyle = col;
+  g.strokeStyle = "#fff";
+  g.lineWidth = 7;
+  g.lineJoin = "round";
+  g.beginPath();
+  g.roundRect(-24, -40, 46, 62, 22);
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.ellipse(27, -4, 12, 20, 0.5, 0, TAU);
+  g.fill();
+  g.stroke();
+  g.fillStyle = "#fff";
+  g.beginPath();
+  g.roundRect(-26, 20, 50, 16, 7);
+  g.fill();
+  g.restore();
+}
+let newcomers = [];
+function notice3(list, T) {
+  for (const f of list) {
+    const n = newcomers.find((n2) => Math.hypot(n2.x - f.x, n2.y - f.y) < Math.max(n2.sw, f.sw) * 1.6), q = f.q(0), up = [f.q(15), f.q(16)].some((w) => w[2] > 0.4 && w[1] < q[1] - f.sw * 0.1);
+    if (n) Object.assign(n, { x: f.x, y: f.y, sw: f.sw, f, seen: T, up: up ? n.up || T : n.up && T - n.upAt > 900 ? 0 : n.up, upAt: up ? T : n.upAt });
+    else newcomers.push({ x: f.x, y: f.y, sw: f.sw, f, seen: T, from: T, up: up ? T : 0, upAt: up ? T : 0 });
+  }
+  newcomers = newcomers.filter((n) => T - n.seen < 1300 && !players.some((p) => p.vb && now() - p.seen < 400 && Math.hypot(p.vb.x - n.x, p.vb.y - n.y) < Math.max(p.vb.sw, n.sw) * 0.8));
+}
+const HOLD = 1100, asking = (n) => n.up ? clamp((now() - n.up) / HOLD, 0, 1) : 0, screenAt = (n) => toWorld(n.x, n.y);
+const ready2 = () => players.length < MOST && !useMouse ? newcomers.find((n) => asking(n) >= 1 && now() - n.seen < 700) : null;
+const parked = [];
+let hello = null, spokeJoin = -1e9;
+const KEEPS = ["score", "best", "chain", "hits", "cut", "saved", "shots", "froze", "stops", "passed", "walls", "coins", "cleared", "bumps", "beaten", "landed", "dodged", "kills", "blasts", "blocks", "strikes", "spares", "pins", "throws", "wins", "firsts", "through", "stars", "made", "rounds", "found", "drawn", "fed"];
+function leaves(p) {
+  var _a2;
+  parked.push({ keep: Object.fromEntries(KEEPS.map((k) => [k, p[k]])), i: p.i, top: p.top, o: outfit(p.i), at: now(), game });
+  if (parked.length > 8) parked.shift();
+  (_a2 = game.drop) == null ? void 0 : _a2.call(game, p);
+  players = players.filter((q) => q !== p);
+  say2(nameOf(p) + " left. Hold a hand up to come back!", 4e3);
+  sfx.miss();
+}
+function jumpIn(n) {
+  const f = n.f, p = player(0), busy = players.map((q) => q.i), old = parked.filter((q) => q.game === game && now() - q.at < 6e5 && !busy.includes(q.i)).map((q) => [f.top && q.top ? Math.hypot(...f.top.map((v, i) => v - q.top[i])) : 70, q]).sort((a, b) => a[0] - b[0])[0], back2 = old && old[0] < 75 ? old[1] : null;
+  newcomers = newcomers.filter((q) => q !== n);
+  p.i = back2 ? back2.i : [0, 1, 2, 3, 4].find((i) => !busy.includes(i));
+  p.vb = { x: f.x, y: f.y, sw: f.sw };
+  p.rawX = f.x;
+  p.rawY = f.y;
+  p.seen = now();
+  p.at = now() - 60;
+  p.top = f.top;
+  p.mv = freshMoves();
+  if (back2) parked.splice(parked.indexOf(back2), 1);
+  const was = players.map((q) => [q, Object.fromEntries(KEEPS.map((k) => [k, q[k]]))]);
+  players = [...players, p].sort((a, b) => {
+    var _a2, _b;
+    return (((_a2 = a.vb) == null ? void 0 : _a2.x) || 0) - (((_b = b.vb) == null ? void 0 : _b.x) || 0);
+  });
+  wantPlayers = players.length;
+  Object.assign(p, { score: 0, form: 0.8, best: 0, chain: 0, chainT: -1e9 });
+  if (game.loose) {
+    p.past = [];
+    p.pastT = 0;
+    p.score = players[0] === p ? 1 : players[0].score;
+  } else {
+    game.begin();
+    if (music.quiet && !["memory", "dance"].includes(game.id)) music.cut(false);
+  }
+  for (const [q, k] of was) for (const x in k) if (k[x] !== void 0) q[x] = k[x];
+  if (back2) {
+    for (const x in back2.keep) if (back2.keep[x] !== void 0) p[x] = back2.keep[x];
+  }
+  p.shownFor = void 0;
+  p.goodAt = now();
+  hello = { p, t: 2.2, back: !!back2 };
+  guest = null;
+  sfx.go();
+  sfx.cheer();
+  speak((back2 ? "Welcome back, " : "Hello, ") + nameOf(p) + "!");
+}
+function comeAndGo(dt) {
+  if (hello) {
+    hello.t -= dt;
+    if (hello.t <= 0) {
+      hello = null;
+      startedAt = now();
+    }
+    return true;
+  }
+  const T = now(), gone = players.filter((p) => T - p.seen > 4200);
+  if (gone.length && gone.length < players.length) {
+    gone.forEach(leaves);
+    wantPlayers = players.length;
+  }
+  const n = ready2();
+  if (n && timeLeft > 4) {
+    jumpIn(n);
+    return true;
+  }
+  return false;
+}
+function drawComing(T) {
+  if (hello) {
+    const p = hello.p, k = Math.min(1, (2.2 - hello.t) * 4), c = W / 2;
+    g.fillStyle = INK + "c8";
+    g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 12; i++) {
+      g.save();
+      g.translate(c, 470);
+      g.rotate(i * TAU / 12 + T / 1800);
+      g.fillStyle = COLORS[p.i] + "30";
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(900, -90);
+      g.lineTo(900, 90);
+      g.fill();
+      g.restore();
+    }
+    person(c, 440, 2.5 * k, COLORS[p.i], waving(T));
+    tickMark(c + 170, 250, 1.7 * k);
+    fit(nameOf(p) + (hello.back ? " is back!" : " is playing!"), 900, 100, COLORS[p.i]);
+    return;
+  }
+  if (useMouse || players.length >= MOST || timeLeft < 5) return;
+  for (const n of newcomers) {
+    if (T - n.from < 500) continue;
+    const k = asking(n), old = T - n.from > 9e3 && !k, [x0] = screenAt(n), x = clamp(x0, 350, W - 130), y = old ? 890 : 800, z = old ? 0.5 : 0.92;
+    g.globalAlpha = old ? 0.65 : 1;
+    if (!old) {
+      g.fillStyle = INK + "d8";
+      g.beginPath();
+      g.roundRect(x - 108, y - 158, 216, 316, 40);
+      g.fill();
+      g.strokeStyle = "#ffe45c";
+      g.lineWidth = 7;
+      g.stroke();
+    }
+    person(x, y - 6 * z, z * 0.92, "#ffd21f", k ? UP : waving(T), { ghost: !k, glow: k });
+    if (!old || k) dial(x, y - 6 * z, 132 * z, k);
+    g.globalAlpha = 1;
+    if (!old && T - spokeJoin > 14e3 && hush(2500)) {
+      spokeJoin = T;
+      speak("Want to play? Put your hand up high!");
+    }
+  }
+}
+let stopHold = 0, stopWho = null;
+function handsOnHead(p) {
+  const n = joint(p, 0), l = joint(p, 15), r = joint(p, 16), a = joint(p, 13), b = joint(p, 14);
+  if (!n || !l || !r || l.v < 0.3 || r.v < 0.3) return false;
+  const sw = reach(p).sw, near = (w, e, s) => w.y < n.y + sw * 0.05 && w.y > n.y - sw * 1 && Math.abs(w.x - n.x) < sw * 0.72 && (!e || e.v < 0.3 || (e.x - w.x) * s > sw * 0.12);
+  return near(l, a, -1) && near(r, b, 1);
+}
+function watchStop(dt) {
+  var _a2;
+  if (useMouse || paused || lost) {
+    stopHold = 0;
+    return false;
+  }
+  const asked2 = game.id === "quick" && /head/i.test(((_a2 = game.peekSay) == null ? void 0 : _a2.call(game)) || ""), p = asked2 ? null : players.find((p2) => !away(p2) && handsOnHead(p2));
+  if (p) {
+    stopWho = p;
+    stopHold += dt;
+    if (stopHold > 1.7) {
+      stopHold = 0;
+      sfx.choose();
+      askStop();
+      return true;
+    }
+  } else stopHold = Math.max(0, stopHold - dt * 2.5);
+  return false;
+}
+function drawStop(T) {
+  if (useMouse || hello) return;
+  const big = stopHold > 0.25, k = clamp(stopHold / 1.7, 0, 1), show = big || stateT < 7 || T % 4e4 < 5e3, x = big ? W / 2 : 82, y = big ? 420 : 880, z = big ? 1.9 : 0.52;
+  g.globalAlpha = big ? 1 : show ? 0.95 : 0.4;
+  if (big) {
+    g.fillStyle = INK + "b8";
+    g.beginPath();
+    g.arc(x, y + 30, 330, 0, TAU);
+    g.fill();
+  }
+  person(x, y, z, big ? COLORS[stopWho.i] : "#ffffff", big ? [[-0.5, -1.85, 74], [0.5, -1.85, 74]] : onHead(T));
+  if (big) dial(x, y + 30, 300, k, "#ffd21f", 26);
+  else if (show) houseIcon(x + 92, y + 10, 0.55);
+  g.globalAlpha = 1;
+}
+const TEMPO = [0.55, 0.8, 1, 1.2];
+function askStop() {
+  if (!paused) togglePause();
+}
+function stopTiles() {
+  const speed = (d) => () => {
+    var _a2;
+    save.tempo = clamp(((_a2 = save.tempo) != null ? _a2 : 2) + d, 0, 3);
+    keep();
+    speak(["Turtle speed. Nice and slow", "A little slower", "Normal speed", "Rabbit speed. Super fast"][save.tempo]);
+    sfx.pad(save.tempo * 2);
+  }, big = Math.min(430, W * 0.3);
+  tiles = [
+    tile(W / 2 - big / 2 - 20, 400, big, 330, togglePause, (T) => {
+      playIcon(-6, -34, 1.9);
+      fit("Keep playing", 122, 48, "#fff", 0, big - 30);
+    }, { col: "#1c7a45", say: "Keep playing", slow: 1.2 }),
+    tile(W / 2 + big / 2 + 20, 400, big, 330, () => {
+      togglePause();
+      hub();
+    }, (T) => {
+      houseIcon(0, -34, 1.75);
+      fit("Pick another game", 122, 44, "#fff", 0, big - 30);
+    }, { col: "#a3162c", say: "Pick another game", slow: 1.4 }),
+    tile(W / 2 - big / 2 - 20, 710, big, 210, speed(-1), (T) => {
+      turtle(-10, -14, 1.25, T);
+    }, { col: "#2f6f8f", say: "Slower", stay: true, slow: 1 }),
+    tile(W / 2 + big / 2 + 20, 710, big, 210, speed(1), (T) => {
+      rabbit(0, 6, 1.2, T);
+    }, { col: "#8f5a2f", say: "Faster", stay: true, slow: 1 })
+  ];
+}
+const speedDots = () => {
+  var _a2;
+  for (let i = 0; i < 4; i++) {
+    circle(W / 2 + (i - 1.5) * 62, 868, 22, i <= ((_a2 = save.tempo) != null ? _a2 : 2) ? "#ffd21f" : "#ffffff30");
+    ring(W / 2 + (i - 1.5) * 62, 868, 22, INK, 5);
+  }
+  turtle(W / 2 - 180, 862, 0.5);
+  rabbit(W / 2 + 185, 868, 0.5);
+};
+const GATHER = 11;
+let quickStart = false;
+const L = () => useMouse || save.people || quickStart || party && party.i ? 0 : GATHER;
+function gatherTiles() {
+  const f = tiles.filter((t) => !t.go), wait = stateT < L();
+  if (wait && !tiles.some((t) => t.go)) tiles.push(tile(W / 2, 850, 330, 190, () => {
+    stateT = Math.max(stateT, L());
+    tiles = tiles.filter((t) => !t.go);
+  }, () => {
+    playIcon(-4, -4, 1.25);
+  }, { col: "#1c7a45", go: true, say: "Start!", slow: 1.2 }));
+  else if (!wait && f.length < tiles.length) tiles = f;
+}
+function drawGather(T) {
+  fit("Who's playing?", 90, 96);
+  const list = [...players], spots = Math.min(MOST, list.length + 1), gap = Math.min(330, W * 0.92 / spots), x0 = W / 2 - (spots - 1) * gap / 2, k = Math.min(1.35, gap / 235);
+  list.forEach((p, i) => {
+    const x = x0 + i * gap;
+    g.fillStyle = COLORS[p.i] + "40";
+    g.strokeStyle = COLORS[p.i];
+    g.lineWidth = 9;
+    g.beginPath();
+    g.roundRect(x - gap / 2 + 12, 170, gap - 24, 500, 44);
+    g.fill();
+    g.stroke();
+    const m = Math.min(58, gap / 5), hop = Math.abs(Math.sin(T / 260 + i)) * 12;
+    if (P3.ready) drawBody(madePose(x, 345 - hop, m, [[-0.85, 1.1], [1, -1.1 + Math.sin(T / 160 + i) * 0.35]]), lookOf(p), COLORS[p.i], T);
+    else person(x, 370, k, COLORS[p.i], waving(T));
+    tickMark(x + gap / 2 - 52, 224, 1.05);
+    fit(nameOf(p), 632, 54, COLORS[p.i], x, gap - 40);
+  });
+  if (list.length < MOST) {
+    const x = x0 + list.length * gap, n = newcomers.find((n2) => n2.up) || newcomers[0], a = n ? asking(n) : 0;
+    g.fillStyle = INK + "90";
+    g.strokeStyle = n ? "#ffe45c" : "#ffffff80";
+    g.lineWidth = 9;
+    g.setLineDash([26, 20]);
+    g.lineDashOffset = -T / 40;
+    g.beginPath();
+    g.roundRect(x - gap / 2 + 12, 170, gap - 24, 500, 44);
+    g.fill();
+    g.stroke();
+    g.setLineDash([]);
+    person(x, 425, k, "#ffd21f", a ? UP : waving(T), { ghost: !a, glow: a });
+    if (a) dial(x, 425, gap / 2 - 34, a, "#7be04a", 22);
+    fit("+", 226, 100, "#ffe45c", x - gap / 2 + 62);
+  }
+  const left = clamp(1 - stateT / L(), 0, 1);
+  g.fillStyle = INK;
+  g.beginPath();
+  g.roundRect(W / 2 - 330, 704, 660, 34, 17);
+  g.fill();
+  g.fillStyle = "#7be04a";
+  g.beginPath();
+  g.roundRect(W / 2 - 324, 710, Math.max(22, 648 * left), 22, 11);
+  g.fill();
+}
+let pickedAt = -1e9;
+const PICKH = 640;
+function pickLayout() {
+  const n = players.length, w = Math.min(860, W / n - 16), small = n > 2;
+  for (const t of tiles) {
+    if (!t.own) continue;
+    const x = column(t.own);
+    if (t.side) {
+      const bw = Math.min(210, w * 0.27);
+      t.x = x + t.side * (w / 2 - bw / 2 - 6);
+      t.y = 440;
+      t.w = bw;
+      t.h = small ? 230 : 280;
+    } else if (t.kind === "ok") {
+      t.x = n === 1 ? x : x + w * 0.2;
+      t.y = 832;
+      t.w = n === 1 ? 400 : w * 0.54;
+      t.h = 170;
+      t.col = t.own.set ? "#1c9a4a" : "#1c7a45";
+    } else if (t.kind === "slow") {
+      t.x = n === 1 ? x - 330 : x - w * 0.29;
+      t.y = 832;
+      t.w = n === 1 ? 210 : w * 0.36;
+      t.h = 170;
+      t.col = save.help[t.own.i] ? "#2f8fb0" : "#4a1f5c";
+    }
+  }
+}
+function pickTiles() {
+  tiles = [];
+  for (const p of players) {
+    const own = { own: p };
+    for (const d of [-1, 1]) tiles.push(tile(0, 0, 150, 240, () => {
+      if (p.set) p.set = 0;
+      wear(p, nextLook(p, d));
+    }, (T) => {
+      const s = 1 + Math.sin(T / 260) * 0.06;
+      g.save();
+      g.scale(d * s, s);
+      g.fillStyle = "#fff";
+      g.strokeStyle = INK;
+      g.lineWidth = 8;
+      g.lineJoin = "round";
+      g.beginPath();
+      g.moveTo(44, 0);
+      g.lineTo(-30, -62);
+      g.lineTo(-30, 62);
+      g.closePath();
+      g.stroke();
+      g.fill();
+      g.restore();
+    }, { ...own, side: d, col: { "#ffd21f": "#a16207", "#35e0ff": "#0e7490", "#ff6fae": "#be185d", "#7be04a": "#3f8f1f", "#ff8f2e": "#c2410c" }[COLORS[p.i]], slow: 0.8, stay: true }));
+    tiles.push(tile(0, 0, 300, 170, () => {
+      p.set = p.set ? 0 : now();
+      if (p.set) {
+        sfx.gold();
+        speak(nameOf(p) + " is ready!");
+      }
+    }, () => {
+      g.save();
+      g.scale(1.7, 1.7);
+      tickMark(0, 0, 1);
+      g.restore();
+    }, { ...own, kind: "ok", say: "Ready", slow: 1, stay: true }), tile(0, 0, 200, 170, () => {
+      save.help[p.i] = save.help[p.i] ? 0 : 1;
+      remember(p);
+      speak(save.help[p.i] ? "Slow and easy" : "Normal speed");
+    }, (T) => {
+      const k = players.length > 3 ? 0.6 : players.length > 2 ? 0.8 : 1;
+      save.help[p.i] ? turtle(-8 * k, 0, 1.05 * k, T) : rabbit(0, 14 * k, 0.95 * k, T);
+    }, { ...own, kind: "slow", slow: 1, stay: true }));
+  }
+  if (players.length === 1 && W > 1500) {
+    const p = players[0], x = W / 2 + 640, side = (y, act, face, col) => tiles.push(tile(x, y, 270, 130, act, face, { col, own: p, slow: 1.2 }));
+    side(330, () => writeScreen(p, () => {
+      const f = after;
+      pickScreen(f);
+    }), () => fit(save.names[p.i] ? nice(save.names[p.i]) : "Write my name", 2, 40, "#ffe45c", 0, 246), "#0b5f8a");
+    if (hatsWon()) side(490, () => {
+      save.hats[p.i] = ((save.hats[p.i] || 0) + 1) % (hatsWon() + 1);
+      remember(p);
+      dressAt[p.i] = stateT;
+      sfx.choose();
+      speak(save.hats[p.i] ? HATS[save.hats[p.i]].name : "No hat");
+    }, () => fit(save.hats[p.i] ? HATS[save.hats[p.i]].name : "Hat", 2, 40, "#fff", 0, 246), "#6d28d9");
+  }
+  if (useMouse && players.length === 1) {
+  }
+  pickFor = players.length;
+  focus = -1;
+  pickLayout();
+}
+function pickUpdate() {
+  if (!useMouse) {
+    const n = ready2();
+    if (n) {
+      newcomers = newcomers.filter((q) => q !== n);
+      addPlayer(n.f, true);
+      speak("Hello! Pick your character!");
+    }
+    const gone = players.filter((p) => now() - p.seen > 7e3);
+    if (gone.length && gone.length < players.length) players = players.filter((p) => !gone.includes(p));
+  }
+  if (players.length !== pickFor || tiles.some((t) => t.own && !players.includes(t.own))) pickTiles();
+  pickLayout();
+  const set3 = players.filter((p) => p.set && now() - p.set > 900).length, first = Math.min(...players.map((p) => p.set || 1e15));
+  if (set3 && (set3 === players.length || now() - first > 2e4)) donePicking();
+}
+function donePicking() {
+  wardrobe = players.filter((p) => p.top).map((p) => ({ top: p.top.slice(), o: outfit(p.i) }));
+  for (const p of players) p.set = 0;
+  const f = after;
+  after = null;
+  f ? f() : hub();
+}
+function drawPick(T) {
+  var _a2;
+  const n = players.length, w = Math.min(860, W / n - 16);
+  fit("Who are you?", 74, 84);
+  for (const p of players) {
+    const x = column(p), l = lookOf(p), hop = Math.max(0, 1 - (stateT - ((_a2 = dressAt[p.i]) != null ? _a2 : -9)) * 2.5), q = poseOf(p) || madePose(x, 420, 95, [[-0.9, 0.9], [0.9, 0.9]]), sw = Math.min(94, w / 5.8) * (l.hat ? 0.8 : 1) * (p.set ? 1.05 : 1), base = l.hat ? 410 : 372, m = { x: (q.j[11].x + q.j[12].x) / 2, y: (q.j[11].y + q.j[12].y) / 2 }, k = sw / q.sw * (1 + hop * 0.14), jig = p.set ? Math.abs(Math.sin(T / 170)) * 26 : 0;
+    g.fillStyle = COLORS[p.i] + "26";
+    g.strokeStyle = p.set ? "#7be04a" : COLORS[p.i];
+    g.lineWidth = p.set ? 14 : 7;
+    g.beginPath();
+    g.roundRect(x - w / 2, 132, w, 610, 46);
+    g.fill();
+    g.stroke();
+    drawBody(p.set ? madePose(x, base - jig, sw, [[-1, -1.3], [1, -1.3]]) : bend(q, (a, b) => [x + clamp((a - m.x) * k, -sw * 2.1, sw * 2.1), base + (b - m.y) * k - hop * 40], k), l, COLORS[p.i], T);
+    fit(save.names[p.i] ? nice(save.names[p.i]) : l.name, 700, Math.min(64, w / 6), COLORS[p.i], x, w - 40);
+    if (p.set) tickMark(x + w / 2 - 56, 190, 1.2);
+  }
+  for (const c of newcomers) {
+    if (now() - c.from < 500) continue;
+    const a = asking(c), [x0] = screenAt(c), x = clamp(x0, 130, W - 130);
+    g.fillStyle = INK + "e0";
+    g.beginPath();
+    g.roundRect(x - 100, 500, 200, 270, 36);
+    g.fill();
+    person(x, 630, 0.82, "#ffd21f", a ? UP : waving(T), { ghost: !a, glow: a });
+    dial(x, 630, 112, a, "#7be04a", 14);
+    break;
+  }
+}
 const Paint = {
   wash(...stops) {
     const q = g.createLinearGradient(0, 0, 0, 1e3);
@@ -14971,12 +15651,12 @@ function townTiles() {
     foot([["Help me pick", () => {
       asked = [];
       go(ASK)();
-    }, "#c2410c"], ["Party mix", partyMix, "#be185d"], ["Who's playing", () => pickScreen()], ["Grown-ups", go(SETUP), "#3b2a55", { slow: 2 }]]);
+    }, "#c2410c"], ["Party mix", partyMix, "#be185d"], ["Characters", () => pickScreen()], ["Grown-ups", go(SETUP), "#3b2a55", { slow: 2 }]]);
   } else if (page === SETUP) {
     const row2 = [[() => "Level: " + LEVELS[save.level], () => {
       save.level = (save.level + 1) % LEVELS.length;
     }]];
-    if (!useMouse) row2.push([() => "Players: " + (save.people || "Auto"), () => {
+    if (!useMouse) row2.push([() => "Players: " + (save.people || "anyone can join"), () => {
       save.people = (save.people + 1) % (MOST + 1);
     }], [() => "Hands: " + WAYS[save.way], () => {
       save.way = (save.way + 1) % 4;
@@ -15061,9 +15741,14 @@ let state = "home", stateT = 0, game = null, tiles = [], timeLeft = 0, paused = 
 const held = () => paused || lost, away = (p) => !useMouse && now() - p.seen > 1500;
 const missing = () => {
   const n = players.filter(away).length;
-  return state === "play" && many() ? n > players.length / 2 : n > 0;
+  return state === "play" ? players.every((p) => now() - p.seen > 3500) : n > 0;
 };
-const wantNow = () => wantPlayers > 2 && state === "play" && players.some(away) ? wantPlayers + 1 : wantPlayers;
+const wantNow = () => {
+  if (useMouse) return 1;
+  const n = Math.max(players.length, state === "join" || state === "play" ? Math.min(save.people || 0, MOST) : 0);
+  return n < 3 ? Math.max(1, n) : Math.min(6, n + (n < MOST || players.some(away) ? 1 : 0));
+};
+const wantMore = () => +(!useMouse && players.length < MOST && ["hub", "pick", "join", "play", "over"].includes(state));
 const blocked = (q) => q.needsBody && useMouse ? "Needs the camera" : q.needs3D && !(P3.ready && World.ready) ? stateT < 9 ? "Getting ready" : "Needs a newer device" : "";
 let page = 0;
 const playable = () => GAMES.filter((q) => !blocked(q)), here = () => useMouse ? 1 : save.people || players.filter((p) => now() - p.seen < 1500).length || 1;
@@ -15076,10 +15761,6 @@ function set(s) {
   settled = s !== "play";
   for (const p of players) for (const h of p.hands) h.trail = [];
 }
-const crewLine = () => {
-  const n = players.length, who = n === 1 ? "1 player" : n + " players";
-  return save.people || n === MOST ? who : others.length ? who + ". To join, raise a hand!" : who + ". Friends can join by raising a hand";
-};
 const tile = (x, y, w, h, act, face, o = {}) => ({ x, y, w, h, act, face, hold: 0, in: false, ...o });
 const label = (s, size2, w, col) => () => fit(typeof s === "string" ? s : s(), 2, size2, col, 0, w - 26);
 function hub() {
@@ -15131,11 +15812,14 @@ function addPlayer(f, quiet) {
   raisedAt = 0;
   raiser = null;
   sfx.choose();
-  if (!quiet) speak("Player " + players.length + " is in!");
-  stateT = Math.min(stateT, 1.8);
+  if (!quiet) {
+    speak(nameOf(p) + " is playing!");
+    sfx.gold();
+  }
+  stateT = Math.min(stateT, L() ? stateT : 1.8);
 }
 const lineOf = (q) => typeof q.line === "function" ? q.line() : q.line;
-const J = () => game && game.coach ? 4.6 : 2.6;
+const J = () => L() + (game && game.coach ? 5.6 : 3.2);
 let after = null, dressAt = {}, wardrobe = [];
 function pickScreen(then = null) {
   set("pick");
@@ -15144,13 +15828,13 @@ function pickScreen(then = null) {
   save.picked = 1;
   game = null;
   wantPlayers = useMouse ? 1 : MOST;
+  for (const p of players) p.set = 0;
+  newcomers = [];
   dressAt = {};
   if (!party && players.length > 1 && players.some(away)) players = [players[0]];
-  players.forEach((p, i) => {
-    if (players.length === 1) p.i = i;
-  });
+  if (players.length === 1 && !save.names[players[0].i]) players[0].i = 0;
   confetti = [];
-  speak("Who's playing? Pick your character!");
+  speak("Who are you? Pick your character! Then touch the green check.");
   pickTiles();
 }
 const wear = (p, l) => {
@@ -15170,112 +15854,6 @@ const worn = (l, p) => players.some((q) => q !== p && save.looks[q.i] === l), ne
   return CAST[k];
 };
 let pickFor = 0;
-function pickTiles() {
-  tiles = [tile(W - 190, 90, 320, 130, () => {
-    wardrobe = players.filter((p) => p.top).map((p) => ({ top: p.top.slice(), o: outfit(p.i) }));
-    const f = after;
-    after = null;
-    f ? f() : hub();
-  }, label(() => after ? "Play!" : "Done", 60, 320), { col: "#1c7a45" })];
-  if (hatsWon()) for (const p of players) tiles.push(tile(players.length > 1 ? 0 : W - 190, 500, players.length > 1 ? 150 : 320, players.length > 1 ? 84 : 110, () => {
-    save.hats[p.i] = ((save.hats[p.i] || 0) + 1) % (hatsWon() + 1);
-    remember(p);
-    dressAt[p.i] = stateT;
-    sfx.choose();
-    speak(save.hats[p.i] ? HATS[save.hats[p.i]].name : "No hat");
-  }, () => fit(players.length > 1 ? "Hat" : save.hats[p.i] ? HATS[save.hats[p.i]].name : "No hat", 2, players.length > 1 ? 38 : 44, "#fff", 0, players.length > 1 ? 130 : 296), { col: "#6d28d9", own: p, hatFor: p, slow: 0.9, stay: true }));
-  for (const p of players) tiles.push(tile(players.length > 1 ? 0 : W - 190, 630, players.length > 1 ? 150 : 320, players.length > 1 ? 84 : 110, () => {
-    save.help[p.i] = save.help[p.i] ? 0 : 1;
-    remember(p);
-    sfx.choose();
-    const who = players.length > 1 ? " for " + nameOf(p) : "";
-    say2(save.help[p.i] ? `Extra help${who}: bigger targets, no lost points` : `No extra help${who}`, 4e3);
-    speak("Extra help " + (save.help[p.i] ? "on" : "off") + who);
-  }, () => fit(players.length > 1 ? "Help" + (save.help[p.i] ? " on" : "") : "Extra help: " + (save.help[p.i] ? "on" : "off"), 2, players.length > 1 ? 38 : 44, "#fff", 0, players.length > 1 ? 130 : 296), { col: "#4a1f5c", own: p, hatFor: p, help: true, slow: 0.9, stay: true }));
-  for (const p of players) tiles.push(tile(players.length > 1 ? 0 : W - 190, 370, players.length > 1 ? 150 : 320, players.length > 1 ? 74 : 110, () => writeScreen(p, () => {
-    const f = after;
-    pickScreen(f);
-  }), () => fit(save.names[p.i] ? nice(save.names[p.i]) : players.length > 1 ? "Name" : "Write my name", 2, players.length > 1 ? 38 : 44, "#ffe45c", 0, players.length > 3 ? 100 : players.length > 1 ? 134 : 296), { col: "#0b5f8a", own: p, hatFor: p, name: true, slow: 0.9 }));
-  pickFor = players.length;
-  focus = -1;
-  if (players.length === 1) {
-    const p = players[0], half2 = Math.ceil(CAST.length / 2), rows = 6, bw = 136, bh = 112;
-    CAST.forEach((l, i) => {
-      const left = i < half2, k = left ? i : i - half2, c = Math.floor(k / rows), x = W / 2 + (left ? -1 : 1) * (Math.min(176, W * 0.12) + bw / 2 + c * (bw + 10)), y = 256 + k % rows * (bh + 10);
-      tiles.push(tile(x, y, bw, bh, () => wear(p, l), () => {
-        const f = faceOf(l);
-        if (f) g.drawImage(f, -bw / 2 + 6, -bh / 2 + 2, bw - 12, (bw - 12) * f.h / f.w);
-        else fit(LOOKS[l].name, -10, 34, "#fff", 0, bw - 14);
-        fit(LOOKS[l].name, bh / 2 - 16, 23, save.looks[p.i] === l ? "#ffe45c" : "#fff", 0, bw - 12);
-      }, { col: save.looks[p.i] === l ? "#c2410c" : "#4a1f5c", look: l, slow: 1 }));
-    });
-  } else for (const p of players) for (const d of [-1, 1]) tiles.push(tile(0, 0, 110, 130, () => wear(p, nextLook(p, d)), () => {
-    g.fillStyle = "#fff";
-    g.beginPath();
-    g.moveTo(d * 28, 0);
-    g.lineTo(-d * 20, -36);
-    g.lineTo(-d * 20, 36);
-    g.fill();
-  }, { col: { "#ffd21f": "#a16207", "#35e0ff": "#0e7490", "#ff6fae": "#be185d", "#7be04a": "#3f8f1f", "#ff8f2e": "#c2410c" }[COLORS[p.i]], own: p, side: d, slow: 0.8, stay: true }));
-}
-function pickUpdate() {
-  if (!useMouse) {
-    if (others.length && players.length < MOST) {
-      const f = others.find((f2) => !players.some((p) => p.vb && Math.abs(p.vb.x - f2.x) < f2.sw * 1.2));
-      if (f) {
-        f.since = 1;
-        joinT = joinT || stateT;
-        if (stateT - joinT > 0.7) {
-          addPlayer(f, true);
-          joinT = 0;
-        }
-      }
-    } else joinT = 0;
-    const gone = players.filter((p) => now() - p.seen > 4e3);
-    if (gone.length && gone.length < players.length) players = players.filter((p) => !gone.includes(p));
-    if (players.length > 1 && !players.some(away) && players.some((p, i) => i && p.vb.x < players[i - 1].vb.x - p.vb.sw * 0.3)) {
-      const looks = players.map((p) => outfit(p.i));
-      players = players.map((p, i) => [p, looks[i]]).sort((a, b) => a[0].vb.x - b[0].vb.x).map(([p, l], i) => {
-        p.i = i;
-        putOn(i, l);
-        return p;
-      });
-      pickFor = 0;
-    }
-  }
-  if (players.length !== pickFor) pickTiles();
-  for (const t of tiles) {
-    if (t.hatFor) {
-      if (players.length > 1) {
-        const c = reach(t.own), k = players.length > 3 ? 0.8 : 1;
-        t.w = 150 * k;
-        t.x = clamp(c.x, 90, W - 90);
-        t.h = 74;
-        t.y = t.name ? 636 : t.help ? 720 : 804;
-      }
-      if (t.help) t.col = save.help[t.own.i] ? "#1c7a45" : "#4a1f5c";
-    } else if (t.own) {
-      const c = reach(t.own), gap = Math.max(c.sw * 1.25, 95), k = players.length > 3 ? 0.8 : 1;
-      t.x = clamp(lerp(t.x || c.x + t.side * gap, c.x + t.side * gap, 0.15), 60, W - 60);
-      t.y = clamp(lerp(t.y || c.y, c.y - c.sw * 0.1, 0.15), 330, 800);
-      t.w = 110 * k;
-      t.h = 130 * k;
-    }
-    if (t.look !== void 0) t.col = save.looks[players[0].i] === t.look ? "#c2410c" : "#4a1f5c";
-  }
-}
-let joinT = 0;
-function drawPick(T) {
-  var _a2;
-  fit("Who's playing?", 80, 84, "#fff", W / 2 - 60, W * 0.56);
-  fit(useMouse ? "Click one" : players.length > 1 ? "Hold a hand over an arrow to change" : "Hold a hand over one. Friends can step in too", 158, 42, "#ffe45c", W / 2 - 60, W * 0.6);
-  for (const p of players) {
-    const c = reach(p), x = players.length > 1 ? c.x : W / 2, l = lookOf(p), hop = Math.max(0, 1 - (stateT - ((_a2 = dressAt[p.i]) != null ? _a2 : -9)) * 2.5), q = poseOf(p) || madePose(x, 420, 95, [[-1, 0.8 + Math.sin(T / 400) * 0.2], [1, 0.8 - Math.sin(T / 400) * 0.2]]), sw = Math.min(q.sw, players.length > 1 ? W / players.length / 3.4 : 100) * (l.hat ? 0.78 : 1), base = l.hat ? 480 : 430, m = { x: (q.j[11].x + q.j[12].x) / 2, y: (q.j[11].y + q.j[12].y) / 2 }, k = sw / q.sw * (1 + hop * 0.14);
-    drawBody(bend(q, (a, b) => [x + (a - m.x) * k, base + (b - m.y) * k - hop * 40], k), l, COLORS[p.i], T);
-    fit(l.name, 890, players.length > 3 ? 46 : 64, COLORS[p.i], x, W / players.length - 20);
-    if (players.length > 1) fit(nameOf(p), 945, 32, "#fff", x, W / players.length - 20);
-  }
-}
 function dress() {
   const free = wardrobe.slice();
   for (const p of players) {
@@ -15290,6 +15868,10 @@ function dress() {
   }
 }
 function join(q) {
+  newcomers = [];
+  hello = null;
+  stopHold = 0;
+  quickStart = state === "over" || state === "join";
   tryOn = null;
   if (q) game = q;
   set("join");
@@ -15297,7 +15879,7 @@ function join(q) {
   SECONDS = party ? PARTY_SECONDS : game.seconds || 60;
   lineUp(here());
   music.stop();
-  speak(lineOf(game));
+  speak(L() ? "Who wants to play? Put your hand up high!" : lineOf(game));
   confetti = [];
   if (!party) tiles = [tile(130, 80, 220, 116, () => {
     hub();
@@ -15305,6 +15887,11 @@ function join(q) {
 }
 function start() {
   tiles = [];
+  parked.length = 0;
+  newcomers = [];
+  hello = null;
+  stopHold = 0;
+  slowBy = 1;
   if (wardrobe.length && !(party == null ? void 0 : party.i)) dress();
   set("play");
   wantPlayers = players.length;
@@ -15560,19 +16147,20 @@ function finish() {
 const partyTime = () => confettiRain();
 let grip = null, gripHand = null;
 function useTiles(dt) {
-  var _a2, _b;
   uiT += dt;
-  const T = now(), over = (t, h, pad = 0) => Math.abs(h.x - t.x) < t.w / 2 + pad && Math.abs(h.y - t.y) < t.h / 2 + pad;
+  steady(dt);
+  const map = mapped();
+  const T = now(), over = (t, h, pad = 0) => Math.abs((map ? h.cx : h.x) - t.x) < t.w / 2 + pad && Math.abs((map ? h.cy : h.y) - t.y) < t.h / 2 + pad;
   let found = null;
   if (!useMouse) for (const p of players) p.hands.forEach((h, i) => {
-    if (!fresh(h) || resting(p, i, h)) {
+    if (!fresh(h) || (map ? h.low || h.cx === void 0 : resting(p, i, h))) {
       h.on = null;
       return;
     }
     const sw = reach(p).sw;
-    let t = h.on && tiles.includes(h.on) && !h.on.off && over(h.on, h, Math.min(46, sw * 0.22)) ? h.on : tiles.find((t2) => !t2.off && (!t2.own || t2.own === p) && over(t2, h));
+    let t = h.on && tiles.includes(h.on) && !h.on.off && over(h.on, h, map ? 44 : Math.min(46, sw * 0.22)) ? h.on : tiles.find((t2) => !t2.off && (!t2.own || t2.own === p) && over(t2, h));
     if (t && uiT < 0.6) h.was = t;
-    if (t && h.was === t && uiT < 2.6) {
+    if (t && h.was === t && uiT < (map ? 1.5 : 2.6)) {
       h.on = null;
       return;
     }
@@ -15582,7 +16170,7 @@ function useTiles(dt) {
       h.onAt = T;
     }
     if (!t) return;
-    const calmHand = Math.hypot(h.vx, h.vy) < sw * (h === gripHand ? 3.8 : 2.2), high = h.y - (h === gripHand ? 120 : 0);
+    const calmHand = Math.hypot(h.vx, h.vy) < sw * (map ? 7 : h === gripHand ? 3.8 : 2.2), high = (map ? h.cy : h.y) - (h === gripHand ? 120 : 0);
     if (calmHand && T - h.onAt > 120 && (!found || high < found.high)) found = { t, h, high, p };
   });
   if (found && found.t !== grip) {
@@ -15599,13 +16187,13 @@ function useTiles(dt) {
     if (t.off) continue;
     t.in = !!found && found.t === t;
     if (t.in) {
-      const h = found.h, x = (_a2 = h.rx) != null ? _a2 : h.x, y = (_b = h.ry) != null ? _b : h.y;
-      if (!t.spot || !t.hold || Math.hypot(x - t.spot[0], y - t.spot[1]) > Math.max(85, reach(found.p).sw * 0.6)) {
+      const h = found.h, x = pointX(h), y = pointY(h);
+      if (!t.spot || !t.hold || Math.hypot(x - t.spot[0], y - t.spot[1]) > (map ? 170 : Math.max(85, reach(found.p).sw * 0.6))) {
         if (t.spot) t.hold = Math.min(t.hold, 0);
         t.spot = [x, y];
       }
     }
-    t.hold = t.in ? t.hold + dt / (t.slow || 1.5) : Math.max(0, t.hold - dt * (t.hold > 0 && !found ? 0.9 : 2.4));
+    t.hold = t.in ? t.hold + dt / (t.slow || 1.5) : Math.max(0, t.hold - dt * (map ? 0.7 : t.hold > 0 && !found ? 0.9 : 2.4));
     if (t.hold >= 1) {
       sfx.choose();
       t.hold = 0;
@@ -15622,9 +16210,8 @@ function useTiles(dt) {
   if (!found) grip = null;
 }
 function drawGrip() {
-  var _a2, _b;
   for (const t of tiles) if (t.in && t.hold > 0 && gripHand && fresh(gripHand)) {
-    const x = (_a2 = gripHand.rx) != null ? _a2 : gripHand.x, y = (_b = gripHand.ry) != null ? _b : gripHand.y;
+    const x = pointX(gripHand), y = pointY(gripHand);
     g.lineCap = "round";
     ring(x, y, 62, INK + "c0", 22);
     g.strokeStyle = "#7be04a";
@@ -15641,22 +16228,16 @@ function update(dt) {
   lost = state === "play" && gone;
   if (lost) {
     lostT += dt;
-    const stay = players.filter((p) => now() - p.seen < 1500);
-    if (lostT > 4 && !tiles.length && stay.length) {
-      const w = Math.min(380, W * 0.42);
-      tiles = [tile(W / 2 - w / 2 - 14, 770, w, 170, () => {
-        var _a2;
-        for (const p of players) if (!stay.includes(p)) (_a2 = game.drop) == null ? void 0 : _a2.call(game, p);
-        players = stay;
-        if (stay.length === 1 && !party) stay[0].i = 0;
-        wantPlayers = stay.length;
-        tiles = [];
-        lostT = 0;
-      }, label(stay.length > 1 ? "Play on" : "Play on alone", 50, w), { col: "#1c7a45" }), tile(W / 2 + w / 2 + 14, 770, w, 170, hub, label("All games", 50, w), { col: "#4a1f5c" })];
+    if (lostT > 1.5 && !tiles.length) {
+      const w = Math.min(420, W * 0.4);
+      tiles = [tile(W / 2, 850, w, 200, hub, (T) => {
+        houseIcon(0, -16, 1.2);
+        fit("Pick another game", 74, 36, "#fff", 0, w - 24);
+      }, { col: "#a3162c", say: "Pick another game" })];
       uiT = 0;
     }
     if (tiles.length) useTiles(dt);
-    if (lostT > 120) hub();
+    if (lostT > 45) hub();
     return;
   }
   if (lostT && state === "play") {
@@ -15676,7 +16257,7 @@ function update(dt) {
     hub();
     return;
   }
-  if (state === "hub" && raiser && now() - raisedAt > 700 && !players[0].hands.some((h) => fresh(h) && h.y < reach(players[0]).y + 60)) {
+  if (state === "hub" && raiser && now() - raisedAt > 900 && !players[0].hands.some((h) => fresh(h) && h.y < reach(players[0]).y + 60)) {
     const f = raiser;
     players = [player(0)];
     players[0].vb = { x: f.x, y: f.y, sw: f.sw };
@@ -15692,10 +16273,22 @@ function update(dt) {
   if (state === "write") writeUpdate(dt);
   else if (tiles.length) useTiles(dt);
   if (state === "join") {
-    if (!useMouse && !save.people && players.length < MOST && raiser && now() - raisedAt > 350) addPlayer(raiser);
-    if (!save.people && players.length > 1 && gone && stateT < J()) {
+    if (L()) gatherTiles();
+    if (stateT < J()) {
+      const n2 = ready2();
+      if (n2) {
+        newcomers = newcomers.filter((q) => q !== n2);
+        addPlayer(n2.f);
+        if (L()) stateT = Math.min(stateT, L() - 6);
+      } else if (L() && gathering() && newcomers.some((n3) => n3.up)) stateT = Math.min(stateT, L() - 2);
+    }
+    if (L() && !gathering() && lastCount === 9) {
+      lastCount = 8;
+      speak(lineOf(game));
+    }
+    if (players.length > 1 && gone && stateT < J()) {
       switchT += dt;
-      if (switchT > 4) {
+      if (switchT > 5) {
         players = players.filter((p) => now() - p.seen < 1500);
         if (!players.length) players = [player(0)];
         players[0].i = 0;
@@ -15705,7 +16298,7 @@ function update(dt) {
     if (!sorted && !missing() && players.length > 1 && players.some((p, i) => i && p.vb.x < players[i - 1].vb.x)) players.sort((a, b) => a.vb.x - b.vb.x).forEach((p, i) => {
       p.i = i;
     });
-    if (missing()) stateT = Math.min(stateT, 1.6);
+    if (missing()) stateT = Math.min(stateT, L() ? Math.max(1.6, L() - 3) : 1.6);
     const n = 3 - Math.floor(stateT - J());
     if (stateT > J() && n !== lastCount && n > 0) {
       lastCount = n;
@@ -15717,6 +16310,11 @@ function update(dt) {
       togglePause();
       return;
     }
+    if (comeAndGo(dt)) {
+      music.sync(false);
+      return;
+    }
+    if (watchStop(dt)) return;
     timeLeft -= dt;
     active += dt;
     const c = Math.ceil(timeLeft);
@@ -15781,11 +16379,8 @@ function togglePause() {
   if (paused) {
     behind = tiles;
     const w = Math.min(360, W * 0.42);
-    tiles = [tile(W / 2 - w / 2 - 14, 590, w, 190, togglePause, label("Keep playing", 52, w), { col: "#1c7a45" }), tile(W / 2 + w / 2 + 14, 590, w, 190, () => {
-      togglePause();
-      hub();
-    }, label("All games", 52, w), { col: "#4a1f5c" })];
-    if (!useMouse) tiles.push(tile(W / 2, 790, w * 2 + 28, 150, resetTracking, label("Fix tracking", 50, w * 2), { col: "#9a3412", slow: 1.2 }));
+    stopTiles();
+    speak("Do you want to stop, or keep playing?");
   } else {
     tiles = behind;
     behind = [];
@@ -15885,7 +16480,7 @@ function draw(T) {
     if (cartoon && state !== "home") drawPeople(T);
   } else {
     g.clearRect(0, 0, W, H);
-    if (!(P3.ready && game && (game.ownPeople && state === "play" || coaching()) || P3.ready && (state === "pick" || state === "over"))) {
+    if (!(P3.ready && game && (game.ownPeople && state === "play" || coaching() || gathering()) || P3.ready && (state === "pick" || state === "over"))) {
       g.fillStyle = game ? game.tint : "#2a0a4455";
       g.fillRect(0, 0, W, H);
     }
@@ -15918,6 +16513,10 @@ function draw(T) {
     drawPops();
   }
   g.restore();
+  if (state === "play" && !paused && !lost) {
+    drawComing(T);
+    drawStop(T);
+  }
   if (flash) {
     g.fillStyle = `rgba(255,255,255,${flash * 0.75})`;
     g.fillRect(0, 0, W, H);
@@ -15933,7 +16532,8 @@ function draw(T) {
     if (soundTip()) fit(soundTip(), 945, 38, "#ffe45c");
   }
   if (state === "join") {
-    if (missing()) {
+    if (gathering() && !missing()) drawGather(T);
+    else if (missing()) {
       fit(two ? many() ? "Everyone, step into view" : "Both players, step into view" : "Stand in the center, in view of the camera", 200, 80);
       if (two) fit(players.filter((p) => !away(p)).length + " of " + players.length + " found. Stand side by side", 290, 54, "#ffe45c");
       cameraMap(W / 2, 350, Math.min(760, W * 0.6));
@@ -15943,16 +16543,14 @@ function draw(T) {
       fit(lineOf(game), 190, 58);
       coach(game.coach(), T);
       fit(game.tip(), 868, 48, "#ffe45c");
-      fit(crewLine(), 940, 42, !save.people && others.length && players.length < MOST ? "#7be04a" : "#fff");
     } else {
       if (party) fit("Game " + (party.i + 1) + " of " + party.order.length, 70, 50, "#ffe45c");
       game.icon(W / 2, 290, 1.5, T);
       fit(game.title, 520, 110);
       fit(lineOf(game), 630, 66);
       fit(game.tip(), 715, 50, "#ffe45c");
-      if (!useMouse) fit(crewLine(), 830, 50, !save.people && others.length && players.length < MOST ? "#7be04a" : "#fff");
     }
-    if (two && !missing() && !(game.coach && stateT < J())) {
+    if (two && !missing() && !gathering() && !(game.coach && stateT < J())) {
       tags();
       const cs = players.map(reach).sort((a, b) => a.x - b.x);
       if (cs.some((c, i) => i && c.x - cs[i - 1].x < Math.max(c.sw, cs[i - 1].sw) * (many() ? 2 : 2.6))) fit("Spread out a little so you do not bump", 910, 46, "#ff9aa5");
@@ -15981,11 +16579,10 @@ function draw(T) {
     if (!game.noScore) text(c, W / 2, 68, 84 * (c <= 5 && c > 0 ? 1 + 0.4 * Math.max(0, 1 - (c - timeLeft) * 3) : 1), c <= 10 ? "#ff7a85" : "#fff");
     if (two && stateT < 4 && !game.big) tags();
     if (lost) {
-      g.fillStyle = INK + "b0";
+      g.fillStyle = INK + "c0";
       g.fillRect(0, 0, W, H);
-      fit(many() ? "Waiting for more players" : two ? nameOf(players.find(away) || players[0]) + ", come back into view" : "I lost you!", 120, 92);
-      fit("Stand in the center, where the camera can see your whole body", 205, 50, "#ffe45c");
-      cameraMap(W / 2, 250, Math.min(640, W * 0.6));
+      fit("Come back!", 110, 120);
+      cameraMap(W / 2, 190, Math.min(700, W * 0.5));
     }
   }
   if (state === "pick") drawPick(T);
@@ -16019,8 +16616,8 @@ function draw(T) {
   if (paused) {
     g.fillStyle = INK + "c0";
     g.fillRect(0, 0, W, H);
-    fit("Paused", 300, 180);
-    if (!useMouse) fit("Tip: cross your arms above your head to pause", 460, 44, "#ffe45c");
+    fit("Stop or play?", 130, 120);
+    speedDots();
   }
   drawGuide();
   drawTiles(T);
@@ -16159,12 +16756,12 @@ function tags() {
   }
 }
 let prev = now(), showStats = false;
-const coaching = () => state === "join" && game && game.coach && !missing() && stateT <= J();
+const gathering = () => state === "join" && L() > 0 && stateT < L(), coaching = () => state === "join" && game && game.coach && !missing() && stateT <= J() && !gathering();
 function show3D() {
   const own = game && game.ownPeople && state === "play", c = game ? rgb(game.bg[0]) : [0.2, 0.1, 0.3];
   World.on = !!(own && game.needs3D && World.ready && World.vp);
   P3.back = c;
-  P3.clear = World.on ? [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, 0.94] : (coaching() || state === "pick" || state === "over") && !cartoon ? [...c, 0.9] : null;
+  P3.clear = World.on ? [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, 0.94] : (coaching() || gathering() || state === "pick" || state === "over") && !cartoon ? [...c, 0.9] : null;
   P3.flush();
   World.list.length = 0;
 }
@@ -16449,7 +17046,7 @@ const KEYS = [0, 7, 8, 11, 12, 13, 14, 15, 16, 19, 20, 23, 24, 25, 26, 27, 28];
 linkTip = () => !phones ? "Waiting for the phone to connect" : now() - lastPose > 2500 ? "Phone connected. Check that its page is open" : "";
 let clock = null, pings = [];
 self.farVoice = (s) => {
-  if (phones) link.send({ n: wantNow(), say: String(s).slice(0, 160) });
+  if (phones) link.send({ n: wantNow(), more: wantMore(), say: String(s).slice(0, 160) });
 };
 const ping = () => ({ ping: now() });
 function heard(m) {
@@ -16498,7 +17095,7 @@ function unpackPose(buf) {
   const v = new DataView(buf);
   if (buf.byteLength < 16 || v.getUint8(0) > 2) return null;
   const n = v.getUint8(1), poses = [], tops = [], old = v.getUint8(0) === 1;
-  if (n > 6 || buf.byteLength !== 16 + n * (KEYS.length * 8 + (old ? 0 : 3))) return null;
+  if (n > 7 || buf.byteLength !== 16 + n * (KEYS.length * 8 + (old ? 0 : 3))) return null;
   if (!old) for (let i = 0, o = 16 + n * KEYS.length * 8; i < n; i++, o += 3) tops.push([v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2)]);
   for (let i = 0, o = 16; i < n; i++) {
     const p = [];
@@ -16508,16 +17105,16 @@ function unpackPose(buf) {
   return { t: v.getFloat64(2), size: [v.getUint16(10), v.getUint16(12)], light: v.getUint8(14), ms: v.getUint8(15) & 127, mode: v.getUint8(15) & 128 ? "GPU" : "CPU", poses, tops };
 }
 const num = (x) => typeof x === "number" && isFinite(x);
-const usable = (m) => num(m.t) && Array.isArray(m.size) && m.size.length === 2 && m.size.every((x) => num(x) && x > 15 && x < 9e3) && Array.isArray(m.poses) && m.poses.length < 7 && m.poses.every((p) => Array.isArray(p) && p.length === KEYS.length * 4 && p.every(num));
+const usable = (m) => num(m.t) && Array.isArray(m.size) && m.size.length === 2 && m.size.every((x) => num(x) && x > 15 && x < 9e3) && Array.isArray(m.poses) && m.poses.length < 8 && m.poses.every((p) => Array.isArray(p) && p.length === KEYS.length * 4 && p.every(num));
 setInterval(() => {
-  if (told !== wantNow() && link.send({ n: wantNow(), ...ping() })) told = wantNow();
+  if (told !== wantNow() + wantMore() * 10 && link.send({ n: wantNow(), more: wantMore(), ...ping() })) told = wantNow() + wantMore() * 10;
 }, 100);
 const health = () => ({ fps: Math.round(stats.draw || 0), lag: Math.round(stats.lag), quality: Math.round(quality * 100) });
 setInterval(() => {
   if (phones && pings.length < 8) link.send(ping());
 }, 250);
-setInterval(() => link.send({ n: wantNow(), ...ping() }), 2e3);
-self.restartTracking = () => link.send({ n: wantNow(), reset: 1 });
+setInterval(() => link.send({ n: wantNow(), more: wantMore(), ...ping() }), 2e3);
+self.restartTracking = () => link.send({ n: wantNow(), more: wantMore(), reset: 1 });
 let entering = false;
 function enterGame() {
   if (state === "home") {
@@ -16632,6 +17229,6 @@ resize();
 P3.load(() => fetch(PEOPLE_URL).then((r) => r.arrayBuffer())).catch((e) => console.warn("Flat players instead", e));
 drawPeople = (T) => {
   const coached = coaching();
-  if (!coached && state !== "hub" && state !== "over" && state !== "report" && state !== "pick" && state !== "write" && !(game && game.ownPeople && state === "play")) for (const p of players) drawPerson(p, T);
+  if (!coached && state !== "hub" && state !== "over" && state !== "report" && state !== "pick" && state !== "write" && !gathering() && !(game && game.ownPeople && state === "play")) for (const p of players) drawPerson(p, T);
 };
 </script></body></html>

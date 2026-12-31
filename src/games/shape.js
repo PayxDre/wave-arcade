@@ -33,6 +33,7 @@ function match(p, arms) { // 0 to 1, from the angles of both upper arms and fore
   });
   return { part, all: part.reduce((a, b) => a + b, 0) / part.length * .6 + Math.min(...part) * .4 };
 }
+let hit = 0;
 SHAPES = { POSES, match, points };
 GAMES.push({
   id: 'shape', title: 'Shape Shifter', line: 'Copy the shape in the wall with your arms', tip: () => 'Hold the pose until the wall hits!', bg: ['#0b6e7d', '#0e8294'], tint: '#04323a55', stars: [[8, 16, 26], [12, 24, 38], [16, 32, 50]], needsBody: true,
@@ -41,18 +42,19 @@ GAMES.push({
     const R = rule();
     if (!wall) {
       gapT -= dt; if (gapT > 0 || timeLeft < R.t * .6) return; const early = timeLeft > SECONDS - 14;
-      let q; do q = pick(POSES.filter(o => o[3] <= (early ? 0 : lvl() + (timeLeft < 30 ? 1 : 0)))); while (q === prev); prev = q;
+      let q; do q = pick(POSES.filter(o => o[3] <= (early || tiny() || players.some(p => save.help[p.i]) ? 0 : lvl() + (timeLeft < 30 ? 1 : 0)))); while (q === prev); prev = q;
       wall = { pose: q, arms: [q[1], q[2]], t: 0, total: R.t * (1 - (1 - timeLeft / SECONDS) * .28) / pace(), col: pick(PAINT) }; art = paintWall(wall.arms, wall.col); for (const p of players) p.near = []; if (lvl() < 2) speak(q[0].replace(' flip', '')); return;
     }
     wall.t += dt; const left = wall.total - wall.t;
     for (const p of players) { p.m = match(p, wall.arms); if (left < .45 && left > -.12) p.near.push(p.m.all); }
+    if (tiny() || players.some(p => save.help[p.i])) { hit = players.every(p => away(p) || p.m && p.m.all >= R.ok / aid(p)) ? (hit || 0) + dt : 0; if (hit > .7 && left > .5) { wall.t = wall.total - .45; hit = 0; } } // got it already: no need to stand and wait
     if (left < -.12) {
       for (const p of players) {
         const c = reach(p), m = Math.max(0, ...p.near); p.walls++;
         mark(p, m >= R.ok / aid(p)); if (m >= R.ok / aid(p)) { const great = m > .84; p.passed++; p.chain++; p.best = Math.max(p.best, p.chain); const pts = (great ? 3 : 2) + (p.chain >= 3 ? 1 : 0); p.score += pts; pop(c.x, c.y - c.sw * 1.3, (great ? 'Perfect fit!' : 'Squeezed through!') + ' +' + pts, great ? '#ffe45c' : '#fff', 80); sfx.pass(); if (great) splash(c.x, c.y, '#ffe45c', 24, 1.4); }
         else { p.chain = 0; shake = Math.max(shake, .7); sfx.boom(); splash(c.x, c.y, wall.col, 34, 1.5); pop(c.x, c.y - c.sw * 1.3, 'Bonk!', '#ff9aa5', 90); } p.m = null;
       }
-      wall = null; gapT = .75;
+      slowBy = clamp(slowBy * (players.some(p => p.chain === 0) ? 1.12 : .97), 1, 1.7); wall = null; gapT = .75 * slowBy;
     }
   },
   draw() {

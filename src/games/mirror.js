@@ -15,7 +15,7 @@ const FX = [
 ];
 function change() { fx = (fx + 1 + Math.floor(Math.random() * (FX.length - 1))) % FX.length; since = 0; tried++; for (const p of players) { tryOn ||= save.looks.slice(); tryOn[p.i] = (tryOn[p.i] + 1 + Math.floor(Math.random() * (LOOKS.length - 2))) % LOOKS.length; p.score = tried; const c = reach(p); splash(c.x, c.y, '#fff', 26, 1.5); } players.forEach((p, i) => { while (players.slice(0, i).some(q => tryOn[q.i] === tryOn[p.i])) tryOn[p.i] = (tryOn[p.i] + 1) % LOOKS.length; }); sfx.gold(); }
 GAMES.push({
-  id: 'mirror', title: 'Magic Mirror', line: 'Clap to change what you look like', tip: () => 'Your own character comes back after', bg: ['#0f766e', '#138a80'], tint: '#0f766ee8', stars: [[2, 4, 7], [2, 4, 7], [2, 4, 7]], needsBody: true, noParty: true, seconds: 90, ownPeople: true,
+  id: 'mirror', loose: true, title: 'Magic Mirror', line: 'Clap to change what you look like', tip: () => 'Your own character comes back after', bg: ['#0f766e', '#138a80'], tint: '#0f766ee8', stars: [[2, 4, 7], [2, 4, 7], [2, 4, 7]], needsBody: true, noParty: true, seconds: 90, ownPeople: true,
   begin() { fx = Math.floor(Math.random() * FX.length); since = 0; tried = 1; apart = {}; for (const p of players) { p.score = 1; p.past = []; p.pastT = 0; } },
   update(dt) {
     since += dt;

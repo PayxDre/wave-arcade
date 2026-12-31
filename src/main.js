@@ -4,14 +4,14 @@ let cartoon = false, drawPeople = () => {}, linkTip = () => '', soundTip = () =>
 let state = 'home', stateT = 0, game = null, tiles = [], timeLeft = 0, paused = false, lost = false, lastCount = 0, wantPlayers = 1, result = null, party = null, focus = -1, uiT = 0, switchT = 0, behind = [], lostT = 0, session = 0;
 const held = () => paused || lost, away = p => !useMouse && now() - p.seen > 1500;
 // One or two players: wait for everyone. In a group someone is always walking past, so keep going until half have left
-const missing = () => { const n = players.filter(away).length; return state === 'play' && many() ? n > players.length / 2 : n > 0; };
+const missing = () => { const n = players.filter(away).length; return state === 'play' ? players.every(p => now() - p.seen > 3500) : n > 0; };
 // While someone is out of view, look for one more person than usual, in case an onlooker has taken their place
-const wantNow = () => wantPlayers > 2 && state === 'play' && players.some(away) ? wantPlayers + 1 : wantPlayers;
+const wantNow = () => { if (useMouse) return 1; const n = Math.max(players.length, state === 'join' || state === 'play' ? Math.min(save.people || 0, MOST) : 0); return n < 3 ? Math.max(1, n) : Math.min(6, n + (n < MOST || players.some(away) ? 1 : 0)); };
+const wantMore = () => +(!useMouse && players.length < MOST && ['hub', 'pick', 'join', 'play', 'over'].includes(state));
 const blocked = q => q.needsBody && useMouse ? 'Needs the camera' : q.needs3D && !(P3.ready && World.ready) ? (stateT < 9 ? 'Getting ready' : 'Needs a newer device') : '';
 let page = 0; // which place in town is open, see town.js
 const playable = () => GAMES.filter(q => !blocked(q)), here = () => useMouse ? 1 : save.people || players.filter(p => now() - p.seen < 1500).length || 1;
 function set(s) { if (s !== 'play' && state !== 'home') wipeAt = now(); state = s; stateT = uiT = 0; tiles = []; focus = -1; settled = s !== 'play'; for (const p of players) for (const h of p.hands) h.trail = []; }
-const crewLine = () => { const n = players.length, who = n === 1 ? '1 player' : n + ' players'; return save.people || n === MOST ? who : others.length ? who + '. To join, raise a hand!' : who + '. Friends can join by raising a hand'; };
 const tile = (x, y, w, h, act, face, o = {}) => ({ x, y, w, h, act, face, hold: 0, in: false, ...o });
 const label = (s, size, w, col) => () => fit(typeof s === 'string' ? s : s(), 2, size, col, 0, w - 26);
 function hub() {
@@ -25,39 +25,22 @@ function lineUp(n) { // decide who is who, left to right
   for (const p of players) Object.assign(p, { score: 0, form: .8, best: 0, chain: 0, chainT: -1e9 }); if (n > 1 && !same) players.forEach(p => { p.vb = p.joints = null; p.seen = -1e9; }); switchT = 0;
 }
 function addPlayer(f, quiet) { // whoever stands on the left is Yellow
-  const p = player(players.length); p.vb = { x: f.x, y: f.y, sw: f.sw }; p.rawX = f.x; p.rawY = f.y; p.seen = now(); p.at = now() - 60; const spare = [0, 1, 2, 3, 4].find(i => !players.some(q => q.i === i)); p.i = spare; players.push(p); const had = players.map(q => [q, outfit(q.i)]); players.sort((a, b) => a.vb.x - b.vb.x).forEach((q, i) => { q.i = i; }); for (const [q, o] of had) putOn(q.i, o); raisedAt = 0; raiser = null; sfx.choose(); if (!quiet) speak('Player ' + players.length + ' is in!'); stateT = Math.min(stateT, 1.8);
+  const p = player(players.length); p.vb = { x: f.x, y: f.y, sw: f.sw }; p.rawX = f.x; p.rawY = f.y; p.seen = now(); p.at = now() - 60; const spare = [0, 1, 2, 3, 4].find(i => !players.some(q => q.i === i)); p.i = spare; players.push(p); const had = players.map(q => [q, outfit(q.i)]); players.sort((a, b) => a.vb.x - b.vb.x).forEach((q, i) => { q.i = i; }); for (const [q, o] of had) putOn(q.i, o); raisedAt = 0; raiser = null; sfx.choose(); if (!quiet) { speak(nameOf(p) + ' is playing!'); sfx.gold(); } stateT = Math.min(stateT, L() ? stateT : 1.8);
 }
 const lineOf = q => typeof q.line === 'function' ? q.line() : q.line;
-const J = () => game && game.coach ? 4.6 : 2.6; // how long the ready screen lasts before the countdown
+const J = () => L() + (game && game.coach ? 5.6 : 3.2); // how long the ready screen lasts before the countdown
 // ---- Choosing a character. Everyone in view sees theirs copying them, and changes it by hand ----
 let after = null, dressAt = {}, wardrobe = [];
 function pickScreen(then = null) {
-  set('pick'); music.start('menu'); after = then; save.picked = 1; game = null; wantPlayers = useMouse ? 1 : MOST; dressAt = {}; if (!party && players.length > 1 && players.some(away)) players = [players[0]]; players.forEach((p, i) => { if (players.length === 1) p.i = i; }); confetti = []; speak("Who's playing? Pick your character!"); pickTiles();
+  set('pick'); music.start('menu'); after = then; save.picked = 1; game = null; wantPlayers = useMouse ? 1 : MOST; for (const p of players) p.set = 0; newcomers = []; dressAt = {}; if (!party && players.length > 1 && players.some(away)) players = [players[0]]; if (players.length === 1 && !save.names[players[0].i]) players[0].i = 0; confetti = []; speak('Who are you? Pick your character! Then touch the green check.'); pickTiles();
 }
 const wear = (p, l) => { save.looks[p.i] = l; remember(p); dressAt[p.i] = stateT; sfx.choose(); speak(LOOKS[l].name); const c = reach(p); splash(c.x, c.y - c.sw * .5, '#fff', 14, 1.1); };
 const worn = (l, p) => players.some(q => q !== p && save.looks[q.i] === l), nextLook = (p, d) => { let k = CAST.indexOf(save.looks[p.i]); do k = (k + d + CAST.length) % CAST.length; while (worn(CAST[k], p)); return CAST[k]; };
 let pickFor = 0;
-function pickTiles() {
-  tiles = [tile(W - 190, 90, 320, 130, () => { wardrobe = players.filter(p => p.top).map(p => ({ top: p.top.slice(), o: outfit(p.i) })); const f = after; after = null; f ? f() : hub(); }, label(() => after ? 'Play!' : 'Done', 60, 320), { col: '#1c7a45' })]; if (hatsWon()) for (const p of players) tiles.push(tile(players.length > 1 ? 0 : W - 190, 500, players.length > 1 ? 150 : 320, players.length > 1 ? 84 : 110, () => { save.hats[p.i] = ((save.hats[p.i] || 0) + 1) % (hatsWon() + 1); remember(p); dressAt[p.i] = stateT; sfx.choose(); speak(save.hats[p.i] ? HATS[save.hats[p.i]].name : 'No hat'); }, () => fit(players.length > 1 ? 'Hat' : save.hats[p.i] ? HATS[save.hats[p.i]].name : 'No hat', 2, players.length > 1 ? 38 : 44, '#fff', 0, players.length > 1 ? 130 : 296), { col: '#6d28d9', own: p, hatFor: p, slow: .9, stay: true }));
-  for (const p of players) tiles.push(tile(players.length > 1 ? 0 : W - 190, 630, players.length > 1 ? 150 : 320, players.length > 1 ? 84 : 110, () => { save.help[p.i] = save.help[p.i] ? 0 : 1; remember(p); sfx.choose(); const who = players.length > 1 ? ' for ' + nameOf(p) : ''; say2(save.help[p.i] ? `Extra help${who}: bigger targets, no lost points` : `No extra help${who}`, 4000); speak('Extra help ' + (save.help[p.i] ? 'on' : 'off') + who); }, () => fit(players.length > 1 ? 'Help' + (save.help[p.i] ? ' on' : '') : 'Extra help: ' + (save.help[p.i] ? 'on' : 'off'), 2, players.length > 1 ? 38 : 44, '#fff', 0, players.length > 1 ? 130 : 296), { col: '#4a1f5c', own: p, hatFor: p, help: true, slow: .9, stay: true })); for (const p of players) tiles.push(tile(players.length > 1 ? 0 : W - 190, 370, players.length > 1 ? 150 : 320, players.length > 1 ? 74 : 110, () => writeScreen(p, () => { const f = after; pickScreen(f); }), () => fit(save.names[p.i] ? nice(save.names[p.i]) : players.length > 1 ? 'Name' : 'Write my name', 2, players.length > 1 ? 38 : 44, '#ffe45c', 0, players.length > 3 ? 100 : players.length > 1 ? 134 : 296), { col: '#0b5f8a', own: p, hatFor: p, name: true, slow: .9 })); pickFor = players.length; focus = -1;
-  if (players.length === 1) { // alone there is room to show everyone at once, half on each side
-    const p = players[0], half = Math.ceil(CAST.length / 2), rows = 6, bw = 136, bh = 112; CAST.forEach((l, i) => { const left = i < half, k = left ? i : i - half, c = Math.floor(k / rows), x = W / 2 + (left ? -1 : 1) * (Math.min(176, W * .12) + bw / 2 + c * (bw + 10)), y = 256 + (k % rows) * (bh + 10); tiles.push(tile(x, y, bw, bh, () => wear(p, l), () => { const f = faceOf(l); if (f) g.drawImage(f, -bw / 2 + 6, -bh / 2 + 2, bw - 12, (bw - 12) * f.h / f.w); else fit(LOOKS[l].name, -10, 34, '#fff', 0, bw - 14); fit(LOOKS[l].name, bh / 2 - 16, 23, save.looks[p.i] === l ? '#ffe45c' : '#fff', 0, bw - 12); }, { col: save.looks[p.i] === l ? '#c2410c' : '#4a1f5c', look: l, slow: 1 })); });
-  } else for (const p of players) for (const d of [-1, 1]) tiles.push(tile(0, 0, 110, 130, () => wear(p, nextLook(p, d)), () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(d * 28, 0); g.lineTo(-d * 20, -36); g.lineTo(-d * 20, 36); g.fill(); }, { col: { '#ffd21f': '#a16207', '#35e0ff': '#0e7490', '#ff6fae': '#be185d', '#7be04a': '#3f8f1f', '#ff8f2e': '#c2410c' }[COLORS[p.i]], own: p, side: d, slow: .8, stay: true }));
-}
-function pickUpdate() {
-  if (!useMouse) { if (others.length && players.length < MOST) { const f = others.find(f => !players.some(p => p.vb && Math.abs(p.vb.x - f.x) < f.sw * 1.2)); if (f) { f.since = 1; joinT = joinT || stateT; if (stateT - joinT > .7) { addPlayer(f, true); joinT = 0; } } } else joinT = 0; const gone = players.filter(p => now() - p.seen > 4000); if (gone.length && gone.length < players.length) players = players.filter(p => !gone.includes(p)); if (players.length > 1 && !players.some(away) && players.some((p, i) => i && p.vb.x < players[i - 1].vb.x - p.vb.sw * .3)) { const looks = players.map(p => outfit(p.i)); players = players.map((p, i) => [p, looks[i]]).sort((a, b) => a[0].vb.x - b[0].vb.x).map(([p, l], i) => { p.i = i; putOn(i, l); return p; }); pickFor = 0; } }
-  if (players.length !== pickFor) pickTiles();
-  for (const t of tiles) { if (t.hatFor) { if (players.length > 1) { const c = reach(t.own), k = players.length > 3 ? .8 : 1; t.w = 150 * k; t.x = clamp(c.x, 90, W - 90); t.h = 74; t.y = t.name ? 636 : t.help ? 720 : 804; } if (t.help) t.col = save.help[t.own.i] ? '#1c7a45' : '#4a1f5c'; } else if (t.own) { const c = reach(t.own), gap = Math.max(c.sw * 1.25, 95), k = players.length > 3 ? .8 : 1; t.x = clamp(lerp(t.x || c.x + t.side * gap, c.x + t.side * gap, .15), 60, W - 60); t.y = clamp(lerp(t.y || c.y, c.y - c.sw * .1, .15), 330, 800); t.w = 110 * k; t.h = 130 * k; } if (t.look !== undefined) t.col = save.looks[players[0].i] === t.look ? '#c2410c' : '#4a1f5c'; }
-}
-let joinT = 0;
-function drawPick(T) {
-  fit("Who's playing?", 80, 84, '#fff', W / 2 - 60, W * .56); fit(useMouse ? 'Click one' : players.length > 1 ? 'Hold a hand over an arrow to change' : 'Hold a hand over one. Friends can step in too', 158, 42, '#ffe45c', W / 2 - 60, W * .6);
-  for (const p of players) { const c = reach(p), x = players.length > 1 ? c.x : W / 2, l = lookOf(p), hop = Math.max(0, 1 - (stateT - (dressAt[p.i] ?? -9)) * 2.5), q = poseOf(p) || madePose(x, 420, 95, [[-1, .8 + Math.sin(T / 400) * .2], [1, .8 - Math.sin(T / 400) * .2]]), sw = Math.min(q.sw, players.length > 1 ? W / players.length / 3.4 : 100) * (l.hat ? .78 : 1), base = l.hat ? 480 : 430, m = { x: (q.j[11].x + q.j[12].x) / 2, y: (q.j[11].y + q.j[12].y) / 2 }, k = sw / q.sw * (1 + hop * .14); drawBody(bend(q, (a, b) => [x + (a - m.x) * k, base + (b - m.y) * k - hop * 40], k), l, COLORS[p.i], T); fit(l.name, 890, players.length > 3 ? 46 : 64, COLORS[p.i], x, W / players.length - 20); if (players.length > 1) fit(nameOf(p), 945, 32, '#fff', x, W / players.length - 20); }
-}
 // After choosing, people often shuffle about. Shirt colours put each character back on the right person
 function dress() { const free = wardrobe.slice(); for (const p of players) { if (!p.top || !free.length) continue; const d = free.map(w => Math.hypot(...w.top.map((v, i) => v - p.top[i]))), k = d.indexOf(Math.min(...d)); if (d[k] < 55 && players.every(q => q === p || !q.top || Math.hypot(...q.top.map((v, i) => v - free[k].top[i])) >= d[k])) { const o = free[k].o, mine = outfit(p.i), from = players.find(q => q !== p && save.looks[q.i] === o[0]); if (from) putOn(from.i, mine); putOn(p.i, o); free.splice(k, 1); } } }
-function join(q) { tryOn = null; if (q) game = q; set('join'); lastCount = 9; SECONDS = party ? PARTY_SECONDS : game.seconds || 60; lineUp(here()); music.stop(); speak(lineOf(game)); confetti = []; if (!party) tiles = [tile(130, 80, 220, 116, () => { hub(); }, label('Back', 46, 220), { col: '#4a1f5c', slow: 1.2 })]; }
-function start() { tiles = []; if (wardrobe.length && !party?.i) dress(); set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; for (const p of players) { p.mv = freshMoves(); p.shownFor = undefined; p.scoredAt = -9; } music.start(game.id); game.begin(); sfx.go(); speak('Go!'); meter = { frames: 0, time: 0, away: 0 }; startedAt = nudgedAt = now(); guest = null; visits = 0; stopFor = 0; }
+function join(q) { newcomers = []; hello = null; stopHold = 0; quickStart = state === 'over' || state === 'join'; tryOn = null; if (q) game = q; set('join'); lastCount = 9; SECONDS = party ? PARTY_SECONDS : game.seconds || 60; lineUp(here()); music.stop(); speak(L() ? 'Who wants to play? Put your hand up high!' : lineOf(game)); confetti = []; if (!party) tiles = [tile(130, 80, 220, 116, () => { hub(); }, label('Back', 46, 220), { col: '#4a1f5c', slow: 1.2 })]; }
+function start() { tiles = []; parked.length = 0; newcomers = []; hello = null; stopHold = 0; slowBy = 1; if (wardrobe.length && !party?.i) dress(); set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; for (const p of players) { p.mv = freshMoves(); p.shownFor = undefined; p.scoredAt = -9; } music.start(game.id); game.begin(); sfx.go(); speak('Go!'); meter = { frames: 0, time: 0, away: 0 }; startedAt = nudgedAt = now(); guest = null; visits = 0; stopFor = 0; }
 // Active minutes, kept only on this device
 let active = 0; const dayKey = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'); };
 function logTime() { const k = dayKey(); save.days[k] = (save.days[k] || 0) + active; active = 0; const ks = Object.keys(save.days); if (ks.length > 60) delete save.days[ks[0]]; }
@@ -115,43 +98,43 @@ const partyTime = () => confettiRain();
 // your place, and only one tile can fill at a time, so small children do not pick things by accident
 let grip = null, gripHand = null;
 function useTiles(dt) {
-  uiT += dt; const T = now(), over = (t, h, pad = 0) => Math.abs(h.x - t.x) < t.w / 2 + pad && Math.abs(h.y - t.y) < t.h / 2 + pad; let found = null;
+  uiT += dt; steady(dt); const map = mapped(); const T = now(), over = (t, h, pad = 0) => Math.abs((map ? h.cx : h.x) - t.x) < t.w / 2 + pad && Math.abs((map ? h.cy : h.y) - t.y) < t.h / 2 + pad; let found = null;
   if (!useMouse) for (const p of players) p.hands.forEach((h, i) => {
-    if (!fresh(h) || resting(p, i, h)) { h.on = null; return; } const sw = reach(p).sw; let t = h.on && tiles.includes(h.on) && !h.on.off && over(h.on, h, Math.min(46, sw * .22)) ? h.on : tiles.find(t => !t.off && (!t.own || t.own === p) && over(t, h)); // sticky edges
-    if (t && uiT < .6) h.was = t; if (t && h.was === t && uiT < 2.6) { h.on = null; return; } if (h.was && h.was !== t) h.was = null; // a hand already there when the screen appears must move first
-    if (t !== h.on) { h.on = t || null; h.onAt = T; } if (!t) return; const calmHand = Math.hypot(h.vx, h.vy) < sw * (h === gripHand ? 3.8 : 2.2), high = h.y - (h === gripHand ? 120 : 0); if (calmHand && T - h.onAt > 120 && (!found || high < found.high)) found = { t, h, high, p };
+    if (!fresh(h) || (map ? h.low || h.cx === undefined : resting(p, i, h))) { h.on = null; return; } const sw = reach(p).sw; let t = h.on && tiles.includes(h.on) && !h.on.off && over(h.on, h, map ? 44 : Math.min(46, sw * .22)) ? h.on : tiles.find(t => !t.off && (!t.own || t.own === p) && over(t, h)); // sticky edges
+    if (t && uiT < .6) h.was = t; if (t && h.was === t && uiT < (map ? 1.5 : 2.6)) { h.on = null; return; } if (h.was && h.was !== t) h.was = null; // a hand already there when the screen appears must move first
+    if (t !== h.on) { h.on = t || null; h.onAt = T; } if (!t) return; const calmHand = Math.hypot(h.vx, h.vy) < sw * (map ? 7 : h === gripHand ? 3.8 : 2.2), high = (map ? h.cy : h.y) - (h === gripHand ? 120 : 0); if (calmHand && T - h.onAt > 120 && (!found || high < found.high)) found = { t, h, high, p };
   });
   if (found && found.t !== grip) { sfx.hover(); found.t.told = false; } if (found && found.t.say && !found.t.told && found.t.hold > .22) { found.t.told = true; speak(found.t.say); } grip = found ? found.t : grip; gripHand = found ? found.h : gripHand;
   for (const t of tiles.slice()) {
-    if (t.off) continue; t.in = !!found && found.t === t; if (t.in) { const h = found.h, x = h.rx ?? h.x, y = h.ry ?? h.y; if (!t.spot || !t.hold || Math.hypot(x - t.spot[0], y - t.spot[1]) > Math.max(85, reach(found.p).sw * .6)) { if (t.spot) t.hold = Math.min(t.hold, 0); t.spot = [x, y]; } } // a hand drifting across a big card is not choosing it
-    t.hold = t.in ? t.hold + dt / (t.slow || 1.5) : Math.max(0, t.hold - dt * (t.hold > 0 && !found ? .9 : 2.4)); // a dropped frame or a wobble only pauses it
+    if (t.off) continue; t.in = !!found && found.t === t; if (t.in) { const h = found.h, x = pointX(h), y = pointY(h); if (!t.spot || !t.hold || Math.hypot(x - t.spot[0], y - t.spot[1]) > (map ? 170 : Math.max(85, reach(found.p).sw * .6))) { if (t.spot) t.hold = Math.min(t.hold, 0); t.spot = [x, y]; } } // a hand drifting across a big card is not choosing it
+    t.hold = t.in ? t.hold + dt / (t.slow || 1.5) : Math.max(0, t.hold - dt * (map ? .7 : t.hold > 0 && !found ? .9 : 2.4)); // a dropped frame or a wobble only pauses it
     if (t.hold >= 1) { sfx.choose(); t.hold = 0; grip = null; for (const p of players) for (const h of p.hands) { h.was = t; h.on = null; } t.act(); if (t.stay) t.hold = -.6; return; }
   }
   if (!found) grip = null;
 }
 // A ring round the hand fills up while choosing
-function drawGrip() { for (const t of tiles) if (t.in && t.hold > 0 && gripHand && fresh(gripHand)) { const x = gripHand.rx ?? gripHand.x, y = gripHand.ry ?? gripHand.y; g.lineCap = 'round'; ring(x, y, 62, INK + 'c0', 22); g.strokeStyle = '#7be04a'; g.lineWidth = 14; g.beginPath(); g.arc(x, y, 62, -TAU / 4, -TAU / 4 + TAU * Math.min(1, t.hold)); g.stroke(); } }
+function drawGrip() { for (const t of tiles) if (t.in && t.hold > 0 && gripHand && fresh(gripHand)) { const x = pointX(gripHand), y = pointY(gripHand); g.lineCap = 'round'; ring(x, y, 62, INK + 'c0', 22); g.strokeStyle = '#7be04a'; g.lineWidth = 14; g.beginPath(); g.arc(x, y, 62, -TAU / 4, -TAU / 4 + TAU * Math.min(1, t.hold)); g.stroke(); } }
 function update(dt) {
   guide(dt);   effects(dt); const gone = missing(); lost = state === 'play' && gone;
   if (lost) { // someone walked off: offer a way on without needing the remote
-    lostT += dt; const stay = players.filter(p => now() - p.seen < 1500);
-    if (lostT > 4 && !tiles.length && stay.length) { const w = Math.min(380, W * .42); tiles = [tile(W / 2 - w / 2 - 14, 770, w, 170, () => { for (const p of players) if (!stay.includes(p)) game.drop?.(p); players = stay; if (stay.length === 1 && !party) stay[0].i = 0; wantPlayers = stay.length; tiles = []; lostT = 0; }, label(stay.length > 1 ? 'Play on' : 'Play on alone', 50, w), { col: '#1c7a45' }), tile(W / 2 + w / 2 + 14, 770, w, 170, hub, label('All games', 50, w), { col: '#4a1f5c' })]; uiT = 0; }
-    if (tiles.length) useTiles(dt); if (lostT > 120) hub(); return;
+    lostT += dt; if (lostT > 1.5 && !tiles.length) { const w = Math.min(420, W * .4); tiles = [tile(W / 2, 850, w, 200, hub, T => { houseIcon(0, -16, 1.2); fit('Pick another game', 74, 36, '#fff', 0, w - 24); }, { col: '#a3162c', say: 'Pick another game' })]; uiT = 0; }
+    if (tiles.length) useTiles(dt); if (lostT > 45) hub(); return;
   }
   if (lostT && state === 'play') { lostT = 0; tiles = []; }
   if (state !== 'hub' && state !== 'play' && gone) { lostT += dt; if (lostT > 90) { hub(); return; } } else lostT = 0; // everyone left: back to the menu
   stateT += dt; for (const t of tiles) if (t.game) t.off = !!blocked(t.game);
   if (state === 'play' && blocked(game)) { hub(); return; }
-  if (state === 'hub' && raiser && now() - raisedAt > 700 && !players[0].hands.some(h => fresh(h) && h.y < reach(players[0]).y + 60)) { const f = raiser; players = [player(0)]; players[0].vb = { x: f.x, y: f.y, sw: f.sw }; players[0].rawX = f.x; players[0].rawY = f.y; players[0].at = now() - 60; players[0].seen = now(); raisedAt = 0; raiser = null; sfx.hover(); }
+  if (state === 'hub' && raiser && now() - raisedAt > 900 && !players[0].hands.some(h => fresh(h) && h.y < reach(players[0]).y + 60)) { const f = raiser; players = [player(0)]; players[0].vb = { x: f.x, y: f.y, sw: f.sw }; players[0].rawX = f.x; players[0].rawY = f.y; players[0].at = now() - 60; players[0].seen = now(); raisedAt = 0; raiser = null; sfx.hover(); }
   if (state === 'pick') pickUpdate(); if (state === 'write') writeUpdate(dt); else if (tiles.length) useTiles(dt);
   if (state === 'join') {
     // A second player joins by raising a hand, any time before the countdown ends
-    if (!useMouse && !save.people && players.length < MOST && raiser && now() - raisedAt > 350) addPlayer(raiser);
-    if (!save.people && players.length > 1 && gone && stateT < J()) { switchT += dt; if (switchT > 4) { players = players.filter(p => now() - p.seen < 1500); if (!players.length) players = [player(0)]; players[0].i = 0; switchT = 0; } } else switchT = 0;
+    if (L()) gatherTiles(); if (stateT < J()) { const n = ready2(); if (n) { newcomers = newcomers.filter(q => q !== n); addPlayer(n.f); if (L()) stateT = Math.min(stateT, L() - 6); } else if (L() && gathering() && newcomers.some(n => n.up)) stateT = Math.min(stateT, L() - 2); } if (L() && !gathering() && lastCount === 9) { lastCount = 8; speak(lineOf(game)); }
+    if (players.length > 1 && gone && stateT < J()) { switchT += dt; if (switchT > 5) { players = players.filter(p => now() - p.seen < 1500); if (!players.length) players = [player(0)]; players[0].i = 0; switchT = 0; } } else switchT = 0;
     if (!sorted && !missing() && players.length > 1 && players.some((p, i) => i && p.vb.x < players[i - 1].vb.x)) players.sort((a, b) => a.vb.x - b.vb.x).forEach((p, i) => { p.i = i; }); // number everyone from left to right
-    if (missing()) stateT = Math.min(stateT, 1.6); const n = 3 - Math.floor(stateT - J()); if (stateT > J() && n !== lastCount && n > 0) { lastCount = n; sfx.tick(); } if (stateT > J() + 3) start();
+    if (missing()) stateT = Math.min(stateT, L() ? Math.max(1.6, L() - 3) : 1.6); const n = 3 - Math.floor(stateT - J()); if (stateT > J() && n !== lastCount && n > 0) { lastCount = n; sfx.tick(); } if (stateT > J() + 3) start();
   } else if (state === 'play') {
     if (players.some(p => p.cross && now() - p.cross > 1000)) { togglePause(); return; }
+    if (comeAndGo(dt)) { music.sync(false); return; } if (watchStop(dt)) return;
     timeLeft -= dt; active += dt; const c = Math.ceil(timeLeft); if (c <= 5 && c > 0 && c !== lastCount) { lastCount = c; sfx.tick(); }
     if (timeLeft <= 0) finish(); else { const before = players.map(p => helped(p) ? p.score : -9e9); stopFor -= dt; game.update(stopFor > 0 ? dt * .06 : dt); players.forEach((p, i) => { if (p.score < before[i]) p.score = before[i]; }); if (state === 'play') { nudge(); visit(dt); } }
   } else if (state === 'over') {
@@ -166,7 +149,7 @@ function resetTracking() {
 }
 function togglePause() {
   if (state === 'home') return; paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; for (const p of players) p.cross = 0;
-  if (paused) { behind = tiles; const w = Math.min(360, W * .42); tiles = [tile(W / 2 - w / 2 - 14, 590, w, 190, togglePause, label('Keep playing', 52, w), { col: '#1c7a45' }), tile(W / 2 + w / 2 + 14, 590, w, 190, () => { togglePause(); hub(); }, label('All games', 52, w), { col: '#4a1f5c' })]; if (!useMouse) tiles.push(tile(W / 2, 790, w * 2 + 28, 150, resetTracking, label('Fix tracking', 50, w * 2), { col: '#9a3412', slow: 1.2 })); } else { tiles = behind; behind = []; }
+  if (paused) { behind = tiles; const w = Math.min(360, W * .42); stopTiles(); speak('Do you want to stop, or keep playing?'); } else { tiles = behind; behind = []; }
   uiT = 0; focus = -1;
 }
 
@@ -199,26 +182,27 @@ function advice() { // the most useful thing to fix about the room, if anything
 }
 function draw(T) {
   g.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
-  if (state === 'home' || useMouse || cartoon) { scenery(T / 1000, game ? game.bg : ['#5b1a8c', '#6a23a0']); if (cartoon && state !== 'home') drawPeople(T); } else { g.clearRect(0, 0, W, H); if (!(P3.ready && game && (game.ownPeople && state === 'play' || coaching()) || P3.ready && (state === 'pick' || state === 'over'))) { g.fillStyle = game ? game.tint : '#2a0a4455'; g.fillRect(0, 0, W, H); } }
+  if (state === 'home' || useMouse || cartoon) { scenery(T / 1000, game ? game.bg : ['#5b1a8c', '#6a23a0']); if (cartoon && state !== 'home') drawPeople(T); } else { g.clearRect(0, 0, W, H); if (!(P3.ready && game && (game.ownPeople && state === 'play' || coaching() || gathering()) || P3.ready && (state === 'pick' || state === 'over'))) { g.fillStyle = game ? game.tint : '#2a0a4455'; g.fillRect(0, 0, W, H); } }
   if (state === 'home') {
     const s = Math.min(1.2, W / 1400); GAMES.forEach((q, i) => { g.save(); g.translate(W * [.1, .9, .12, .88][i], 1000 * [.2, .2, .8, .8][i] + Math.sin(T / 700 + i) * 14); g.rotate(Math.sin(T / 1100 + i * 2) * .12); q.icon(0, 0, s, T); g.restore(); }); return;
   }
   const two = players.length > 1, tip = advice(); g.save(); if (shake) { const k = shake * shake * 30, a = T / 24; g.translate(W / 2 + Math.sin(a * 1.7) * k, 500 + Math.cos(a * 2.3) * k); g.rotate(Math.sin(a * 1.3) * k * .0004); g.scale(1 + k * .0032, 1 + k * .0032); g.translate(-W / 2, -500); } // zoomed in just enough that no edge shows // small knocks barely move it, big ones really do
-  if (state === 'play') { game.draw(T); drawDrops(); if (!game.ownPeople) drawHands(T, game.blades); drawGuest(T); drawPops(); } g.restore();
+  if (state === 'play') { game.draw(T); drawDrops(); if (!game.ownPeople) drawHands(T, game.blades); drawGuest(T); drawPops(); } g.restore(); if (state === 'play' && !paused && !lost) { drawComing(T); drawStop(T); }
   if (flash) { g.fillStyle = `rgba(255,255,255,${flash * .75})`; g.fillRect(0, 0, W, H); }
   if (state === 'hub') { fit(titles()[0], 78, 92); fit(tip || (oneHand() && page === HOME ? 'Playing with the ' + WAYS[save.way].toLowerCase() + ' only. Change it in Grown-ups' : titles()[1]), 162, 42, oneHand() && !tip ? '#ff9aa5' : '#ffe45c'); { const n = starTotal(), next = HATS.find(h => h && h.stars > n), line = [activity(), next ? `${n} stars. ${next.stars - n} more for the ${next.name}` : `${n} stars. Every hat won!`].filter(Boolean).join('. '); if (page === HOME) fit(line, 896, 34); } hosts(T); if (soundTip()) fit(soundTip(), 945, 38, '#ffe45c'); }
   if (state === 'join') {
-    if (missing()) { fit(two ? (many() ? 'Everyone, step into view' : 'Both players, step into view') : 'Stand in the center, in view of the camera', 200, 80); if (two) fit(players.filter(p => !away(p)).length + ' of ' + players.length + ' found. Stand side by side', 290, 54, '#ffe45c'); cameraMap(W / 2, 350, Math.min(760, W * .6)); }
+    if (gathering() && !missing()) drawGather(T);
+    else if (missing()) { fit(two ? (many() ? 'Everyone, step into view' : 'Both players, step into view') : 'Stand in the center, in view of the camera', 200, 80); if (two) fit(players.filter(p => !away(p)).length + ' of ' + players.length + ' found. Stand side by side', 290, 54, '#ffe45c'); cameraMap(W / 2, 350, Math.min(760, W * .6)); }
     else if (stateT > J()) text(clamp(3 - Math.floor(stateT - J()), 1, 3), W / 2, 480, 300);
-    else if (game.coach) { fit((party ? 'Game ' + (party.i + 1) + ' of ' + party.order.length + ': ' : '') + game.title, 95, 104); fit(lineOf(game), 190, 58); coach(game.coach(), T); fit(game.tip(), 868, 48, '#ffe45c'); fit(crewLine(), 940, 42, !save.people && others.length && players.length < MOST ? '#7be04a' : '#fff'); }
-    else { if (party) fit('Game ' + (party.i + 1) + ' of ' + party.order.length, 70, 50, '#ffe45c'); game.icon(W / 2, 290, 1.5, T); fit(game.title, 520, 110); fit(lineOf(game), 630, 66); fit(game.tip(), 715, 50, '#ffe45c'); if (!useMouse) fit(crewLine(), 830, 50, !save.people && others.length && players.length < MOST ? '#7be04a' : '#fff'); }
-    if (two && !missing() && !(game.coach && stateT < J())) { tags(); const cs = players.map(reach).sort((a, b) => a.x - b.x); if (cs.some((c, i) => i && c.x - cs[i - 1].x < Math.max(c.sw, cs[i - 1].sw) * (many() ? 2 : 2.6))) fit('Spread out a little so you do not bump', 910, 46, '#ff9aa5'); }
+    else if (game.coach) { fit((party ? 'Game ' + (party.i + 1) + ' of ' + party.order.length + ': ' : '') + game.title, 95, 104); fit(lineOf(game), 190, 58); coach(game.coach(), T); fit(game.tip(), 868, 48, '#ffe45c'); }
+    else { if (party) fit('Game ' + (party.i + 1) + ' of ' + party.order.length, 70, 50, '#ffe45c'); game.icon(W / 2, 290, 1.5, T); fit(game.title, 520, 110); fit(lineOf(game), 630, 66); fit(game.tip(), 715, 50, '#ffe45c'); }
+    if (two && !missing() && !gathering() && !(game.coach && stateT < J())) { tags(); const cs = players.map(reach).sort((a, b) => a.x - b.x); if (cs.some((c, i) => i && c.x - cs[i - 1].x < Math.max(c.sw, cs[i - 1].sw) * (many() ? 2 : 2.6))) fit('Spread out a little so you do not bump', 910, 46, '#ff9aa5'); }
   }
   if (state === 'play') {
     if (game.noScore) {} else if (!many()) { text(tally3(players[0]), 50, 75, 110 * swell(players[0]), COLORS[players[0].i], 'left'); if (two) text(tally3(players[1]), W - 50, 75, 110 * swell(players[1]), COLORS[players[1].i], 'right'); }
     else { const lead = Math.max(...players.map(p => p.score)); for (const p of players) { const x = scoreAt(p), up = lead > 0 && p.score === lead; if (away(p)) g.globalAlpha = .4; text(tally3(p), x, 62, (up ? 88 : 72) * swell(p), COLORS[p.i]); if (up) star(x, 118, 13, '#ffd21f'); g.globalAlpha = 1; if (away(p)) { const k = column(p); text(nameOf(p) + ', step into the center!', clamp(k, 260, W - 260), 860, 40, COLORS[p.i]); } } }
     const c = Math.max(0, Math.ceil(timeLeft)); if (!game.noScore) text(c, W / 2, 68, 84 * (c <= 5 && c > 0 ? 1 + .4 * Math.max(0, 1 - (c - timeLeft) * 3) : 1), c <= 10 ? '#ff7a85' : '#fff'); if (two && stateT < 4 && !game.big) tags();
-    if (lost) { g.fillStyle = INK + 'b0'; g.fillRect(0, 0, W, H); fit(many() ? 'Waiting for more players' : two ? nameOf(players.find(away) || players[0]) + ', come back into view' : 'I lost you!', 120, 92); fit('Stand in the center, where the camera can see your whole body', 205, 50, '#ffe45c'); cameraMap(W / 2, 250, Math.min(640, W * .6)); }
+    if (lost) { g.fillStyle = INK + 'c0'; g.fillRect(0, 0, W, H); fit('Come back!', 110, 120); cameraMap(W / 2, 190, Math.min(700, W * .5)); }
   }
   if (state === 'pick') drawPick(T); if (state === 'write' && ink) drawWrite(T);
   if (state === 'report') {
@@ -231,7 +215,7 @@ function draw(T) {
     for (let i = 0; i < 3; i++) { const on = i < result.shown, k = on ? 1 + .3 * Math.max(0, 1 - (stateT - .6 - i * .45) * 4) : 1; star(W / 2 + (i - 1) * 96, 712, 38 * k, on ? '#ffd21f' : '#6a5575'); }
     fit(party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? 'Rounds won: ' + players.map(p => nameOf(p) + ' ' + party.wins[p.i]).join(', ') : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 770, 40, '#ffe45c'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 965, 34, '#bdf4ff');
   }
-  if (paused) { g.fillStyle = INK + 'c0'; g.fillRect(0, 0, W, H); fit('Paused', 300, 180); if (!useMouse) fit('Tip: cross your arms above your head to pause', 460, 44, '#ffe45c'); }
+  if (paused) { g.fillStyle = INK + 'c0'; g.fillRect(0, 0, W, H); fit('Stop or play?', 130, 120); speedDots(); }
   drawGuide(); drawTiles(T); if (state !== 'play' && state !== 'join' || paused || lost || state === 'join' && tiles.some(t => t.in)) { if (state !== 'write') drawHands(T); } if (state !== 'write') drawGrip(); drawConfetti();
   wipe(T); if (showStats) text(`Tracking ${stats.fps.toFixed(0)} per second, ${stats.ms.toFixed(0)} ms, ${stats.mode}, delay ${stats.lag.toFixed(0)} ms, light ${light.toFixed(0)}`, 30, 975, 26, '#fff', 'left');
 }
@@ -262,9 +246,9 @@ function drawGuide() {
 }
 function tags() { for (const p of players) if (p.vb) { const c = reach(p); text(nameOf(p), c.x, clamp(c.y - c.sw * 1.75, 210, 900), many() ? 38 : 46, COLORS[p.i]); } }
 let prev = now(), showStats = false;
-const coaching = () => state === 'join' && game && game.coach && !missing() && stateT <= J();
+const gathering = () => state === 'join' && L() > 0 && stateT < L(), coaching = () => state === 'join' && game && game.coach && !missing() && stateT <= J() && !gathering();
 function show3D() {
-  const own = game && game.ownPeople && state === 'play', c = game ? rgb(game.bg[0]) : [.2, .1, .3]; World.on = !!(own && game.needs3D && World.ready && World.vp); P3.back = c; P3.clear = World.on ? [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, .94] : (coaching() || state === 'pick' || state === 'over') && !cartoon ? [...c, .9] : null; P3.flush(); World.list.length = 0;
+  const own = game && game.ownPeople && state === 'play', c = game ? rgb(game.bg[0]) : [.2, .1, .3]; World.on = !!(own && game.needs3D && World.ready && World.vp); P3.back = c; P3.clear = World.on ? [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, .94] : (coaching() || gathering() || state === 'pick' || state === 'over') && !cartoon ? [...c, .9] : null; P3.flush(); World.list.length = 0;
 }
 function loop() {
   requestAnimationFrame(loop); // first, so one bad frame can never stop the game
