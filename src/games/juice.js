@@ -12,7 +12,7 @@ function launch(p, kind, slot, n) {
 function hit(p, o, ang) {
   const i = items.indexOf(o); if (i < 0) return; items.splice(i, 1); const f = FRUIT[o.kind], T = now();
   if (o.kind === 'bomb') {
-    p.score = Math.max(0, p.score - 10); p.chain = 0; shake = 1; bigFlash(); splash(o.x, o.y, '#ffb020', 30, 1.5); splash(o.x, o.y, '#3a3644', 16);
+    p.score = Math.max(0, p.score - 10); p.chain = 0; shake = 1; hitStop(.12); bigFlash(); splash(o.x, o.y, '#ffb020', 30, 1.5); splash(o.x, o.y, '#3a3644', 16);
     pop(o.x, o.y, '-10', '#ff5a66', 100); sfx.boom(); return;
   }
   for (const side of [-1, 1]) halves.push({ kind: o.kind, x: o.x, y: o.y, vx: o.vx - Math.sin(ang) * 210 * side, vy: Math.min(o.vy, 0) * .4 + Math.cos(ang) * 210 * side - 130, a: ang, va: side * rnd(1, 3.2), side, scale: o.scale });

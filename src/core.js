@@ -3,20 +3,20 @@ const $ = id => document.getElementById(id), video = $('v'), canvas = $('c');
 let g = canvas.getContext('2d');
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const pick = a => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a + (b - a) * k, now = () => performance.now();
-const MOST = 5, COLORS = ['#ffd21f', '#35e0ff', '#ff6fae', '#7be04a', '#ff8f2e'], NAMES = ['Yellow', 'Blue', 'Pink', 'Green', 'Orange'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
+const MOST = 5, COLORS = ['#ffd21f', '#35e0ff', '#ff6fae', '#7be04a', '#ff8f2e'], NAMES = ['Yellow', 'Blue', 'Pink', 'Green', 'Orange'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto', 'Little kids'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
 
 // ---- Saved settings and best scores ----
-let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], hats: [0, 0, 0, 0, 0], bonus: 0, daily: '', picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
 try { save = { ...save, ...JSON.parse(localStorage.waveArcade || '{}') }; } catch {}
 if (!save.picked || save.looks.length < MOST) save.looks = [3, 4, 6, 11, 14]; // Kitty, Dino, Bunny, Puppy and Fox until people choose for themselves
 const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } catch {} };
 
 // ---- Fitting the game to the player ----
 // Auto starts gently, follows how each round goes, and quietly helps whoever is behind
-const auto = () => save.level === 3, lvl = () => auto() ? clamp(Math.round(save.skill[game && game.id] ?? .4), 0, 2) : save.level;
-const mark = (p, ok) => { p.form = lerp(p.form ?? .8, ok ? 1 : 0, .12); };
-const pace = () => auto() ? clamp(1 + (players.reduce((a, p) => a + (p.form ?? .8), 0) / players.length - .8) * 1.1, .78, 1.25) : 1;
-const aid = p => auto() ? 1 + clamp((.72 - (p.form ?? .8)) * 1.1, 0, .5) : 1;
+const auto = () => save.level === 3, tiny = () => save.level === 4, lvl = () => tiny() ? 0 : auto() ? clamp(Math.round(save.skill[game && game.id] ?? .4), 0, 2) : save.level;
+const mark = (p, ok) => { if (ok) p.goodAt = now(); p.form = lerp(p.form ?? .8, ok ? 1 : 0, .12); };
+const pace = () => tiny() ? .7 : auto() ? clamp(1 + (players.reduce((a, p) => a + (p.form ?? .8), 0) / players.length - .8) * 1.1, .78, 1.25) : 1;
+const aid = p => tiny() ? 1.55 : auto() ? 1 + clamp((.72 - (p.form ?? .8)) * 1.1, 0, .5) : 1;
 const sitting = () => save.way === 1, oneHand = () => save.way > 1, armOff = i => save.way === 2 ? i === 1 : save.way === 3 ? i === 0 : false;
 // Fewer big flashes and no shaking for people who ask their device for less motion
 const calm = self.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -54,7 +54,7 @@ function hiss(dest, t, len, f0, f1, vol, type) {
   s.connect(f).connect(a).connect(dest); s.start(t, Math.random() * .4, len);
 }
 const tone = (f, len, type = 'triangle', vol = .3, slide = 1, delay = 0) => { if (ac && save.sound) voice(out, ac.currentTime + delay, f, len, type, vol, slide); };
-const noise = (len, f0, f1, vol, type = 'bandpass') => { if (ac && save.sound) hiss(out, ac.currentTime, len, f0, f1, vol, type); };
+const noise = (len, f0, f1, vol, type = 'bandpass') => { const k = rnd(.9, 1.1); if (ac && save.sound) hiss(out, ac.currentTime, len, f0 * k, f1 * k, vol, type); }; // never quite the same twice
 const run = (root, ns, gap, type = 'triangle', vol = .3) => ns.forEach((n, i) => tone(root * 2 ** (n / 12), .28, type, vol, 1, i * gap));
 const sfx = {
   slice() { noise(.16, 2600, 500, .7); tone(rnd(170, 230), .14, 'sine', .4, .5); },
@@ -71,7 +71,7 @@ function speak(s) {
   try {
     if (!save.sound || !self.speechSynthesis) return;
     const v = speechSynthesis.getVoices().filter(v => v.localService && v.lang.startsWith('en')); if (!v.length) return;
-    const u = new SpeechSynthesisUtterance(s); u.voice = v[0]; u.rate = 1.1; u.pitch = 1.2; speechSynthesis.cancel(); speechSynthesis.speak(u);
+    const u = new SpeechSynthesisUtterance(s); u.voice = v[0]; u.rate = 1.1; u.pitch = 1.2; const low = on => { if (bus && save.music && !music.quiet) bus.gain.setTargetAtTime(on ? .09 : .3, ac.currentTime, .08); }; u.onstart = () => low(true); u.onend = u.onerror = () => low(false); speechSynthesis.cancel(); speechSynthesis.speak(u); // the music dips so words are heard
   } catch {}
 }
 
@@ -100,7 +100,7 @@ const music = {
   sync(held) { const t = this.time(); this.soft = t; this.last = now(); this.held = held; },
   start(k) { const s = SONGS[k]; if (this.song === s && k === 'menu') return; this.song = s; this.step = 0; this.rate = 1; this.next = this.time() + .12; },
   stop() { this.song = null; this.cut(false); },
-  cut(off) { if (bus) bus.gain.setTargetAtTime(off || !save.music ? 0 : .3, ac.currentTime, .015); }, // instant silence for Freeze Dance
+  cut(off) { this.quiet = off; if (bus) bus.gain.setTargetAtTime(off || !save.music ? 0 : .3, ac.currentTime, .015); }, // instant silence for Freeze Dance
   get dur() { return 60 / (this.song.bpm * this.rate) / 4; },
   beat() { return this.song ? (this.step - (this.next - this.time()) / this.dur) / 4 : 0; },
   tick() {
@@ -171,6 +171,7 @@ function frameView(dt) {
 const toWorld = (x, y) => [(x - view.x) * view.s, (y - view.y) * view.s];
 const USED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 
+let menuReach = .3;
 function onPoses({ poses, tops, t, ms, mode }) {
   const T = now(), [vw, vh] = vid(); if (!vw || !view.s) return;
   stats.fps += ((1000 / Math.max(1, T - stats.last)) - stats.fps) * .1; stats.last = T; stats.ms = ms; stats.mode = mode; stats.lag += (T - t - stats.lag) * .1;
@@ -180,6 +181,8 @@ function onPoses({ poses, tops, t, ms, mode }) {
     return { x, y, sw: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]), torso), q, top: tops && tops[n] || null };
   });
   // Drop doubles of the same person
+  // Now and then the tracker sees someone back to front for a moment. Skip those rather than swap their hands
+  for (const f of [...found]) { const l = f.q(11), r = f.q(12), p = players.find(p => p.vb && p.joints && Math.hypot(p.vb.x - f.x, p.vb.y - f.y) < f.sw * .7); if (!p) continue; const was = p.joints[12].x - p.joints[11].x, is = r[0] - l[0]; if (was > f.sw * .45 && is < -f.sw * .3 && (p.flips = (p.flips || 0) + 1) < 9) found.splice(found.indexOf(f), 1); else p.flips = 0; }
   const uniq = found.filter((f, i) => !found.slice(0, i).some(o => Math.hypot(o.x - f.x, o.y - f.y) < Math.min(o.sw, f.sw) * .6));
   // Keep each player attached to the same body. Where they should be by now, their size and the colour of their top all count,
   // and the best fit for everyone together wins, so players keep their identity when they cross or hide behind each other
@@ -213,7 +216,8 @@ function onPoses({ poses, tops, t, ms, mode }) {
         const j = p.joints[w]; if (j.v > .6 && j.y < p.joints[11 + i].y + p.vb.sw * .5 && j.sp > p.vb.sw * 1.6) { p.both = (p.both || 0) + dt; if (p.both > 1.6) { p.both = 0; save.way = 0; keep(); say2('Both hands are on'); } } return; }
       const a = f.q(w), b = f.q(n), known = t - p.hands[i].t < 150; // fast swings blur, so trust a hand we already had
       if (a[2] < (known ? .2 : .45) || a[0] < -.02 * vw || a[0] > 1.02 * vw || a[1] < -.02 * vh || a[1] > 1.02 * vh) return;
-      moveHand(p, i, ...toWorld(a[0] * .4 + b[0] * .6, a[1] * .4 + b[1] * .6), t);
+      let hx = a[0] * .4 + b[0] * .6, hy = a[1] * .4 + b[1] * .6; if (state !== 'play') { const dx = hx - p.vb.x, dy = hy - p.vb.y, k = 1 + clamp((Math.hypot(dx, dy) / p.vb.sw - 1) * menuReach, 0, .35); hx = p.vb.x + dx * k; hy = p.vb.y + dy * k; } // in menus, a stretched arm reaches a little farther than it really does
+      moveHand(p, i, ...toWorld(hx, hy), t);
     });
   }
 }
@@ -258,6 +262,7 @@ function glide(dt) {
 }
 
 // ---- Shared effects ----
+let stopFor = 0; const hitStop = s => { if (!calm) stopFor = Math.max(stopFor, s); }; // the world holds its breath for an instant on a big hit
 let drops = [], pops = [], confetti = [], shake = 0, flash = 0;
 let flashedAt = -1e9; const bigFlash = () => { if (calm || now() - flashedAt < 1500) return; flashedAt = now(); flash = .6; }; // never more than one a second
 function splash(x, y, col, n, power = 1) {
@@ -271,7 +276,7 @@ function pop(x, y, s, color, size = 60) {
 }
 function confettiRain() { for (let i = 0; i < 130; i++) confetti.push({ x: rnd(0, W), y: rnd(-700, -20), v: rnd(230, 480), a: rnd(0, TAU), w: rnd(12, 26), col: pick(['#ffd21f', '#35e0ff', '#ff4f79', '#7be04a', '#fff']) }); }
 function effects(dt) {
-  if (calm) shake = 0; shake = Math.max(0, shake - dt * 2.4); flash = Math.max(0, flash - dt * 3);
+  if (calm) shake = 0; shake = Math.max(0, shake - dt * 2); flash = Math.max(0, flash - dt * 3);
   for (const q of drops) { q.vy += 1300 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.life -= dt; } for (const q of pops) q.t += dt;
   for (const q of confetti) { q.y += q.v * dt; q.a += dt * 4; q.x += Math.sin(q.a) * 60 * dt; }
   drops = drops.filter(q => q.life > 0); pops = pops.filter(q => q.t < 1); confetti = confetti.filter(q => q.y < 1040);

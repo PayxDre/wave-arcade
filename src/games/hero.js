@@ -9,7 +9,7 @@ function spawn(k) { // each invader heads for a spot that one of the players can
 function boom(o, size = 1) { booms.push({ x: o.x, y: o.y, z: o.z, t: 0, s: size }); }
 function hurt(o, n, p) {
   if (o.dead) return; o.hp -= n; o.hit = 1; if (o.hp > 0) return; o.dead = true; const s = TYPES[o.k], a = World.at(o.x, o.y, o.z); kills++; p.kills++; p.chain = now() - (p.chainT || 0) < 1500 ? p.chain + 1 : 1; p.chainT = now(); p.best = Math.max(p.best, p.chain); const pts = s.pts + (p.chain >= 4 ? 1 : 0); p.score += pts; mark(p, true); boom(o, s.r); splash(a.x, a.y, o.k === 'brute' ? '#c77dff' : '#4df3ff', o.k === 'boss' ? 60 : 14, o.k === 'boss' ? 2 : 1);
-  if (o.k === 'boss') { boss = null; sfx.boom(); sfx.cheer(); bigFlash(); shake = 1; for (const q of players) q.score += 15; note = ['Boss destroyed!', 2.4, '#ffe45c']; speak('Boss destroyed!'); wave++; wait = 2; } else { noise(.22, 900, 120, .7, 'lowpass'); if (p.chain >= 4) pops = pops.filter(q => q.who !== p); pop(a.x, a.y, p.chain >= 4 ? p.chain + ' chain! +' + pts : '+' + pts, COLORS[p.i], p.chain >= 4 ? 74 : 54); if (p.chain >= 4) pops[pops.length - 1].who = p; }
+  if (o.k === 'boss') { boss = null; sfx.boom(); sfx.cheer(); bigFlash(); hitStop(.35); shake = 1; for (const q of players) q.score += 15; note = ['Boss destroyed!', 2.4, '#ffe45c']; speak('Boss destroyed!'); wave++; wait = 2; } else { noise(.22, 900, 120, .7, 'lowpass'); if (p.chain >= 4) pops = pops.filter(q => q.who !== p); pop(a.x, a.y, p.chain >= 4 ? p.chain + ' chain! +' + pts : '+' + pts, COLORS[p.i], p.chain >= 4 ? 74 : 54); if (p.chain >= 4) pops[pops.length - 1].who = p; }
 }
 const mids = p => { const [a, b] = p.hands; return { x: ((a.rx ?? a.x) + (b.rx ?? b.x)) / 2, y: ((a.ry ?? a.y) + (b.ry ?? b.y)) / 2 }; };
 GAMES.push({

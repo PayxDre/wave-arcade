@@ -23,7 +23,7 @@ function add() { // the same course for both players, so races are fair
   nextAt += R.gap / pace() * speed * rnd(.9, 1.15) + (['coins', 'arc'].includes(k) ? 9 : 0);
 }
 const say3 = (p, s, col, size = 70) => { if (many()) size *= .62; const a = World.at(hx(p), 2.5, 0); pop(a.x, a.y - 30, s, col, size); };
-function crash(p) { p.hurt = now() + 1500; p.chain = 0; p.bumps++; p.score = Math.max(0, p.score - 3); mark(p, false); stumble = players.length > 1 ? .75 : .5; shake = Math.max(shake, .7); sfx.boom(); say3(p, pick(['Oof!', 'Bonk!', 'Crash!']) + ' -3', '#ff9aa5', 84); const a = World.at(hx(p), 1, 0); splash(a.x, a.y, '#ffe45c', 22, 1.3); }
+function crash(p) { p.hurt = now() + 1500; p.chain = 0; p.bumps++; p.score = Math.max(0, p.score - 3); mark(p, false); hitStop(.1); stumble = players.length > 1 ? .75 : .5; shake = Math.max(shake, .7); sfx.boom(); say3(p, pick(['Oof!', 'Bonk!', 'Crash!']) + ' -3', '#ff9aa5', 84); const a = World.at(hx(p), 1, 0); splash(a.x, a.y, '#ffe45c', 22, 1.3); }
 function clear(p, pts, s) { mark(p, true); p.cleared++; p.chain++; p.best = Math.max(p.best, p.chain); const extra = p.chain % 5 === 0 ? 5 : 0; p.score += pts + extra; if (extra) { sfx.combo(p.chain); say3(p, p.chain + ' in a row! +' + (pts + extra), '#ffe45c', 84); } else { sfx.pass(); say3(p, s + ' +' + pts, COLORS[p.i]); } }
 GAMES.push({
   id: 'dash', title: 'Jungle Dash', line: () => sitting() ? 'Pump your arms, lean aside and reach up' : 'Run on the spot, jump, duck and step aside', tip: () => sitting() ? 'Pump faster to score more' : 'Run faster to score more', bg: ['#1f7a3a', '#26893f'], tint: '#0b3a1755', stars: [[70, 130, 200], [90, 170, 265], [105, 200, 320]], needsBody: true, needs3D: true, ownPeople: true, big: true, seconds: 75,
