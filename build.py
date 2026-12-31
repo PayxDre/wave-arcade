@@ -1,7 +1,7 @@
 import gzip,base64,pathlib
 R=pathlib.Path(__file__).parent; V=R/'vendor'
 h=(R/'src/index.html').read_text()
-GAME='\n'.join((R/'src'/f).read_text() for f in ['core.js','art.js','people3d.js','toys.js','world.js','moves.js','people.js','letters.js','letters-data.js','names.js','setup.js','games/juice.js','games/saves.js','games/beat.js','games/shape.js','games/dance.js','games/quick.js','games/mirror.js','games/dash.js','games/ko.js','games/rally.js','games/hero.js','games/sky.js','games/cookie.js','games/cook.js','games/play.js','games/memory.js','games/school.js','town.js','main.js'])
+GAME='\n'.join((R/'src'/f).read_text() for f in ['core.js','art.js','people3d.js','toys.js','world.js','moves.js','people.js','letters.js','letters-data.js','names.js','setup.js','games/juice.js','games/saves.js','games/beat.js','games/shape.js','games/dance.js','games/quick.js','games/mirror.js','games/dash.js','games/ko.js','games/rally.js','games/hero.js','games/sky.js','games/cookie.js','games/cook.js','games/play.js','games/memory.js','games/school.js','games/bowl.js','scenes.js','town.js','main.js'])
 TRACK=(R/'src/track.js').read_text()
 GAME_TV=GAME.replace('/*STARTUP*/','')
 GAME_TV+='\n'+(R/'src/link/tv.js').read_text()

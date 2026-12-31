@@ -4736,6 +4736,12 @@ const SONGS = {
   play: { bpm: 88, root: 50, chords: [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], tune: "7...4...9...7...5...9...b...7...", soft: 1 },
   memory: { bpm: 70, root: 45, chords: [[0, 4, 7], [5, 9, 12], [2, 5, 9], [7, 11, 14]], tune: "................................", soft: 1 },
   sky: { bpm: 100, root: 50, chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], tune: "4...7...c.b.7...9...c...e.c.9...", soft: 0 },
+  bowl: { bpm: 110, root: 48, chords: [[0, 4, 7], [0, 4, 7], [5, 9, 12], [7, 11, 14]], tune: "0.4.7.9.a.9.7.4.5.9.c.9.7.b.e.b." },
+  quick: { bpm: 134, root: 52, chords: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]], tune: "7.7.9.7.c.b.9.7.4.4.5.4.2.5.b.7." },
+  mirror: { bpm: 92, root: 53, chords: [[0, 4, 7], [4, 7, 11], [9, 12, 16], [5, 9, 12]], tune: "7...b...c...b...9...7...5.7.9...", soft: 1 },
+  abc: { bpm: 100, root: 53, chords: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], tune: "0.4.7.4.5.9.5...7.b.7.5.4...0...", soft: 1 },
+  trace: { bpm: 76, root: 50, chords: [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], tune: "7...c...9...7...5...9...b.......", soft: 1 },
+  count: { bpm: 104, root: 48, chords: [[0, 4, 7], [0, 4, 7], [5, 9, 12], [7, 11, 14]], tune: "0.2.4...4.5.7...9.7.5.4.2...7...", soft: 1 },
   shape: { bpm: 104, root: 48, chords: [[0, 3, 7], [5, 8, 12], [10, 14, 17], [7, 11, 14]], tune: "0.3.7...5.8.7...a.8.5...7.b.e..." }
 };
 const music = {
@@ -7051,6 +7057,46 @@ const SOLIDS = {
     a.box([0, -0.42, 0.04], [0.06, 0.08, 0.03], "#2a1608");
     for (const x of [-0.02, 0, 0.02]) a.box([x, 0.3, 0.09], [3e-3, 0.6, 3e-3], "#f4f4f4");
   },
+  pin: (a) => {
+    a.melt([0, 0.42, 0], [[0, 0.3, 0, 0.155, 0.3, 0.155], [0, 0.62, 0, 0.075, 0.26, 0.075], [0, 0.8, 0, 0.092, 0.11, 0.092]], "#ffffff", 20, 22);
+    a.tube([0, 0.56, 0], 0.085, 0.035, "#e8415a");
+    a.tube([0, 0.63, 0], 0.08, 0.025, "#e8415a");
+  },
+  orb: (a) => {
+    a.ball([0, 0, 0], [1, 1, 1], "#ffffff", 0, 3);
+    for (const [x, y, z] of [[0.16, 0.3, 0.92], [-0.16, 0.3, 0.92], [0, 0.02, 0.98]]) a.ball([x, y, z], [0.11, 0.11, 0.06], "#1c1430");
+    a.ring([0, 0, -0.86], 1, 0.05, "#dddddd");
+  },
+  boat: (a) => {
+    a.ball([0, 0.1, 0], [1.1, 0.34, 0.42], "#b3472e");
+    a.box([0, 0.3, 0], [0.9, 0.05, 0.34], "#e8c58a");
+    a.tube([0, 0.3, 0], 0.045, 2.3, "#6b452a");
+    a.fan([[0.08, 0.6, 0], [0.08, 2.5, 0], [1.05, 0.65, 0], [1.05, 0.65, 0]], "#ffffff");
+    a.fan([[1.05, 0.65, 0.01], [0.08, 2.5, 0.01], [0.08, 0.6, 0.01], [0.08, 0.6, 0.01]], "#ffffff");
+    a.fan([[-0.08, 0.6, 0], [-0.08, 2.1, 0], [-0.8, 0.65, 0], [-0.8, 0.65, 0]], "#ff8f5a");
+    a.fan([[-0.8, 0.65, 0.01], [-0.08, 2.1, 0.01], [-0.08, 0.6, 0.01], [-0.08, 0.6, 0.01]], "#ff8f5a");
+  },
+  whale: (a) => {
+    a.melt([0, 0.1, 0], [[0, 0.1, 0, 1.5, 0.75, 0.85], [-1.35, 0.25, 0, 0.7, 0.34, 0.4], [-1.95, 0.55, 0, 0.35, 0.22, 0.3]], "#3b6fb5", 34, 22);
+    for (const s of [-1, 1]) {
+      a.ball([-2.2, 0.75, s * 0.38], [0.3, 0.08, 0.36], "#3b6fb5");
+      a.ball([0.95, 0.25, s * 0.66], [0.09, 0.1, 0.07], "#ffffff");
+      a.ball([0.99, 0.25, s * 0.71], [0.045, 0.06, 0.04], "#1c1430");
+    }
+    a.ball([0.4, -0.22, 0], [1.05, 0.45, 0.72], "#dcebfa");
+  },
+  tower: (a) => {
+    for (let i = 0; i < 5; i++) a.tube([0, i * 0.7, 0], 0.55 - i * 0.055, 0.7, i % 2 ? "#e8415a" : "#ffffff");
+    a.tube([0, 3.5, 0], 0.42, 0.1, "#3a4660");
+    a.ball([0, 3.8, 0], [0.24, 0.26, 0.24], "#fff2a8");
+    a.cone([0, 4, 0], [0, 4.6, 0], 0.4, "#a3162c");
+  },
+  bird: (a) => {
+    for (const s of [-1, 1]) {
+      a.limb([[0, 0, 0, 0.07], [s * 0.4, 0.2, 0, 0.05], [s * 0.85, 0.04, 0, 0.015]], "#ffffff", 6, 10);
+    }
+    a.ball([0, 0, 0], [0.12, 0.1, 0.26], "#ffffff");
+  },
   stars: (a) => {
     for (let i = 0; i < 260; i++) {
       const t = hash(i) * TAU, y = hash(i + 500) * 1.7 - 0.7, r = Math.sqrt(Math.max(0.05, 1 - Math.min(1, y * y))), s = 6e-3 + hash(i + 900) * 0.011;
@@ -7860,10 +7906,10 @@ const GAMES = [], PARTY_SECONDS = 40;
 let SECONDS = 60;
 {
   let launch2 = function(p, kind, slot, n) {
-    const R = rule(), lane2 = ((slot + rnd(0.25, 0.75)) / n - 0.5) * 3.8, c = reach(p), r = FRUIT[kind].r * R.big;
+    const R = rule(), lane2 = ((slot + rnd(0.25, 0.75)) / n - 0.5) * 3.8, c = reach(p), small = many() ? 0.68 : 1, r = FRUIT[kind].r * R.big * small;
     const top = clamp(rnd(c.y - c.sw * 1.35, c.y + c.sw * 0.2), 190, 640), y = 1e3 + r, vy = -Math.sqrt(2 * R.g * (y - top));
     const [x] = spot(p, lane2, 0, 90), [aim] = spot(p, lane2 * 0.75 + rnd(-0.25, 0.25), 0, 100);
-    items.push({ p, kind, x, y, vx: (aim - x) / (-vy / R.g) * 0.7, vy, a: rnd(0, TAU), va: rnd(-2.5, 2.5), r, scale: R.big });
+    items.push({ p, kind, x, y, vx: (aim - x) / (-vy / R.g) * 0.7, vy, a: rnd(0, TAU), va: rnd(-2.5, 2.5), r, scale: R.big * small });
   }, hit2 = function(p, o, ang) {
     const i = items.indexOf(o);
     if (i < 0) return;
@@ -9070,9 +9116,9 @@ let SHAPES;
           g.fill();
         }
       }
-      const x = many() ? W * 0.09 : players.length > 1 ? W / 2 : 190, y = many() ? 300 : players.length > 1 ? 480 : 560, d = c.demo(t);
+      const x = many() ? W / 2 : players.length > 1 ? W / 2 : 190, y = many() ? 790 : players.length > 1 ? 480 : 560, d = c.demo(t);
       g.globalAlpha = 0.92;
-      if (P3.ready) P3.add(madePose(x, y - 10, 66, ...d), LOOKS[16], "#4fae2f", {});
+      if (P3.ready) P3.add(madePose(x, y - 10, many() ? 40 : 66, ...d), LOOKS[16], "#4fae2f", {});
       else {
         circle(x, y + 55, 165, INK + "b0");
         g.save();
@@ -10024,6 +10070,8 @@ let SHAPES;
       const wait4 = ball2.to === "you" && (missed >= 2 || tiny()) && ball2.t > ball2.fly - 0.06 && !((ball2.held = (ball2.held || 0) + dt) > 6);
       if (!wait4) ball2.t += dt;
       const at2 = path2(ball2);
+      trail.push(at2);
+      if (trail.length > 9) trail.shift();
       if (ball2.to === "you") {
         const k = ball2.t / ball2.fly;
         if (!ball2.hop && k > 0.68) {
@@ -10727,6 +10775,22 @@ let SHAPES;
       for (let i = 0; i < 9; i++) {
         const h = hash(i + 200), z = -((i * 23 + 2070 - dist * 0.8 % 207) % 207) + 6;
         World.put("cloud", (h - 0.5) * 100 + (h > 0.5 ? 14 : -14), 15 + hash(i + 77) * 14, z, { s: 2.4 + h * 2, glow: 0.85 });
+      }
+      for (let i = n0; i < n0 + 7; i++) {
+        const h = hash(i * 11 + 5), s = h > 0.5 ? 1 : -1, z = dist - i * 26 - h * 9, x = s * (7 + hash(i + 31) * 10);
+        if (h < 0.42) World.put("boat", x, 0.05 + Math.sin(stateT * 1.6 + i) * 0.12, z, { s: 1.5, ry: h * 8, rz: Math.sin(stateT * 1.3 + i) * 0.06 });
+        else if (h > 0.8) {
+          const j = (stateT * 0.35 + h * 3) % 1, y = Math.sin(j * Math.PI) * 3.4 - 1.6;
+          World.put("whale", x, y, z, { s: 1.35, rz: Math.cos(j * Math.PI) * 0.7, ry: s > 0 ? 0 : Math.PI });
+          if (y > -0.4 && y < 0.8) for (let k = 0; k < 5; k++) World.put("dot", x + (k - 2) * 0.6, 0.3 + hash(k + i) * 0.9, z, { s: 0.22, col: "#ffffff", a: 0.7, glow: 1 });
+        } else if (h > 0.68) {
+          World.put("rock", x, -0.2, z, { s: 1.5 });
+          World.put("tower", x, 0.7, z, { s: 1.15 });
+        }
+      }
+      for (let i = 0; i < 7; i++) {
+        const t = stateT * 0.5 + i * 0.22;
+        World.put("bird", Math.sin(stateT * 0.11) * 22 + (i - 3) * 1.5, 11 + Math.abs(i - 3) * 0.5 + Math.sin(t) * 0.5, -46 + Math.abs(i - 3) * 1.3, { s: [1, Math.sin(stateT * 7 + i) * 1.2, 1], glow: 0.3 });
       }
       const want = rings.find((o) => o.k === "ring" && o.d > dist + 0.5);
       for (const o of rings) {
@@ -12765,10 +12829,10 @@ const cookieAt = (x, y, r) => {
 const COUNT = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const Bubbles = {
   deal(p, list, right) {
-    const small = many(), r = small ? 58 : 92, set2 = small ? [[-1.15, -0.75], [1.15, -0.75], [0, -1.75]] : [[-1.7, 0.05], [1.7, 0.05], [0, -1.9]];
+    const small = many(), r = small ? 58 : 92, set2 = small ? [[-1.5, -0.9], [1.5, -0.9], [0, -2.2]] : [[-1.8, 0.3], [1.8, 0.3], [Math.random() < 0.5 ? -1.9 : 1.9, -1.3]];
     const at2 = list.map((v, i) => {
       const [x, y] = spot(p, ...set2[i], r + 14);
-      return { v, x, y: clamp(y, i === 2 ? 345 : 380, 800), r };
+      return { v, x, y: clamp(y, i === 2 ? 320 : 380, 800), r };
     });
     if (at2[2]) for (const b of at2.slice(0, 2)) for (let k = 0; k < 30 && Math.hypot(b.x - at2[2].x, b.y - at2[2].y) < r * 2.15; k++) b.y += 8;
     p.ask = { list: at2, right, t: 0, idle: 0, won: false };
@@ -12928,7 +12992,7 @@ const kidsGame = { noScore: true, noParty: true, kids: true, seconds: 120, tint:
         text(want, W / 2 - (pic ? 100 : 0), 146, 200, "#ffe45c");
         if (pic) g.drawImage(f, W / 2 - 10, 50, 205, 205 * f.h / f.w);
       }
-      if (done) fit(`${want} is for ${WORDS[want]}`, 315, 60, "#fff");
+      if (done) fit(`${want} is for ${WORDS[want]}`, 935, 70, "#ffe45c");
       for (const p of players) Bubbles.draw(p, T, (v, r) => plain(lvl() === 1 ? v.toLowerCase() : v, r * 1.3));
     },
     summary: (p) => {
@@ -13376,8 +13440,897 @@ const kidsGame = { noScore: true, noParty: true, kids: true, seconds: 120, tint:
     peek: () => ({ kind, goal, eaten, told: told2, food, asks: players.map((p) => p.ask) })
   });
 }
+{
+  let rack2 = function(l) {
+    l.pins = [];
+    for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++) l.pins.push({ x: (i - r / 2) * GAP, z: DECK - r * GAP * 0.87, up: true, fall: 0, dir: 0, vx: 0, vz: 0, drop: 1.4 + (r + i) * 0.12 });
+    l.ball = null;
+    l.turn = 1;
+    l.racks = (l.racks || 0) + 1;
+    l.gold = l.racks % 4 === 0;
+    l.wait = 0;
+    l.seen = 0;
+  }, roll2 = function(p, power, curl) {
+    const l = p.lane;
+    l.ball = { x: l.aim * 0.8, z: FOOT - 0.7, v: lerp(5.2, 9.6, power), vx: curl * 0.5, a: 0, power };
+    l.from = l.pins.filter((q) => q.up).length;
+    l.swing = 0;
+    p.throws++;
+    sfx.kick();
+    noise(1.1, 300, 160, 0.35, "lowpass");
+    if (power > 0.82) {
+      say3(p, "Power roll!");
+      l.ball.fire = true;
+    }
+  }, knock2 = function(q, vx, vz, l) {
+    if (!q.up) return;
+    q.up = false;
+    const s = Math.hypot(vx, vz) || 1;
+    q.dir = Math.atan2(vx, vz);
+    q.vx = vx;
+    q.vz = vz;
+    q.spin = rnd(-2, 2);
+    const T = now();
+    if (T - (l.clack || 0) > 45) {
+      l.clack = T;
+      noise(0.07, 2600, 900, clamp(s / 9, 0.25, 0.8), "bandpass");
+      tone(rnd(500, 820), 0.05, "square", 0.1, 0.5);
+    }
+  }, physics2 = function(p, l, dt) {
+    const push = rule().pass + (helped(p) ? 0.05 : 0);
+    const R = rule(), b = l.ball, up = l.pins.filter((q) => q.up);
+    if (b) {
+      if (!b.out) {
+        b.z -= b.v * dt;
+        b.a += b.v * dt / BALL;
+        b.x += b.vx * dt;
+        const pull = R.pull * (helped(p) ? 2 : 1);
+        if (pull && up.length && b.z < -2 && b.z > DECK) {
+          const to = up.reduce((a, q) => a + q.x, 0) / up.length;
+          b.vx += clamp(to - b.x, -0.5, 0.5) * pull * dt * 4;
+          b.vx *= 1 - dt * 0.8;
+        }
+      }
+      const edge = R.half - BALL;
+      if (Math.abs(b.x) > edge && !b.out) {
+        if (R.bump || helped(p)) {
+          b.x = Math.sign(b.x) * edge;
+          b.vx *= -0.7;
+          if (b.z > DECK + 0.5) tone(240, 0.06, "sine", 0.2, 0.7);
+        } else {
+          b.gutter = true;
+          b.x = Math.sign(b.x) * (R.half + 0.18);
+          b.vx = 0;
+        }
+      }
+      if (!b.gutter) {
+        for (const q of l.pins) if (q.up) {
+          const dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz);
+          if (d < BALL + PIN) {
+            const nx = dx / (d || 1), nz = dz / (d || 1);
+            knock2(q, nx * b.v * 0.7, nz * b.v * 0.7 - b.v * 0.1, l);
+            b.vx -= nx * b.v * 0.1;
+            b.v *= 0.955;
+          }
+        }
+      }
+      if (b.z < DECK - 2.6) {
+        b.out = true;
+      }
+    }
+    let moving = false;
+    for (const q of l.pins) {
+      q.drop = Math.max(0, q.drop - dt * 3);
+      if (q.up || q.gone) continue;
+      q.fall = Math.min(1, q.fall + dt * 4.5);
+      const s = Math.hypot(q.vx, q.vz);
+      if (s > 0.35) {
+        moving = true;
+        q.x += q.vx * dt;
+        q.z += q.vz * dt;
+        const f = Math.max(0, 1 - dt * 2.6);
+        q.vx *= f;
+        q.vz *= f;
+        if (Math.abs(q.x) > R.half) {
+          q.x = Math.sign(q.x) * R.half;
+          q.vx *= -0.5;
+        }
+        if (s > 1.1) {
+          for (const o of l.pins) if (o.up && o !== q) {
+            const dx = o.x - q.x, dz = o.z - q.z, d = Math.hypot(dx, dz);
+            if (d < PIN * 2 + (q.fall > 0.4 ? 0.06 : 0)) {
+              knock2(o, dx / (d || 1) * s * push + q.vx * 0.12, dz / (d || 1) * s * push + q.vz * 0.12, l);
+              q.vx *= 0.75;
+              q.vz *= 0.75;
+            }
+          }
+        }
+      }
+    }
+    if (b && b.out && !moving) {
+      l.wait += dt;
+      if (l.wait > 0.35 && !l.seen) tally2(p, l);
+      if (l.wait > 1.5) {
+        if (l.turn === 2 || !l.pins.some((q) => q.up)) rack2(l);
+        else {
+          for (const q of l.pins) if (!q.up) q.gone = true;
+          l.turn = 2;
+          l.ball = null;
+          l.wait = 0;
+          l.seen = 0;
+        }
+      }
+    }
+  }, tally2 = function(p, l) {
+    var _a2;
+    l.seen = 1;
+    const left = l.pins.filter((q) => q.up).length, n = l.from - left, all = !left, a = World.at(cx(p), 1.4, DECK), x2 = l.gold ? 2 : 1;
+    mark(p, n > 0);
+    let pts = n;
+    if (all && l.turn === 1) {
+      pts += 10;
+      p.strikes++;
+      p.chain++;
+      p.best = Math.max(p.best, p.chain);
+      if (p.chain > 1) pts += 5;
+      say3(p, p.chain > 2 ? p.chain + " in a row!" : p.chain === 2 ? "Double strike!" : "Strike!", "#ffd21f");
+      sfx.cheer();
+      sfx.gold();
+      hitStop(0.12);
+      shake = Math.max(shake, 0.5);
+      splash(a.x, a.y, "#ffd21f", 44, 1.6);
+      if (hush(1500)) speak("Strike!");
+    } else if (all) {
+      pts += 5;
+      p.spares++;
+      p.chain = 0;
+      say3(p, "Spare!", "#7be04a");
+      sfx.gold();
+      splash(a.x, a.y, "#7be04a", 28, 1.3);
+      if (hush(1500)) speak("Spare!");
+    } else {
+      p.chain = 0;
+      say3(p, n ? n + (n === 1 ? " pin" : " pins") : ((_a2 = l.ball) == null ? void 0 : _a2.gutter) ? "Gutter!" : "So close!", n ? "#fff" : "#ff9aa5");
+      if (n) sfx.pass();
+      else sfx.miss();
+    }
+    p.pins += n;
+    p.score += pts * x2;
+    if (pts) pop(a.x, a.y + 90, "+" + pts * x2, COLORS[p.i], 70);
+  };
+  var rack = rack2, roll = roll2, knock = knock2, physics = physics2, tally = tally2;
+  const DECK = -7.4, FOOT = 0, BALL = 0.33, PIN = 0.17, GAP = 0.58;
+  let lanes;
+  const rule = () => [{ half: 1.3, bump: true, pull: 0.7, need: 2.3, pass: 0.5 }, { half: 1.3, bump: true, pull: 0.2, need: 2.8, pass: 0.43 }, { half: 1.3, bump: false, pull: 0, need: 3.1, pass: 0.38 }][lvl()];
+  const wide = () => many() ? 3.1 : 3.6, cx = (p) => (players.indexOf(p) - (players.length - 1) / 2) * wide();
+  const say3 = (p, s, col = "#ffe45c") => {
+    p.lane.say = [s, 1.7, col];
+  };
+  GAMES.push({
+    id: "bowl",
+    title: "Big Bowl",
+    line: () => "Swing an arm up from your side to roll the ball",
+    tip: () => "Step left or right to aim. Swing harder to roll faster",
+    bg: ["#7c2d92", "#8f3aa6"],
+    tint: "#2a0a4455",
+    stars: [[50, 100, 160], [60, 120, 190], [55, 110, 175]],
+    needsBody: true,
+    needs3D: true,
+    ownPeople: true,
+    big: true,
+    seconds: 100,
+    coach: () => [["Step to aim", (t) => [HANG, Math.sin(t * 2) * 0.8]], ["Arm down low", () => [[[-0.75, 1.4], [0.75, 1.4]]]], ["Swing it up!", (t) => {
+      const k = Math.max(0, Math.sin(t * 4));
+      return [[[-0.75, 1.4], [0.8 - k * 0.4, 1.4 - k * 2.2]]];
+    }]],
+    begin() {
+      for (const p of players) {
+        p.lane = { aim: 0, low: [0, 0], cool: 1.2, swing: 9, say: ["", 0, "#fff"], racks: 0 };
+        p.strikes = p.spares = p.pins = p.throws = 0;
+        rack2(p.lane);
+      }
+      Object.assign(World.cam, { x: 0 });
+    },
+    update(dt) {
+      var _a2;
+      const R = rule(), T = now();
+      for (const p of players) {
+        const l = p.lane;
+        if (!l) continue;
+        l.cool -= dt;
+        l.swing += dt;
+        l.say[1] -= dt;
+        const c = reach(p);
+        l.aim = ease(l.aim, clamp((((_a2 = p.mv) == null ? void 0 : _a2.steer) || 0) * 1.25, -1, 1), 0.16);
+        p.hands.forEach((h, i) => {
+          if (!fresh(h) || armOff(i)) return;
+          const y = (h.y - c.y) / c.sw;
+          if (y > (sitting() ? 0.55 : 0.82)) {
+            l.low[i] = T;
+            l.peak = 0;
+          } else if (T - l.low[i] < 750) {
+            const v = -h.vy / c.sw;
+            l.peak = Math.max(l.peak || 0, v);
+            if (y < 0.42 && l.peak > R.need * (helped(p) ? 0.7 : 1) && !l.ball && l.cool < 0 && l.pins.every((q) => q.drop < 0.05)) {
+              roll2(p, clamp((l.peak - 2.4) / 7, 0, 1), clamp(h.vx / c.sw / 9, -0.5, 0.5));
+              l.hand = i;
+              l.cool = 0.7;
+              l.low[i] = 0;
+            }
+          }
+        });
+        for (let i = 0; i < 3; i++) physics2(p, l, dt / 3);
+      }
+    },
+    scene() {
+      var _a2, _b;
+      const c = World.cam, n = players.length, w = wide(), hot = players.find((p) => {
+        var _a3;
+        return ((_a3 = p.lane) == null ? void 0 : _a3.ball) && !p.lane.ball.out && n === 1;
+      }), z = hot ? clamp(hot.lane.ball.z * 0.16, -1.2, 0) : 0;
+      Object.assign(c, { x: ease(c.x, n === 1 ? (((_a2 = players[0].lane) == null ? void 0 : _a2.aim) || 0) * 0.25 : 0, 0.1), y: ease(c.y, n > 3 ? 4.6 : n > 1 ? 4.2 : 3.9, 0.1), z: ease(c.z, (n > 3 ? 7.9 : n > 2 ? 6 : n > 1 ? 4.6 : 3.7) + z, 0.08), pitch: n > 3 ? -0.3 : n > 2 ? -0.32 : -0.35, yaw: 0, roll: 0, fov: 56 });
+      World.sky = { top: "#1a0838", low: "#4a1a78", sun: [0.2, 0.8, 0.4], glow: "#ff9ae6" };
+      World.fog = [30, 70];
+      World.look();
+      const put = (...a) => World.put(...a), T = stateT;
+      put("box", 0, -0.5, -4, { s: [30, 0.1, 14], col: "#3a1a5c", alt: "#43206a", mode: 3, every: 2 });
+      put("box", 0, 3.2, DECK - 3.6, { s: [30, 5, 0.2], col: "#2a0f4a" });
+      for (let i = -9; i <= 9; i++) put("ball", i * 1.55, 4.15 + Math.sin(i + T * 2) * 0.05, DECK - 3.2, { s: 0.13, col: ["#ff5fb0", "#ffd21f", "#35c9ff", "#7be04a"][(i + 9 + Math.floor(T * 3)) % 4], glow: 1 });
+      for (let i = -2; i <= 2; i++) put("hoop", i * 5.2, 5.6, DECK - 3.3, { s: 1.2, col: ["#ff5fb0", "#35c9ff", "#ffd21f"][(i + 2) % 3], glow: 1 });
+      for (const s of [-1, 1]) for (let i = 0; i < 2; i++) put("crowd", s * (n * w / 2 + 5), 0.3 + Math.abs(Math.sin(T * 5 + i)) * 0.06, -2.5 - i * 6, { s: 1.1, ry: -s * Math.PI / 2, col: "#b9aee0" });
+      for (const p of players) {
+        const l = p.lane;
+        if (!l) continue;
+        const x = cx(p), R = rule(), col = COLORS[p.i], ready = !l.ball && l.cool < 0.2 && l.pins.every((q2) => q2.drop < 0.05);
+        put("box", x, -0.2, -3.9, { s: [R.half, 0.2, 5.5], col: "#e8b56a", alt: "#dfa856", mode: 3, every: 0.56 });
+        for (const s of [-1, 1]) {
+          put("box", x + s * (R.half + 0.17), -0.24, -3.9, { s: [0.17, 0.18, 5.5], col: "#241038" });
+          put("box", x + s * (R.half + (R.bump ? 0.03 : 0.37)), 0.06, -3.9, { s: [0.05, 0.12, 5.5], col: R.bump ? col : "#6d3a9c", glow: 0.35 });
+        }
+        put("box", x, 5e-3, -0.2, { s: [R.half, 5e-3, 0.04], col: "#c0392b" });
+        for (let i = -2; i <= 2; i++) put("spike", x + i * 0.38, 0.012, -2.6 + Math.abs(i) * 0.3, { s: [0.09, 0.35, 0.01], rx: -Math.PI / 2, col: "#a8571c" });
+        put("box", x, 2.3, DECK - 2.4, { s: [R.half + 0.3, 0.45, 0.2], col: l.gold ? "#ffd21f" : col, glow: 0.35 });
+        put("box", x, 0.7, DECK - 2.9, { s: [R.half + 0.3, 1.3, 0.1], col: "#12061f" });
+        if (ready) for (let i = 0; i < 7; i++) {
+          const k = (i + T * 2.4 % 1) / 7;
+          put("dot", x + l.aim * 0.8 * (1 - k * 0.2), 0.05, -1 - k * 4.6, { s: [0.07, 0.02, 0.12], col: "#ffffff", a: 0.85 - k * 0.7, glow: 1 });
+        }
+        for (const q2 of l.pins) {
+          if (q2.gone) continue;
+          const f = q2.fall * (2 - q2.fall);
+          if (q2.z < DECK - 2.5) continue;
+          put("pin", x + q2.x, q2.drop * q2.drop * 1.2 + Math.sin(q2.fall * Math.PI) * 0.18 + f * 0.07, q2.z, { s: 1.12, ry: q2.dir, rx: f * 1.5, col: l.gold ? "#ffe27a" : "#ffffff" });
+          if (q2.up) World.shadow(x + q2.x, q2.z, 0.2, 0.012);
+        }
+        const b = l.ball;
+        if (b && b.z > DECK - 2.3) {
+          put("orb", x + b.x, BALL, b.z, { s: BALL, rx: -b.a, col, glow: b.fire ? 0.5 : 0.1 });
+          World.shadow(x + b.x, b.z, 0.3, 0.012);
+          if (b.fire && !b.out) for (let i = 0; i < 5; i++) put("dot", x + b.x + Math.sin(T * 30 + i * 2) * 0.1, BALL + i * 0.04, b.z + 0.25 + i * 0.2, { s: 0.2 - i * 0.03, col: i < 2 ? "#ffe45c" : "#ff6a2a", a: 0.8 - i * 0.14, glow: 1 });
+        }
+        const q = poseOf(p);
+        if (q) {
+          const px = x + l.aim * 0.8, body = inWorld(q, px, 0, FOOT, { crouch: clamp(-(((_b = p.mv) == null ? void 0 : _b.y) || 0) * 0.6, 0, 0.7) });
+          World.shadow(px, FOOT, 0.5, 0.012);
+          drawBody(body, lookOf(p), col, 0, { back: true });
+          if (!b && l.cool < 0.3) {
+            const hand2 = p.hands.map((h, i) => [h, i]).filter(([h, i]) => fresh(h) && !armOff(i)).sort((a, c2) => c2[0].y - a[0].y)[0];
+            const s = hand2 ? body.j[hand2[1] ? 15 : 16] : null;
+            const v = s ? World.from(s.x, s.y + 12, c.z - FOOT - 0.15) : [px + 0.4, 0.5, FOOT];
+            put("orb", ...v, { s: BALL * 0.8, col, front: true, glow: 0.1, ry: T });
+          }
+        }
+      }
+    },
+    draw(T) {
+      this.scene();
+      for (const p of players) {
+        const l = p.lane;
+        if (!l) continue;
+        const a = World.at(cx(p), 2.3, DECK - 2.2), left = l.pins.filter((q) => q.up).length;
+        fit(l.gold ? "Gold: x2" : l.turn === 2 && !l.ball ? left + " to go" : nameOf(p), a.y, many() ? 30 : 38, "#fff", a.x, a.k * 2.3);
+        const m = World.at(cx(p), 2.35, -0.4);
+        if (l.say[1] > 0) {
+          const k = Math.min(1, (1.7 - l.say[1]) * 6);
+          fit(l.say[0], m.y - 60, (many() ? 54 : 92) * (0.6 + k * 0.4), l.say[2], m.x, W / players.length - 10);
+        } else if (!l.ball && l.swing > 7 && l.cool < 0) {
+          const s = World.at(cx(p), 0, 0.4);
+          fit(l.swing % 6 < 3 ? "Arm down low..." : "...then swing it up!", Math.min(900, s.y + 60), many() ? 34 : 50, "#ffe45c", s.x, W / players.length - 16);
+        }
+      }
+    },
+    summary: (p) => `${p.strikes || 0} strikes, ${p.spares || 0} spares, ${p.pins || 0} pins`,
+    icon(x, y, k, T) {
+      g.save();
+      g.translate(x, y);
+      g.scale(k, k);
+      circle(0, 0, 92, "#4a1a78");
+      g.save();
+      g.beginPath();
+      g.arc(0, 0, 92, 0, TAU);
+      g.clip();
+      g.fillStyle = "#e8b56a";
+      g.beginPath();
+      g.moveTo(-26, -40);
+      g.lineTo(26, -40);
+      g.lineTo(80, 100);
+      g.lineTo(-80, 100);
+      g.fill();
+      const pin = (a, b2, s, r) => {
+        g.save();
+        g.translate(a, b2);
+        g.rotate(r);
+        g.scale(s, s);
+        g.fillStyle = "#fff";
+        g.strokeStyle = INK;
+        g.lineWidth = 4;
+        g.beginPath();
+        g.moveTo(-9, 24);
+        g.bezierCurveTo(-24, -4, -5, -14, -7, -34);
+        g.bezierCurveTo(-8, -50, 8, -50, 7, -34);
+        g.bezierCurveTo(5, -14, 24, -4, 9, 24);
+        g.closePath();
+        g.stroke();
+        g.fill();
+        g.fillStyle = "#e8415a";
+        g.fillRect(-7, -24, 14, 6);
+        g.restore();
+      }, q = T / 1e3 % 2.2, hit2 = Math.max(0, q - 1.1);
+      for (const [a, s] of [[-30, -1], [0, 0.3], [30, 1]]) pin(a * (1 + hit2), -28 - Math.sin(Math.min(1, hit2) * 3.1) * 14, 1.05, s * hit2 * 1.5);
+      const b = Math.min(1, q / 1.1);
+      circle(0, 70 - b * 88, 30 - b * 14, "#ff5fb0");
+      g.restore();
+      ring(0, 0, 92, "#fff", 8);
+      g.restore();
+    },
+    drop() {
+    },
+    peek: () => players.map((p) => p.lane),
+    trial(x, power) {
+      const p = players[0], l = p.lane;
+      rack2(l);
+      for (const q of l.pins) q.drop = 0;
+      l.aim = x / 0.8;
+      roll2(p, power, rnd(-0.12, 0.12));
+      for (let i = 0; i < 900 && !l.seen; i++) physics2(p, l, 1 / 60);
+      return 10 - l.pins.filter((q) => q.up).length;
+    }
+    // for test/bowl.js
+  });
+}
+const Paint = {
+  wash(...stops) {
+    const q = g.createLinearGradient(0, 0, 0, 1e3);
+    stops.forEach(([a, c]) => q.addColorStop(a, c));
+    g.fillStyle = q;
+    g.fillRect(0, 0, W, 1e3);
+  },
+  glow(x, y, r, c, a = "88") {
+    const q = g.createRadialGradient(x, y, 0, x, y, r);
+    q.addColorStop(0, c + a);
+    q.addColorStop(1, c + "00");
+    g.fillStyle = q;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  },
+  hill(y, h, c, seed) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.moveTo(0, 1e3);
+    for (let x = 0; x <= W + 40; x += 40) g.lineTo(x, y + Math.sin(x / 260 + seed) * h + Math.sin(x / 113 + seed * 3) * h * 0.35);
+    g.lineTo(W, 1e3);
+    g.fill();
+  },
+  cloud(x, y, s, c = "#ffffffd8") {
+    g.fillStyle = c;
+    g.beginPath();
+    for (const [a, b, r] of [[-60, 8, 34], [-22, -14, 46], [30, -8, 42], [68, 10, 30], [0, 16, 40]]) {
+      g.moveTo(x + a * s + r * s, y + b * s);
+      g.arc(x + a * s, y + b * s, r * s, 0, TAU);
+    }
+    g.fill();
+  },
+  box(x, y, w, h, c, r = 0) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+    g.fill();
+  },
+  tri(c, ...p) {
+    g.fillStyle = c;
+    g.beginPath();
+    p.forEach(([x, y]) => g.lineTo(x, y));
+    g.closePath();
+    g.fill();
+  },
+  tree(x, y, s, leaf, fruit) {
+    this.box(x - 13 * s, y - 100 * s, 26 * s, 104 * s, "#7a4d2a", 8 * s);
+    const at2 = [[0, -190, 78], [-62, -140, 62], [62, -140, 62], [0, -120, 66]];
+    for (const [a, b, r] of at2) circle(x + a * s, y + b * s, r * s, leaf);
+    for (const [a, b, r] of at2) circle(x + a * s - r * 0.25 * s, y + b * s - r * 0.3 * s, r * 0.55 * s, "#ffffff18");
+    if (fruit) for (let i = 0; i < 9; i++) {
+      const t = i * 2.4, r = 24 + i * 9;
+      circle(x + Math.cos(t) * r * s, y - 150 * s + Math.sin(t) * r * 0.75 * s, 12 * s, fruit);
+      circle(x + Math.cos(t) * r * s - 4 * s, y - 154 * s + Math.sin(t) * r * 0.75 * s, 3.5 * s, "#ffffffb0");
+    }
+  },
+  floor(y, a, b, n = 12) {
+    g.save();
+    g.beginPath();
+    g.rect(0, y, W, 1e3 - y);
+    g.clip();
+    g.fillStyle = a;
+    g.fillRect(0, y, W, 1e3 - y);
+    g.fillStyle = b;
+    let y0 = y, h = 14;
+    for (let r = 0; y0 < 1e3; r++) {
+      const y1 = y0 + h, k0 = 0.34 + (y0 - y) / (1e3 - y) * 0.9, k1 = 0.34 + (y1 - y) / (1e3 - y) * 0.9, u = W / n * 1.6;
+      for (let i = -n; i < n; i++) if ((i + r) % 2 === 0) this.tri(b, [W / 2 + i * u * k0, y0], [W / 2 + (i + 1) * u * k0, y0], [W / 2 + (i + 1) * u * k1, y1], [W / 2 + i * u * k1, y1]);
+      y0 = y1;
+      h *= 1.35;
+    }
+    g.restore();
+  },
+  stars(n, y, seed = 0) {
+    for (let i = 0; i < n; i++) {
+      const r = 1.5 + hash(i + seed) * 3;
+      circle(hash(i * 3 + seed) * W, hash(i * 7 + seed) * y, r, ["#ffffff", "#ffe9b8", "#cfe6ff"][i % 3]);
+    }
+  },
+  house(x, y, w, h, wall, roof, lit) {
+    this.box(x, y - h, w, h, wall);
+    this.tri(roof, [x - w * 0.1, y - h], [x + w / 2, y - h - w * 0.5], [x + w * 1.1, y - h]);
+    const c = Math.max(2, Math.round(w / 60)), rows = Math.max(1, Math.floor(h / 90));
+    for (let r = 0; r < rows; r++) for (let i = 0; i < c; i++) this.box(x + w * (i + 0.5) / c - 15, y - h + 24 + r * 84, 30, 40, lit && hash(i + r * 5 + x) > 0.35 ? "#ffe08a" : lit ? "#2a2450" : "#bfe6ff", 5);
+    this.box(x + w / 2 - 17, y - 58, 34, 58, "#5a3216", 8);
+  },
+  bunting(y, dip, n = 18) {
+    const at2 = (k) => [k * W, y + Math.sin(k * Math.PI * 3 % Math.PI) * dip];
+    g.strokeStyle = "#ffffffa0";
+    g.lineWidth = 4;
+    g.beginPath();
+    for (let k = 0; k <= 1.001; k += 0.02) g.lineTo(...at2(k));
+    g.stroke();
+    for (let i = 0; i < n; i++) {
+      const [x, q] = at2((i + 0.5) / n);
+      this.tri(["#ff4f79", "#ffd21f", "#35c9ff", "#7be04a", "#c77dff"][i % 5], [x - 22, q], [x + 22, q], [x, q + 44]);
+    }
+  },
+  crowd(y, rows, gap = 40) {
+    for (let r = 0; r < rows; r++) for (let x = r % 2 * gap / 2; x < W + gap; x += gap) {
+      const k = hash(x * 1.7 + r * 91);
+      circle(x, y + r * 34, 13, ["#f2bd8f", "#8d5a3a", "#d9a077", "#5e3a24"][Math.floor(k * 4)]);
+      this.box(x - 15, y + r * 34 + 11, 30, 30, ["#ff4f79", "#ffd21f", "#35c9ff", "#7be04a", "#f97316", "#c77dff"][Math.floor(hash(x + r * 7) * 6)], 9);
+    }
+  },
+  curtain(x0, x1, y, c, dark) {
+    const n = 7, w = (x1 - x0) / n;
+    for (let i = 0; i < n; i++) {
+      const q = g.createLinearGradient(x0 + i * w, 0, x0 + (i + 1) * w, 0);
+      q.addColorStop(0, dark);
+      q.addColorStop(0.5, c);
+      q.addColorStop(1, dark);
+      g.fillStyle = q;
+      g.fillRect(x0 + i * w, 0, w + 1, y);
+    }
+    this.box(Math.min(x0, x1), y - 14, Math.abs(x1 - x0), 14, "#ffd21f");
+  }
+};
+const SCENES = {
+  town() {
+    const P = Paint;
+    P.wash([0, "#3b2a8c"], [0.4, "#a94fa6"], [0.68, "#ff9a76"], [1, "#ffcf8a"]);
+    P.stars(50, 260);
+    P.glow(W * 0.82, 610, 420, "#ffe9a8");
+    circle(W * 0.82, 610, 74, "#fff0b8");
+    P.cloud(W * 0.1, 150, 1.1, "#ffffff40");
+    P.cloud(W * 0.9, 230, 0.9, "#ffffff38");
+    P.hill(700, 34, "#7a4a9a", 1);
+    P.hill(770, 26, "#54398a", 4);
+    const C = [["#ff8fa3", "#a3162c"], ["#8fd3ff", "#0b6fae"], ["#ffe08a", "#c2410c"], ["#a8e6a1", "#1c7a45"], ["#d9b3ff", "#6d28d9"]];
+    for (let i = 0; i < 15; i++) {
+      const w = 104 + hash(i) * 40, x = i * W / 14 - 60;
+      P.house(x, 880, w, 120 + hash(i + 9) * 150, C[i % 5][0], C[i % 5][1], true);
+    }
+    P.box(0, 872, W, 130, "#3d3166");
+    P.box(0, 872, W, 16, "#8a7bbd");
+    for (let x = 30; x < W; x += 150) P.box(x, 940, 80, 10, "#ffe45c", 5);
+    for (const x of [150, W - 150]) {
+      P.box(x - 5, 700, 10, 180, "#231a45");
+      P.glow(x, 690, 120, "#ffe9a8");
+      circle(x, 690, 20, "#fff6c2");
+    }
+  },
+  wardrobe() {
+    const P = Paint;
+    P.wash([0, "#2a1458"], [1, "#4b2388"]);
+    P.glow(W / 2, 420, 620, "#ff9ae6", "55");
+    P.tri("#ffffff12", [W / 2 - 60, 0], [W / 2 + 60, 0], [W / 2 + 430, 900], [W / 2 - 430, 900]);
+    P.floor(850, "#8a5a30", "#9c6838");
+    P.curtain(0, W * 0.07, 860, "#c2264a", "#6e1029");
+    P.curtain(W * 0.93, W, 860, "#c2264a", "#6e1029");
+    for (let x = 20; x < W; x += 58) circle(x, 12, 9, "#ffe9a8");
+  },
+  juice() {
+    const P = Paint;
+    P.wash([0, "#48b5f0"], [0.55, "#c9f0ff"], [1, "#eafbd0"]);
+    P.glow(W * 0.16, 170, 330, "#fff2a8", "cc");
+    circle(W * 0.16, 170, 62, "#fff3b0");
+    P.cloud(W * 0.42, 150, 1.2);
+    P.cloud(W * 0.78, 210, 1);
+    P.hill(560, 40, "#9ad88a", 2);
+    P.hill(650, 34, "#74c46a", 5);
+    [[0.04, 760, 1.15, "#ff4f5e"], [0.17, 700, 0.8, "#ffa51f"], [0.96, 770, 1.2, "#ffd21f"], [0.84, 700, 0.82, "#ff4f5e"], [0.5, 660, 0.55, "#ffa51f"]].forEach(([x, y, s, f]) => P.tree(W * x, y, s, "#3f9f4e", f));
+    P.hill(800, 20, "#57ad52", 8);
+    P.hill(890, 14, "#45963f", 3);
+    for (let i = 0; i < 40; i++) {
+      const x = hash(i) * W, y = 850 + hash(i + 50) * 140;
+      P.tri("#2f7d33", [x - 6, y], [x, y - 26], [x + 6, y]);
+      if (i % 4 === 0) circle(x + 20, y - 6, 7, ["#fff", "#ffd21f", "#ff8fc0"][i % 3]);
+    }
+    for (const x of [40, W - 240]) {
+      P.box(x, 860, 200, 110, "#b9793f", 8);
+      for (let i = 0; i < 3; i++) P.box(x + 6, 868 + i * 34, 188, 26, "#d1934f", 5);
+      for (let i = 0; i < 5; i++) circle(x + 30 + i * 35, 852, 24, ["#ff4f5e", "#ffa51f", "#7be04a"][i % 3]);
+    }
+  },
+  saves() {
+    const P = Paint;
+    P.wash([0, "#102a5c"], [0.4, "#2c5fa8"], [1, "#2c5fa8"]);
+    for (const x of [0.08, 0.92]) {
+      P.glow(W * x, 60, 420, "#fff6c2", "77");
+      P.box(W * x - 80, 20, 160, 74, "#e9edf5", 10);
+      for (let i = 0; i < 8; i++) circle(W * x - 60 + i % 4 * 40, 42 + Math.floor(i / 4) * 30, 12, "#fffbe0");
+    }
+    P.box(0, 170, W, 260, "#2b2350");
+    P.crowd(196, 7);
+    P.box(0, 425, W, 62, "#0f1d3d");
+    ["WAVE", "JUMP", "PLAY", "GOAL", "CLAP", "WAVE"].forEach((s, i) => text(s, W * (i + 0.5) / 6, 457, 42, ["#ffd21f", "#35c9ff", "#ff8fc0", "#7be04a"][i % 4]));
+    for (let i = 0; i < 9; i++) {
+      const a = 487 + (i / 9) ** 1.5 * 513, b = 487 + ((i + 1) / 9) ** 1.5 * 513;
+      P.box(0, a, W, b - a + 1, i % 2 ? "#2f9e4f" : "#39ad5a");
+    }
+    g.strokeStyle = "#ffffffb0";
+    g.lineWidth = 8;
+    g.beginPath();
+    g.moveTo(0, 640);
+    g.lineTo(W, 640);
+    g.stroke();
+    g.beginPath();
+    g.ellipse(W / 2, 1e3, W * 0.36, 210, 0, Math.PI, 0);
+    g.stroke();
+  },
+  beat() {
+    const P = Paint;
+    P.wash([0, "#12062e"], [0.6, "#3a1470"], [1, "#1b0a3a"]);
+    [["#ff4f9a", 0.12, 0.5], ["#35c9ff", 0.32, 0.2], ["#ffd21f", 0.68, 0.8], ["#7be04a", 0.88, 0.5]].forEach(([c, x, to]) => {
+      const q = g.createLinearGradient(0, 0, 0, 900);
+      q.addColorStop(0, c + "70");
+      q.addColorStop(1, c + "00");
+      g.fillStyle = q;
+      g.beginPath();
+      g.moveTo(W * x - 16, 0);
+      g.lineTo(W * x + 16, 0);
+      g.lineTo(W * to + 190, 900);
+      g.lineTo(W * to - 190, 900);
+      g.fill();
+      P.box(W * x - 34, 0, 68, 34, "#0a0418", 8);
+    });
+    for (const s of [0, 1]) for (let i = 0; i < 3; i++) {
+      const x = s ? W - 190 : 20, y = 330 + i * 180;
+      P.box(x, y, 170, 172, "#0d0720", 12);
+      circle(x + 85, y + 100, 58, "#2a1f4a");
+      circle(x + 85, y + 100, 38, "#443370");
+      circle(x + 85, y + 100, 16, "#0d0720");
+      circle(x + 85, y + 26, 18, "#443370");
+    }
+    P.box(0, 868, W, 140, "#0a0418");
+    for (let x = 20; x < W; x += 64) {
+      const h = 20 + hash(x) * 44;
+      circle(x, 900 - h * 0.3, 25, "#05020e");
+      if (hash(x + 3) > 0.5) P.box(x + 16, 850 - h, 13, 70, "#05020e", 7);
+    }
+    for (let x = 24; x < W; x += 74) circle(x, 868, 8, "#ff9ae6");
+  },
+  dance() {
+    const P = Paint;
+    P.wash([0, "#2b0a4a"], [0.7, "#6b1c8c"], [1, "#3a0f5c"]);
+    for (let i = 0; i < 70; i++) {
+      const c = COLORS[i % 5];
+      g.globalAlpha = 0.12 + hash(i) * 0.25;
+      g.beginPath();
+      g.ellipse(hash(i * 3) * W, hash(i * 5) * 700, 24, 15, hash(i) * 3, 0, TAU);
+      g.fillStyle = c;
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    P.floor(700, "#5a1f8c", "#ff5fb0");
+    P.glow(W / 2, 760, 700, "#ffe45c", "40");
+    for (const s of [-1, 1]) {
+      const x = W / 2 + s * W * 0.36;
+      g.strokeStyle = "#ffffff80";
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(x, 0);
+      g.lineTo(x, 110);
+      g.stroke();
+      circle(x, 180, 72, "#c3cbe6");
+      g.save();
+      g.beginPath();
+      g.arc(x, 180, 72, 0, TAU);
+      g.clip();
+      for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) {
+        const k = hash(a * 9 + b + s);
+        P.box(x - 72 + a * 18, 108 + b * 18, 16, 16, k > 0.7 ? "#ffffff" : k > 0.4 ? "#a9b6e0" : k > 0.2 ? "#ff9ae6" : "#7f8cc0");
+      }
+      g.restore();
+    }
+  },
+  shape() {
+    const P = Paint;
+    P.wash([0, "#0b3a52"], [1, "#0f5a6e"]);
+    for (let i = 7; i > 0; i--) circle(W / 2, 560, i * 150, i % 2 ? "#0f6278" : "#13758c");
+    for (const s of [0, 1]) {
+      P.curtain(s ? W * 0.92 : 0, s ? W : W * 0.08, 860, "#ff9a1f", "#a84a12");
+    }
+    P.floor(860, "#e8d3a8", "#f7e8c6");
+    for (let x = 20; x < W; x += 54) circle(x, 16, 10, Math.floor(x / 54) % 2 ? "#ffe45c" : "#ff8fc0");
+    for (let i = 0; i < 26; i++) circle(hash(i) * W, 60 + hash(i + 30) * 740, 5 + hash(i + 60) * 9, "#ffffff1c");
+  },
+  quick() {
+    const P = Paint;
+    P.wash([0, "#ff9f43"], [1, "#ffc875"]);
+    for (let y = 60; y < 700; y += 58) for (let x = y / 58 % 2 ? 0 : -60; x < W; x += 120) {
+      g.strokeStyle = "#e8862e55";
+      g.lineWidth = 4;
+      g.strokeRect(x, y, 120, 58);
+    }
+    P.bunting(120, 46, 22);
+    for (const s of [0, 1]) {
+      const x = s ? W - 210 : 30;
+      for (let i = 0; i < 9; i++) P.box(x, 260 + i * 50, 180, 14, "#8a4f22", 7);
+      P.box(x, 240, 16, 460, "#6b3a16", 6);
+      P.box(x + 164, 240, 16, 460, "#6b3a16", 6);
+    }
+    P.box(0, 700, W, 300, "#c98a4b");
+    for (let i = 0; i < 12; i++) P.box(0, 700 + i * 26, W, 3, "#a86d34");
+    g.strokeStyle = "#ffffffb8";
+    g.lineWidth = 9;
+    g.beginPath();
+    g.ellipse(W / 2, 860, 300, 80, 0, 0, TAU);
+    g.moveTo(0, 860);
+    g.lineTo(W / 2 - 300, 860);
+    g.moveTo(W / 2 + 300, 860);
+    g.lineTo(W, 860);
+    g.stroke();
+    circle(W - 120, 900, 46, "#ff7a1f");
+    ring(W - 120, 900, 46, INK, 5);
+    circle(110, 910, 40, "#35a6ff");
+  },
+  abc() {
+    const P = Paint;
+    P.wash([0, "#ffe7b8"], [1, "#ffd994"]);
+    P.box(W * 0.17, 60, W * 0.66, 560, "#8a5a30", 18);
+    P.box(W * 0.17 + 18, 78, W * 0.66 - 36, 524, "#1f5a43", 10);
+    P.glow(W * 0.4, 300, 420, "#ffffff", "14");
+    g.globalAlpha = 0.2;
+    ["a", "b", "c", "1", "2", "3"].forEach((s, i) => text(s, W * (0.22 + i % 2 * 0.555) + i % 3 * 14, 200 + i * 66, 60, "#fff"));
+    g.globalAlpha = 1;
+    P.box(W * 0.17, 618, W * 0.66, 18, "#b9793f", 6);
+    [0.3, 0.35, 0.62].forEach((x, i) => P.box(W * x, 608, 46, 12, ["#fff", "#ff8fc0", "#5cc8ff"][i], 5));
+    {
+      const x = 40, w = W * 0.17 - 80;
+      P.box(x, 90, w, 300, "#fff", 12);
+      P.box(x + 14, 104, w - 28, 272, "#8fd8ff", 6);
+      circle(x + w * 0.7, 170, 30, "#ffe45c");
+      P.cloud(x + w * 0.4, 230, 0.5);
+      P.box(x + 14, 320, w - 28, 56, "#74c46a");
+      P.box(x + w / 2 - 5, 104, 10, 272, "#fff");
+      P.box(x + 14, 236, w - 28, 10, "#fff");
+    }
+    {
+      const x = W * 0.83 + 40, w = W * 0.17 - 80;
+      P.box(x, 120, w, 520, "#a8683a", 10);
+      for (let r = 0; r < 4; r++) {
+        P.box(x + 12, 134 + r * 125, w - 24, 108, "#6b3a16", 5);
+        let bx = x + 18;
+        for (let i = 0; bx < x + w - 44; i++) {
+          const bw = 18 + hash(i + r * 9) * 16, bh = 62 + hash(i * 3 + r) * 34;
+          P.box(bx, 242 + r * 125 - bh, bw, bh, ["#ff4f5e", "#35a6ff", "#ffd21f", "#7be04a", "#c77dff"][(i + r) % 5], 3);
+          bx += bw + 3;
+        }
+      }
+    }
+    P.floor(760, "#f2c078", "#e6ab5c");
+    P.box(0, 744, W, 18, "#c98a4b");
+    [["A", "#ff4f5e"], ["B", "#35a6ff"], ["C", "#7be04a"]].forEach(([s, c], i) => {
+      const x = 60 + i * 92 - (i === 2 ? 138 : 0), y = i === 2 ? 760 : 850;
+      P.box(x, y, 84, 84, c, 12);
+      text(s, x + 42, y + 44, 60, "#fff");
+    });
+    circle(W - 130, 850, 58, "#35a6ff");
+    circle(W - 146, 836, 24, "#7be04a");
+    circle(W - 104, 868, 18, "#7be04a");
+    P.box(W - 160, 906, 60, 14, "#8a5a30", 6);
+  },
+  trace() {
+    const P = Paint;
+    P.wash([0, "#0f1650"], [0.55, "#34379a"], [0.85, "#8a5bbf"], [1, "#d98ab0"]);
+    P.stars(130, 720);
+    P.glow(W * 0.87, 170, 260, "#fff2c0");
+    circle(W * 0.87, 170, 70, "#fff6d6");
+    circle(W * 0.87 + 26, 152, 13, "#e9dfb8");
+    circle(W * 0.87 - 22, 190, 9, "#e9dfb8");
+    P.cloud(W * 0.12, 200, 1.1, "#ffffff26");
+    P.cloud(W * 0.5, 120, 1.3, "#ffffff1c");
+    P.hill(830, 24, "#3a2f7a", 3);
+    for (let i = 0; i < 12; i++) P.house(i * W / 11 - 60, 960, 110 + hash(i) * 40, 60 + hash(i + 5) * 80, "#231c52", "#17123c", true);
+    P.box(0, 950, W, 60, "#17123c");
+  },
+  count() {
+    const P = Paint;
+    P.wash([0, "#ffb877"], [1, "#f59a5a"]);
+    for (let y = 0; y < 640; y += 70) for (let x = 0; x < W; x += 70) if ((x / 70 + y / 70) % 2) P.box(x, y, 70, 70, "#ffffff16");
+    for (let i = 0; i < 24; i++) {
+      const w = W / 24;
+      P.box(i * w, 0, w + 1, 54, i % 2 ? "#fff" : "#e8415a");
+      circle(i * w + w / 2, 54, w / 2, i % 2 ? "#fff" : "#e8415a");
+    }
+    for (const s of [0, 1]) for (let r = 0; r < 3; r++) {
+      const x = s ? W - 270 : 20, y = 270 + r * 150;
+      P.box(x, y, 250, 18, "#8a4f22", 6);
+      for (let i = 0; i < 3; i++) {
+        const q = x + 46 + i * 78, k = (i + r + s) % 3;
+        if (k === 0) {
+          P.box(q - 28, y - 62, 56, 62, "#ffffffa0", 10);
+          P.box(q - 30, y - 72, 60, 14, "#e8415a", 5);
+          for (let c = 0; c < 4; c++) cookieAt(q - 12 + c % 2 * 24, y - 14 - Math.floor(c / 2) * 24, 12);
+        } else if (k === 1) {
+          P.box(q - 32, y - 40, 64, 40, "#ff9ac6", 8);
+          P.box(q - 32, y - 46, 64, 16, "#fff", 8);
+          circle(q, y - 54, 9, "#e8415a");
+        } else {
+          P.tri("#c98a4b", [q - 20, y - 34], [q + 20, y - 34], [q + 13, y], [q - 13, y]);
+          circle(q, y - 42, 24, "#fff");
+          circle(q, y - 58, 15, "#ffb3d6");
+        }
+      }
+    }
+    P.box(0, 740, W, 26, "#fff3dc");
+    P.box(0, 764, W, 240, "#a84a12");
+    for (let x = 30; x < W; x += 170) P.box(x, 790, 140, 190, "#bd5a1c", 14);
+  },
+  memory() {
+    const P = Paint;
+    P.wash([0, "#0c0a38"], [0.6, "#2b2478"], [1, "#55409c"]);
+    P.stars(150, 900, 40);
+    P.glow(W * 0.15, 200, 330, "#cfd6ff");
+    circle(W * 0.15, 200, 84, "#eef0ff");
+    circle(W * 0.15 + 34, 178, 76, "#231d68");
+    for (const [x, y, s] of [[0.8, 180, 1.4], [0.3, 760, 2], [0.7, 830, 2.3], [0.05, 880, 2], [0.95, 760, 1.6]]) P.cloud(W * x, y, s, "#8f86d63a");
+  },
+  mirror() {
+    const P = Paint;
+    P.wash([0, "#0b4a45"], [1, "#12756b"]);
+    P.glow(W / 2, 480, 760, "#9ffbe9", "30");
+    g.strokeStyle = "#e0b04a";
+    g.lineWidth = 26;
+    g.beginPath();
+    g.roundRect(W * 0.06, 40, W * 0.88, 940, 70);
+    g.stroke();
+    g.strokeStyle = "#fff1b8";
+    g.lineWidth = 6;
+    g.beginPath();
+    g.roundRect(W * 0.06 - 9, 31, W * 0.88 + 18, 958, 76);
+    g.stroke();
+    for (let i = 0; i < 9; i++) for (const x of [W * 0.06, W * 0.94]) {
+      P.glow(x, 110 + i * 100, 60, "#fff2b0");
+      circle(x, 110 + i * 100, 17, "#fffbe0");
+    }
+    P.tri("#ffffff0c", [W * 0.2, 60], [W * 0.34, 60], [W * 0.16, 960], [W * 0.08, 960]);
+  },
+  play() {
+    const P = Paint;
+    P.wash([0, "#0e0b33"], [0.7, "#2b2470"], [1, "#3d3a8c"]);
+    P.stars(120, 700, 9);
+    P.glow(W * 0.85, 150, 200, "#e6e9ff");
+    circle(W * 0.85, 150, 52, "#f4f5ff");
+    P.hill(860, 26, "#1d2a5c", 2);
+    P.hill(920, 18, "#16214a", 6);
+    g.strokeStyle = "#10183a";
+    g.lineWidth = 16;
+    g.lineCap = "round";
+    for (const x of [130, W - 190]) {
+      g.beginPath();
+      g.moveTo(x - 70, 930);
+      g.lineTo(x, 700);
+      g.lineTo(x + 70, 930);
+      g.stroke();
+    }
+  }
+};
+SCENES.podium = () => {
+  const P = Paint;
+  P.wash([0, "#1a1050"], [0.6, "#5a2a9c"], [1, "#2a1458"]);
+  [["#ffd21f", 0.1, 0.34], ["#ff5fb0", 0.3, 0.5], ["#35c9ff", 0.7, 0.5], ["#7be04a", 0.9, 0.66]].forEach(([c, x, to]) => {
+    const q = g.createLinearGradient(0, 0, 0, 700);
+    q.addColorStop(0, c + "66");
+    q.addColorStop(1, c + "00");
+    g.fillStyle = q;
+    g.beginPath();
+    g.moveTo(W * x - 14, 0);
+    g.lineTo(W * x + 14, 0);
+    g.lineTo(W * to + 170, 700);
+    g.lineTo(W * to - 170, 700);
+    g.fill();
+  });
+  P.glow(W / 2, 420, 640, "#fff2c0", "3a");
+  P.bunting(20, 40, 24);
+  g.fillStyle = "#7a3fc2";
+  g.beginPath();
+  g.ellipse(W / 2, 590, W * 0.4, 60, 0, 0, TAU);
+  g.fill();
+  g.fillStyle = "#5a2a9c";
+  g.beginPath();
+  g.ellipse(W / 2, 606, W * 0.4, 60, 0, 0, Math.PI);
+  g.fill();
+  P.box(0, 930, W, 80, "#12082e");
+  for (let x = 16; x < W; x += 58) circle(x, 938 - hash(x) * 22, 27, "#12082e");
+};
+const sceneFor = () => state === "over" ? "podium" : state === "pick" || state === "write" ? "wardrobe" : game ? SCENES[game.id] ? game.id : null : state === "home" ? null : "town";
+let mini = () => {
+};
+function hosts(T) {
+  if (W < 1500) return;
+  const x = W / 2 + Math.min(W / 2 - 170, 715), says = page === HOME ? (starTotal() && !dayDone() ? ["Pick a place!", "Find the gold star!", "Where to?"] : ["Pick a place!", "Hold still to choose", "Where to?"])[Math.floor(T / 4200) % 3] : page === SETUP ? "Grown-ups only!" : page === ASK ? "Let me help!" : "Ooh, good one!";
+  g.fillStyle = "#fff";
+  g.beginPath();
+  g.roundRect(x - 150, 420, 300, 112, 34);
+  g.fill();
+  g.beginPath();
+  g.moveTo(x - 24, 530);
+  g.lineTo(x + 26, 530);
+  g.lineTo(x + 4, 566);
+  g.fill();
+  g.font = "40px Lilita, sans-serif";
+  const w = g.measureText(says).width;
+  g.save();
+  g.translate(x, 476);
+  plain(says, Math.min(40, 40 * 264 / w), "#4b2388");
+  g.restore();
+  munchie(x, 736 - Math.abs(Math.sin(T / 420)) * 14, 1.15, 0.3 + Math.abs(Math.sin(T / 260)) * 0.3, T % 5200 < 700 ? 1 : 0);
+  const p = players[0], q = poseOf(p);
+  if (!q || now() - p.seen > 1500) return;
+  const y = 655, k = Math.min(1, 58 / q.sw), m = { x: (q.j[11].x + q.j[12].x) / 2, y: (q.j[11].y + q.j[12].y) / 2 };
+  if (cartoon) drawBody(bend(q, (a, b) => [W - x + (a - m.x) * k, y + (b - m.y) * k], k), lookOf(p), COLORS[p.i], T);
+  if (cartoon) {
+    g.save();
+    fit(nameOf(p), 918, 44, COLORS[p.i], W - x, 260);
+    g.restore();
+  }
+}
+function stage(T) {
+  const ended = party && party.i === party.order.length, val = (p) => ended ? party.wins[p.i] : p.score, list = [...players].sort((a, b) => a.i - b.i), n = list.length, best = Math.max(...list.map(val)), rank = (p) => list.filter((q) => val(q) > val(p)).length, same = game.team && !ended || game.noParty, gap = Math.min(n < 4 ? 400 : 300, W * 0.64 / n), sw = n > 3 ? 36 : 42;
+  list.forEach((p, i) => {
+    const x = W / 2 + (i - (n - 1) / 2) * gap, r = same ? 0 : rank(p), h = [130, 100, 76, 60, 50][r], top = 572 - h, up = Math.min(1, Math.max(0, stateT * 2.2 - i * 0.15)), bh = h * up, w = Math.min(270, gap - 26), t = T / 1e3, win2 = r === 0 && (best > 0 || same), hop = win2 ? Math.abs(Math.sin(t * 5)) * 0.42 : 0, s = Math.sin(t * 5 + i) * 0.25, pose2 = madePose(x, 572 - bh - sw * 3.8, sw, win2 ? [[-1.05, -1.25 + s], [1.05, -1.25 - s]] : r === 1 ? [[-0.35 - Math.abs(s), 0.35], [0.35 + Math.abs(s), 0.35]] : [[-0.8, 1.2 + s * 0.3], [0.9, -0.5 + s * 1.6]], 0, 0);
+    for (const k in pose2.j) pose2.j[k].y -= hop * sw;
+    drawBody(pose2, lookOf(p), COLORS[p.i], T);
+    const col = r === 0 ? ["#ffe27a", "#e0a100"] : r === 1 ? ["#e8edf5", "#9aa6b8"] : ["#f0b27a", "#a8683a"];
+    g.fillStyle = col[1];
+    g.beginPath();
+    g.roundRect(x - w / 2, 572 - bh, w, bh + 8, 14);
+    g.fill();
+    g.fillStyle = col[0];
+    g.beginPath();
+    g.roundRect(x - w / 2, 572 - bh, w, 20, 10);
+    g.fill();
+    if (up === 1 && h > 60 || r > 2) fit(val(p), 572 - h / 2 + 12, Math.min(76, h * 0.7), "#fff", x, w - 20);
+    else if (up === 1) fit(val(p), 572 - h / 2 + 10, 40, "#fff", x, w - 20);
+    if (n > 1) fit(nameOf(p), 616, 42, COLORS[p.i], x, gap - 14);
+    if (!ended && n < 4) fit(game.summary(p), n > 1 ? 658 : 622, 32, "#fff", x, n > 1 ? gap - 24 : W * 0.6);
+  });
+}
 const PLACES = [
-  { name: "Stadium", line: "Punch, swing and save", col: "#a3162c", games: ["ko", "rally", "saves"], art(T) {
+  { name: "Stadium", line: "Bowl, punch, swing and save", col: "#a3162c", games: ["bowl", "ko", "rally", "saves"], art(T) {
     g.fillStyle = "#2f9e4f";
     g.beginPath();
     g.ellipse(0, 40, 128, 40, 0, 0, TAU);
@@ -13519,7 +14472,7 @@ const PLACES = [
 const HOME = 0, SETUP = 7, ASK = 8, WHO = 0, MOOD = 1;
 let asked = null, met = false;
 const placeOf = (q) => PLACES.findIndex((p) => p.games.includes(q.id)) + 1, gamesIn = (i) => PLACES[i - 1].games.map((id) => GAMES.find((q) => q.id === id)).filter(Boolean);
-const IDEAS = { little: { move: ["dance", "dash", "saves", "play"], easy: ["abc", "count", "trace"], silly: ["play", "mirror", "juice"] }, all: { move: ["dash", "ko", "rally", "hero", "quick"], easy: ["cookie", "beat", "cook", "memory"], silly: ["quick", "dance", "mirror", "shape", "juice"] } };
+const IDEAS = { little: { move: ["bowl", "dance", "dash", "saves"], easy: ["abc", "count", "trace"], silly: ["play", "mirror", "juice"] }, all: { move: ["dash", "bowl", "ko", "rally", "hero", "quick"], easy: ["cookie", "beat", "cook", "memory"], silly: ["quick", "dance", "mirror", "shape", "juice"] } };
 function lines(s, y, size2, col, max) {
   g.font = size2 + "px Lilita, sans-serif";
   const w = s.split(" "), out2 = [""];
@@ -13703,6 +14656,7 @@ const blocked = (q) => q.needsBody && useMouse ? "Needs the camera" : q.needs3D 
 let page = 0;
 const playable = () => GAMES.filter((q) => !blocked(q)), here = () => useMouse ? 1 : save.people || players.filter((p) => now() - p.seen < 1500).length || 1;
 function set(s) {
+  if (s !== "play" && state !== "home") wipeAt = now();
   state = s;
   stateT = uiT = 0;
   tiles = [];
@@ -13998,7 +14952,7 @@ function report() {
 function votes() {
   if (W < 1250) return;
   const mine = entry;
-  [[-1, 1, "Fun!", "#1c7a45"], [1, 2, "Not fun", "#9f1239"]].forEach(([s, r, say, col]) => tiles.push(tile(W / 2 + s * 455, 540, 210, 190, () => {
+  [[-1, 1, "Fun!", "#1c7a45"], [1, 2, "Not fun", "#9f1239"]].forEach(([s, r, say, col]) => tiles.push(tile(W / 2 + s * Math.min(690, W / 2 - 130), 690, 190, 176, () => {
     mine.r = r;
     keep();
     sfx.pass();
@@ -14032,7 +14986,7 @@ function nudge() {
 }
 let startedAt = 0;
 let guest = null, visits = 0;
-const SHY = ["cook", "cookie", "memory", "play", "mirror", "dance", "quick", "beat", "shape", "sky", "saves"];
+const SHY = ["cook", "cookie", "memory", "play", "mirror", "dance", "quick", "beat", "shape", "sky", "saves", "bowl"];
 function visit(dt) {
   if (party && SECONDS < 41 && visits > 0) return;
   const done = 1 - timeLeft / SECONDS;
@@ -14383,7 +15337,7 @@ function update(dt) {
           party.stars = 0;
           join(party.order[0]);
         } else join();
-      }, game.bg[0]], [1, "All games", hub, "#4a1f5c"]]) tiles.push(tile(W / 2 + i * (w / 2 + 14), 810, w, 160, f, label(s, 46, w), { col }));
+      }, game.bg[0]], [1, "All games", hub, "#4a1f5c"]]) tiles.push(tile(W / 2 + i * (w / 2 + 14), 868, w, 140, f, label(s, 46, w), { col }));
       votes();
       uiT = 0;
     }
@@ -14423,7 +15377,40 @@ function togglePause() {
   uiT = 0;
   focus = -1;
 }
+const scenePic = { key: "", c: null };
+let wipeAt = -1e9;
+function wipe(T) {
+  const k = (T - wipeAt) / 420;
+  if (k >= 1 || k < 0 || calm) return;
+  const r = Math.hypot(W, H) / 2 * k * k * (3 - 2 * k) + 4;
+  g.fillStyle = "#1c0b33";
+  g.beginPath();
+  g.rect(-10, -10, W + 20, H + 20);
+  g.arc(W / 2, H / 2, r, 0, TAU, true);
+  g.fill();
+  if (k < 0.8) ring(W / 2, H / 2, r + 8, "#ffd21f", 16);
+}
 function scenery(t, [a, b]) {
+  const place2 = sceneFor();
+  if (place2) {
+    const t2 = g.getTransform ? g.getTransform().a : 1, key = [place2, Math.round(W), t2.toFixed(3)].join();
+    if (scenePic.key !== key) {
+      const c = scenePic.c || (scenePic.c = document.createElement("canvas")), main = g;
+      c.width = Math.ceil(W * t2);
+      c.height = Math.ceil(1e3 * t2);
+      g = c.getContext("2d");
+      g.setTransform(t2, 0, 0, t2, 0, 0);
+      try {
+        SCENES[place2]();
+      } finally {
+        g = main;
+      }
+      scenePic.key = key;
+      scenePic.made = (scenePic.made || 0) + 1;
+    }
+    g.drawImage(scenePic.c, 0, 0, W, 1e3);
+    return;
+  }
   g.fillStyle = a;
   g.fillRect(0, 0, W, H);
   g.save();
@@ -14482,7 +15469,7 @@ function draw(T) {
     if (cartoon && state !== "home") drawPeople(T);
   } else {
     g.clearRect(0, 0, W, H);
-    if (!(P3.ready && game && (game.ownPeople && state === "play" || coaching()) || P3.ready && state === "pick")) {
+    if (!(P3.ready && game && (game.ownPeople && state === "play" || coaching()) || P3.ready && (state === "pick" || state === "over"))) {
       g.fillStyle = game ? game.tint : "#2a0a4455";
       g.fillRect(0, 0, W, H);
     }
@@ -14526,6 +15513,7 @@ function draw(T) {
       const n = starTotal(), next2 = HATS.find((h) => h && h.stars > n), line = [activity(), next2 ? `${n} stars. ${next2.stars - n} more for the ${next2.name}` : `${n} stars. Every hat won!`].filter(Boolean).join(". ");
       if (page === HOME) fit(line, 896, 34);
     }
+    hosts(T);
     if (soundTip()) fit(soundTip(), 945, 38, "#ffe45c");
   }
   if (state === "join") {
@@ -14599,28 +15587,18 @@ function draw(T) {
     });
   }
   if (state === "over") {
-    g.fillStyle = INK + "a0";
-    g.fillRect(0, 0, W, H);
-    if (many()) podium();
-    else if (two) {
-      const [a, b] = players, ended = party && party.i === party.order.length, sa = ended ? party.wins[a.i] : a.score, sb = ended ? party.wins[b.i] : b.score, tie = sa === sb, w = sa > sb ? a : b;
-      fit(game.noParty ? "Looking good!" : game.team && !ended ? "Great teamwork!" : tie ? ended ? "The party is a tie!" : "It's a tie!" : nameOf(w) + (ended ? " wins the party!" : " wins!"), 120, 130, tie ? "#fff" : COLORS[w.i]);
-      players.forEach((p, i) => {
-        const x = W / 2 + (i ? 1 : -1) * Math.min(330, W * 0.25);
-        text(p.score, x, 290, 190, COLORS[p.i]);
-        fit(game.summary(p), 415, 38, "#fff", x, Math.min(630, W * 0.47));
-      });
-    } else {
-      fit(game.noParty ? "Looking good!" : "Time's up!", 95, 90);
-      text(players[0].score, W / 2, 255, 210, COLORS[players[0].i]);
-      fit(game.summary(players[0]), 410, 50);
+    if (!P3.ready) {
+      g.fillStyle = INK + "a0";
+      g.fillRect(0, 0, W, H);
     }
+    podium();
+    stage(T);
     for (let i = 0; i < 3; i++) {
       const on = i < result.shown, k = on ? 1 + 0.3 * Math.max(0, 1 - (stateT - 0.6 - i * 0.45) * 4) : 1;
-      star(W / 2 + (i - 1) * 140, 530, 56 * k, on ? "#ffd21f" : "#6a5575");
+      star(W / 2 + (i - 1) * 96, 712, 38 * k, on ? "#ffd21f" : "#6a5575");
     }
-    fit(party ? (party.i === party.order.length ? "Party over! " : "") + (two ? "Rounds won: " + players.map((p) => nameOf(p) + " " + party.wins[p.i]).join(", ") : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? "New best score!" : "Best score: " + result.best, 650, 48, "#ffe45c");
-    if (result.rest) fit("Lots of moving! Time for a drink of water?", 708, 38, "#bdf4ff");
+    fit(party ? (party.i === party.order.length ? "Party over! " : "") + (two ? "Rounds won: " + players.map((p) => nameOf(p) + " " + party.wins[p.i]).join(", ") : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? "New best score!" : "Best score: " + result.best, 770, 40, "#ffe45c");
+    if (result.rest) fit("Lots of moving! Time for a drink of water?", 965, 34, "#bdf4ff");
   }
   if (paused) {
     g.fillStyle = INK + "c0";
@@ -14635,6 +15613,7 @@ function draw(T) {
   }
   if (state !== "write") drawGrip();
   drawConfetti();
+  wipe(T);
   if (showStats) text(`Tracking ${stats.fps.toFixed(0)} per second, ${stats.ms.toFixed(0)} ms, ${stats.mode}, delay ${stats.lag.toFixed(0)} ms, light ${light.toFixed(0)}`, 30, 975, 26, "#fff", "left");
 }
 const scoreAt = (p) => {
@@ -14643,13 +15622,8 @@ const scoreAt = (p) => {
 };
 function podium() {
   const ended = party && party.i === party.order.length, val = (p) => ended ? party.wins[p.i] : p.score, list = [...players].sort((a, b) => val(b) - val(a)), top = val(list[0]), firsts = list.filter((p) => val(p) === top), gap = Math.min(330, W * 0.9 / list.length);
-  fit(game.noParty ? "Looking good!" : game.team && !ended ? "Great teamwork!" : firsts.length > 1 ? ended ? "The party is a tie!" : "It's a tie!" : nameOf(firsts[0]) + (ended ? " wins the party!" : " wins!"), 110, 124, firsts.length > 1 ? "#fff" : COLORS[firsts[0].i]);
-  list.forEach((p, i) => {
-    const x = W / 2 + (i - (list.length - 1) / 2) * gap, first = val(p) === top;
-    text(val(p), x, 270, first ? 165 : 120, COLORS[p.i]);
-    fit(nameOf(p), 375, 46, "#fff", x, gap - 16);
-    if (first && top > 0) star(x, 175, 24, "#ffd21f");
-  });
+  if (list.length === 1) fit(game.noParty ? "Looking good!" : "Time's up!", 100, 110);
+  else fit(game.noParty ? "Looking good!" : game.team && !ended ? "Great teamwork!" : firsts.length > 1 ? ended ? "The party is a tie!" : "It's a tie!" : nameOf(firsts[0]) + (ended ? " wins the party!" : " wins!"), 100, 124, firsts.length > 1 ? "#fff" : COLORS[firsts[0].i]);
 }
 function cameraMap(x, y, w) {
   const [vw, vh] = vid(), h = w * vh / vw, k = w / vw;
@@ -14762,7 +15736,7 @@ function show3D() {
   const own = game && game.ownPeople && state === "play", c = game ? rgb(game.bg[0]) : [0.2, 0.1, 0.3];
   World.on = !!(own && game.needs3D && World.ready && World.vp);
   P3.back = c;
-  P3.clear = World.on ? [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, 0.94] : (coaching() || state === "pick") && !cartoon ? [...c, 0.9] : null;
+  P3.clear = World.on ? [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, 0.94] : (coaching() || state === "pick" || state === "over") && !cartoon ? [...c, 0.9] : null;
   P3.flush();
   World.list.length = 0;
 }
@@ -15164,10 +16138,10 @@ scenery = (t, bg) => {
     q.still = menu && !hot(i);
     if (q.still) sign += i + ",";
   });
-  const key = [bg, innerWidth, innerHeight, quality, state, sign, sign && [menuKey(), tiles.map((t2) => t2.off), dayDone(), starTotal(), save.level, save.people, save.way, (save.log || []).length > 0, JSON.stringify(save.stars)]].join();
+  const key = [bg, sceneFor(), innerWidth, innerHeight, quality, state, sign, sign && [menuKey(), tiles.map((t2) => t2.off), dayDone(), starTotal(), save.level, save.people, save.way, (save.log || []).length > 0, JSON.stringify(save.stars)]].join();
   if (key === backKey) return;
   backKey = key;
-  const k = sign ? dpr : 0.5;
+  const k = sign ? dpr : clamp(dpr, 0.5, 1);
   back.width = innerWidth * k;
   back.height = innerHeight * k;
   const main = g;
@@ -15228,9 +16202,6 @@ resize();
 P3.load(() => fetch(PEOPLE_URL).then((r) => r.arrayBuffer())).catch((e) => console.warn("Flat players instead", e));
 drawPeople = (T) => {
   const coached = coaching();
-  $("people").style.opacity = state === "hub" ? 0.5 : 1;
-  g.globalAlpha = state === "hub" ? 0.45 : 1;
-  if (!coached && state !== "report" && state !== "pick" && state !== "write" && !(game && game.ownPeople && state === "play")) for (const p of players) drawPerson(p, T);
-  g.globalAlpha = 1;
+  if (!coached && state !== "hub" && state !== "over" && state !== "report" && state !== "pick" && state !== "write" && !(game && game.ownPeople && state === "play")) for (const p of players) drawPerson(p, T);
 };
 </script></body></html>

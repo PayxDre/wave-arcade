@@ -10,7 +10,7 @@ const wantNow = () => wantPlayers > 2 && state === 'play' && players.some(away) 
 const blocked = q => q.needsBody && useMouse ? 'Needs the camera' : q.needs3D && !(P3.ready && World.ready) ? (stateT < 9 ? 'Getting ready' : 'Needs a newer device') : '';
 let page = 0; // which place in town is open, see town.js
 const playable = () => GAMES.filter(q => !blocked(q)), here = () => useMouse ? 1 : save.people || players.filter(p => now() - p.seen < 1500).length || 1;
-function set(s) { state = s; stateT = uiT = 0; tiles = []; focus = -1; settled = s !== 'play'; for (const p of players) for (const h of p.hands) h.trail = []; }
+function set(s) { if (s !== 'play' && state !== 'home') wipeAt = now(); state = s; stateT = uiT = 0; tiles = []; focus = -1; settled = s !== 'play'; for (const p of players) for (const h of p.hands) h.trail = []; }
 const crewLine = () => { const n = players.length, who = n === 1 ? '1 player' : n + ' players'; return save.people || n === MOST ? who : others.length ? who + '. To join, raise a hand!' : who + '. Friends can join by raising a hand'; };
 const tile = (x, y, w, h, act, face, o = {}) => ({ x, y, w, h, act, face, hold: 0, in: false, ...o });
 const label = (s, size, w, col) => () => fit(typeof s === 'string' ? s : s(), 2, size, col, 0, w - 26);
@@ -75,7 +75,7 @@ function report() {
   if (copy) tiles.push(tile(W * .03 + w / 2, 95, w, 130, () => { navigator.clipboard.writeText('Wave Arcade report\n' + logLines(30).map(l => l.join('\n  ')).join('\n')).then(() => { said = 'Copied!'; }, () => { said = 'Click me with a mouse'; }); }, label(() => said || 'Copy the text', 46, w), { col: '#4a1f5c', stay: true }));
 }
 function votes() { // big enough to choose by hand, and out of the way of the main buttons
-  if (W < 1250) return; const mine = entry; [[-1, 1, 'Fun!', '#1c7a45'], [1, 2, 'Not fun', '#9f1239']].forEach(([s, r, say, col]) => tiles.push(tile(W / 2 + s * 455, 540, 210, 190, () => { mine.r = r; keep(); sfx.pass(); }, () => {
+  if (W < 1250) return; const mine = entry; [[-1, 1, 'Fun!', '#1c7a45'], [1, 2, 'Not fun', '#9f1239']].forEach(([s, r, say, col]) => tiles.push(tile(W / 2 + s * Math.min(690, W / 2 - 130), 690, 190, 176, () => { mine.r = r; keep(); sfx.pass(); }, () => {
     const on = mine.r === r; g.globalAlpha *= mine.r && !on ? .35 : 1; circle(0, -22, 48, '#ffd21f'); eyes(0, -28, 48); g.strokeStyle = INK; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); if (r === 1) g.arc(0, -20, 24, .3, Math.PI - .3); else g.arc(0, 14, 22, Math.PI + .5, -.5); g.stroke(); fit(on ? 'Thanks!' : say, 62, 38, '#fff', 0, 190);
   }, { col, stay: true })));
 }
@@ -84,7 +84,7 @@ const CHATTY = ['memory', 'quick', 'dance', 'shape']; // their own voice matters
 let nudgedAt = 0; function nudge() { if (game.noParty || paused || guest || CHATTY.includes(game.id) || !hush()) return; const T = now(), last = Math.max(nudgedAt, startedAt, ...players.map(p => p.goodAt || 0)); if (T - last > (tiny() ? 9000 : 13000) && timeLeft > 8) { nudgedAt = T; const s = game.id === 'cookie' || game.id === 'cook' ? game.tip() : lineOf(game); say2(s, 3500); speak(s); sfx.hover(); } }
 let startedAt = 0;
 // ---- Munch drops in on most games. Tickle him and he hands over a present ----
-let guest = null, visits = 0; const SHY = ['cook', 'cookie', 'memory', 'play', 'mirror', 'dance', 'quick', 'beat', 'shape', 'sky', 'saves']; // no room for him, or no free hand
+let guest = null, visits = 0; const SHY = ['cook', 'cookie', 'memory', 'play', 'mirror', 'dance', 'quick', 'beat', 'shape', 'sky', 'saves', 'bowl']; // no room for him, or no free hand
 function visit(dt) {
   if (party && SECONDS < 41 && visits > 0) return; const done = 1 - timeLeft / SECONDS; if (!guest) { if (game.kids || save.guest === false || SHY.includes(game.id) || (game.id === 'ko' && many()) || !hush(2000) || visits > 1 || timeLeft < 9 || done < [.32, .7][visits]) return; const p = pick(players.filter(p => !away(p)).concat(players[0])), s = pick([-1, 1]), [x, y] = spot(p, s * 1.45, -.75, 150); guest = { x, y: clamp(y, 260, 700), t: 0, n: 0, s, wob: 0, near: true }; visits++; say2('Munch is here! Tickle him!', 3200); speak('Tickle Munch!'); sfx.hover(); return; }
   guest.t += dt; guest.wob = Math.max(0, guest.wob - dt * 3); if (guest.gone) { guest.gone += dt; if (guest.gone > .8) guest = null; return; } let touch = null; for (const p of players) p.hands.forEach((h, i) => { if (fresh(h) && !armOff(i) && Math.hypot((h.rx ?? h.x) - guest.x, (h.ry ?? h.y) - guest.y) < 125 * aid(p) && Math.hypot(h.vx, h.vy) > reach(p).sw * .7) touch = p; });
@@ -157,7 +157,7 @@ function update(dt) {
   } else if (state === 'over') {
     if (result.shown < result.stars && stateT > .6 + result.shown * .45) sfx.star(result.shown++);
     const more = party && party.i < party.order.length; if (more && stateT > 9) { join(party.order[party.i]); return; }
-    if (stateT > 2.2 && !tiles.length) { const w = Math.min(330, W * .4); for (const [i, s, f, col] of [[-1, more ? () => 'Next game: ' + Math.ceil(9 - stateT) : 'Play again', more ? () => join(party.order[party.i]) : () => { if (party) { party.i = 0; party.wins = Array(MOST).fill(0); party.stars = 0; join(party.order[0]); } else join(); }, game.bg[0]], [1, 'All games', hub, '#4a1f5c']]) tiles.push(tile(W / 2 + i * (w / 2 + 14), 810, w, 160, f, label(s, 46, w), { col })); votes(); uiT = 0; }
+    if (stateT > 2.2 && !tiles.length) { const w = Math.min(330, W * .4); for (const [i, s, f, col] of [[-1, more ? () => 'Next game: ' + Math.ceil(9 - stateT) : 'Play again', more ? () => join(party.order[party.i]) : () => { if (party) { party.i = 0; party.wins = Array(MOST).fill(0); party.stars = 0; join(party.order[0]); } else join(); }, game.bg[0]], [1, 'All games', hub, '#4a1f5c']]) tiles.push(tile(W / 2 + i * (w / 2 + 14), 868, w, 140, f, label(s, 46, w), { col })); votes(); uiT = 0; }
   }
 }
 // Start tracking afresh: both hands on, everyone found again, and the camera engine restarted
@@ -171,7 +171,14 @@ function togglePause() {
 }
 
 // ---- Drawing ----
+const scenePic = { key: '', c: null }; let wipeAt = -1e9;
+// A circle opening from the middle when the screen changes
+function wipe(T) { const k = (T - wipeAt) / 420; if (k >= 1 || k < 0 || calm) return; const r = Math.hypot(W, H) / 2 * k * k * (3 - 2 * k) + 4; g.fillStyle = '#1c0b33'; g.beginPath(); g.rect(-10, -10, W + 20, H + 20); g.arc(W / 2, H / 2, r, 0, TAU, true); g.fill(); if (k < .8) ring(W / 2, H / 2, r + 8, '#ffd21f', 16); }
 function scenery(t, [a, b]) { // backdrop when there is no camera picture
+  const place = sceneFor(); if (place) { // painted once, then reused until the place or the screen size changes
+    const t = g.getTransform ? g.getTransform().a : 1, key = [place, Math.round(W), t.toFixed(3)].join(); if (scenePic.key !== key) { const c = scenePic.c ||= document.createElement('canvas'), main = g; c.width = Math.ceil(W * t); c.height = Math.ceil(1000 * t); g = c.getContext('2d'); g.setTransform(t, 0, 0, t, 0, 0); try { SCENES[place](); } finally { g = main; } scenePic.key = key; scenePic.made = (scenePic.made || 0) + 1; }
+    g.drawImage(scenePic.c, 0, 0, W, 1000); return;
+  }
   g.fillStyle = a; g.fillRect(0, 0, W, H); g.save(); g.translate(W / 2, H * .5); g.rotate(t * .03); g.fillStyle = b;
   for (let i = 0; i < 12; i++) { g.rotate(TAU / 12); g.beginPath(); g.moveTo(0, 0); g.lineTo(2400, -300); g.lineTo(2400, 300); g.fill(); } g.restore();
 }
@@ -192,14 +199,14 @@ function advice() { // the most useful thing to fix about the room, if anything
 }
 function draw(T) {
   g.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
-  if (state === 'home' || useMouse || cartoon) { scenery(T / 1000, game ? game.bg : ['#5b1a8c', '#6a23a0']); if (cartoon && state !== 'home') drawPeople(T); } else { g.clearRect(0, 0, W, H); if (!(P3.ready && game && (game.ownPeople && state === 'play' || coaching()) || P3.ready && state === 'pick')) { g.fillStyle = game ? game.tint : '#2a0a4455'; g.fillRect(0, 0, W, H); } }
+  if (state === 'home' || useMouse || cartoon) { scenery(T / 1000, game ? game.bg : ['#5b1a8c', '#6a23a0']); if (cartoon && state !== 'home') drawPeople(T); } else { g.clearRect(0, 0, W, H); if (!(P3.ready && game && (game.ownPeople && state === 'play' || coaching()) || P3.ready && (state === 'pick' || state === 'over'))) { g.fillStyle = game ? game.tint : '#2a0a4455'; g.fillRect(0, 0, W, H); } }
   if (state === 'home') {
     const s = Math.min(1.2, W / 1400); GAMES.forEach((q, i) => { g.save(); g.translate(W * [.1, .9, .12, .88][i], 1000 * [.2, .2, .8, .8][i] + Math.sin(T / 700 + i) * 14); g.rotate(Math.sin(T / 1100 + i * 2) * .12); q.icon(0, 0, s, T); g.restore(); }); return;
   }
   const two = players.length > 1, tip = advice(); g.save(); if (shake) { const k = shake * shake * 30, a = T / 24; g.translate(W / 2 + Math.sin(a * 1.7) * k, 500 + Math.cos(a * 2.3) * k); g.rotate(Math.sin(a * 1.3) * k * .0004); g.scale(1 + k * .0032, 1 + k * .0032); g.translate(-W / 2, -500); } // zoomed in just enough that no edge shows // small knocks barely move it, big ones really do
   if (state === 'play') { game.draw(T); drawDrops(); if (!game.ownPeople) drawHands(T, game.blades); drawGuest(T); drawPops(); } g.restore();
   if (flash) { g.fillStyle = `rgba(255,255,255,${flash * .75})`; g.fillRect(0, 0, W, H); }
-  if (state === 'hub') { fit(titles()[0], 78, 92); fit(tip || (oneHand() && page === HOME ? 'Playing with the ' + WAYS[save.way].toLowerCase() + ' only. Change it in Grown-ups' : titles()[1]), 162, 42, oneHand() && !tip ? '#ff9aa5' : '#ffe45c'); { const n = starTotal(), next = HATS.find(h => h && h.stars > n), line = [activity(), next ? `${n} stars. ${next.stars - n} more for the ${next.name}` : `${n} stars. Every hat won!`].filter(Boolean).join('. '); if (page === HOME) fit(line, 896, 34); } if (soundTip()) fit(soundTip(), 945, 38, '#ffe45c'); }
+  if (state === 'hub') { fit(titles()[0], 78, 92); fit(tip || (oneHand() && page === HOME ? 'Playing with the ' + WAYS[save.way].toLowerCase() + ' only. Change it in Grown-ups' : titles()[1]), 162, 42, oneHand() && !tip ? '#ff9aa5' : '#ffe45c'); { const n = starTotal(), next = HATS.find(h => h && h.stars > n), line = [activity(), next ? `${n} stars. ${next.stars - n} more for the ${next.name}` : `${n} stars. Every hat won!`].filter(Boolean).join('. '); if (page === HOME) fit(line, 896, 34); } hosts(T); if (soundTip()) fit(soundTip(), 945, 38, '#ffe45c'); }
   if (state === 'join') {
     if (missing()) { fit(two ? (many() ? 'Everyone, step into view' : 'Both players, step into view') : 'Stand in the center, in view of the camera', 200, 80); if (two) fit(players.filter(p => !away(p)).length + ' of ' + players.length + ' found. Stand side by side', 290, 54, '#ffe45c'); cameraMap(W / 2, 350, Math.min(760, W * .6)); }
     else if (stateT > J()) text(clamp(3 - Math.floor(stateT - J()), 1, 3), W / 2, 480, 300);
@@ -219,22 +226,20 @@ function draw(T) {
     logLines(8).forEach(([a, b], i) => { fit(a, 226 + i * 87, 38, /NOT FUN/.test(a) ? '#ff9aa5' : /FUN/.test(a) ? '#7be04a' : '#fff', W / 2, W * .9); fit(b, 264 + i * 87, 29, '#e9ddf5', W / 2, W * .9); });
   }
   if (state === 'over') {
-    g.fillStyle = INK + 'a0'; g.fillRect(0, 0, W, H);
-    if (many()) podium(); else if (two) { const [a, b] = players, ended = party && party.i === party.order.length, sa = ended ? party.wins[a.i] : a.score, sb = ended ? party.wins[b.i] : b.score, tie = sa === sb, w = sa > sb ? a : b; fit(game.noParty ? 'Looking good!' : game.team && !ended ? 'Great teamwork!' : tie ? (ended ? 'The party is a tie!' : "It's a tie!") : nameOf(w) + (ended ? ' wins the party!' : ' wins!'), 120, 130, tie ? '#fff' : COLORS[w.i]); players.forEach((p, i) => { const x = W / 2 + (i ? 1 : -1) * Math.min(330, W * .25); text(p.score, x, 290, 190, COLORS[p.i]); fit(game.summary(p), 415, 38, '#fff', x, Math.min(630, W * .47)); }); }
-    else { fit(game.noParty ? 'Looking good!' : "Time's up!", 95, 90); text(players[0].score, W / 2, 255, 210, COLORS[players[0].i]); fit(game.summary(players[0]), 410, 50); }
-    for (let i = 0; i < 3; i++) { const on = i < result.shown, k = on ? 1 + .3 * Math.max(0, 1 - (stateT - .6 - i * .45) * 4) : 1; star(W / 2 + (i - 1) * 140, 530, 56 * k, on ? '#ffd21f' : '#6a5575'); }
-    fit(party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? 'Rounds won: ' + players.map(p => nameOf(p) + ' ' + party.wins[p.i]).join(', ') : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 650, 48, '#ffe45c'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 708, 38, '#bdf4ff');
+    if (!P3.ready) { g.fillStyle = INK + 'a0'; g.fillRect(0, 0, W, H); }
+    podium(); stage(T);
+    for (let i = 0; i < 3; i++) { const on = i < result.shown, k = on ? 1 + .3 * Math.max(0, 1 - (stateT - .6 - i * .45) * 4) : 1; star(W / 2 + (i - 1) * 96, 712, 38 * k, on ? '#ffd21f' : '#6a5575'); }
+    fit(party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? 'Rounds won: ' + players.map(p => nameOf(p) + ' ' + party.wins[p.i]).join(', ') : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 770, 40, '#ffe45c'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 965, 34, '#bdf4ff');
   }
   if (paused) { g.fillStyle = INK + 'c0'; g.fillRect(0, 0, W, H); fit('Paused', 300, 180); if (!useMouse) fit('Tip: cross your arms above your head to pause', 460, 44, '#ffe45c'); }
   drawGuide(); drawTiles(T); if (state !== 'play' && state !== 'join' || paused || lost || state === 'join' && tiles.some(t => t.in)) { if (state !== 'write') drawHands(T); } if (state !== 'write') drawGrip(); drawConfetti();
-  if (showStats) text(`Tracking ${stats.fps.toFixed(0)} per second, ${stats.ms.toFixed(0)} ms, ${stats.mode}, delay ${stats.lag.toFixed(0)} ms, light ${light.toFixed(0)}`, 30, 975, 26, '#fff', 'left');
+  wipe(T); if (showStats) text(`Tracking ${stats.fps.toFixed(0)} per second, ${stats.ms.toFixed(0)} ms, ${stats.mode}, delay ${stats.lag.toFixed(0)} ms, light ${light.toFixed(0)}`, 30, 975, 26, '#fff', 'left');
 }
 // Where each score goes when there are three or more: along the top, either side of the clock
 const scoreAt = p => { const n = players.length, i = players.indexOf(p), l = Math.ceil(n / 2), gap = Math.min(190, (W / 2 - 130) / l); return i < l ? W / 2 - 150 - (l - 1 - i) * gap : W / 2 + 150 + (i - l) * gap; };
-function podium() { // results for three or more
+function podium() { // who won
   const ended = party && party.i === party.order.length, val = p => ended ? party.wins[p.i] : p.score, list = [...players].sort((a, b) => val(b) - val(a)), top = val(list[0]), firsts = list.filter(p => val(p) === top), gap = Math.min(330, W * .9 / list.length);
-  fit(game.noParty ? 'Looking good!' : game.team && !ended ? 'Great teamwork!' : firsts.length > 1 ? (ended ? 'The party is a tie!' : "It's a tie!") : nameOf(firsts[0]) + (ended ? ' wins the party!' : ' wins!'), 110, 124, firsts.length > 1 ? '#fff' : COLORS[firsts[0].i]);
-  list.forEach((p, i) => { const x = W / 2 + (i - (list.length - 1) / 2) * gap, first = val(p) === top; text(val(p), x, 270, first ? 165 : 120, COLORS[p.i]); fit(nameOf(p), 375, 46, '#fff', x, gap - 16); if (first && top > 0) star(x, 175, 24, '#ffd21f'); });
+  if (list.length === 1) fit(game.noParty ? 'Looking good!' : "Time's up!", 100, 110); else fit(game.noParty ? 'Looking good!' : game.team && !ended ? 'Great teamwork!' : firsts.length > 1 ? (ended ? 'The party is a tie!' : "It's a tie!") : nameOf(firsts[0]) + (ended ? ' wins the party!' : ' wins!'), 100, 124, firsts.length > 1 ? '#fff' : COLORS[firsts[0].i]);
 }
 // A small map of what the camera sees, so it is obvious which way to move
 function cameraMap(x, y, w) {
@@ -257,7 +262,7 @@ function tags() { for (const p of players) if (p.vb) { const c = reach(p); text(
 let prev = now(), showStats = false;
 const coaching = () => state === 'join' && game && game.coach && !missing() && stateT <= J();
 function show3D() {
-  const own = game && game.ownPeople && state === 'play', c = game ? rgb(game.bg[0]) : [.2, .1, .3]; World.on = !!(own && game.needs3D && World.ready && World.vp); P3.back = c; P3.clear = World.on ? [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, .94] : (coaching() || state === 'pick') && !cartoon ? [...c, .9] : null; P3.flush(); World.list.length = 0;
+  const own = game && game.ownPeople && state === 'play', c = game ? rgb(game.bg[0]) : [.2, .1, .3]; World.on = !!(own && game.needs3D && World.ready && World.vp); P3.back = c; P3.clear = World.on ? [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, .94] : (coaching() || state === 'pick' || state === 'over') && !cartoon ? [...c, .9] : null; P3.flush(); World.list.length = 0;
 }
 function loop() {
   requestAnimationFrame(loop); // first, so one bad frame can never stop the game

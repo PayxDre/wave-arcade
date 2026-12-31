@@ -4,10 +4,10 @@ let items, halves, stains, slow, wait;
 const rule = () => [{ g: 610, bomb: 0, big: 1.2, gap: 1.25, more: 1.4 }, { g: 820, bomb: .13, big: 1, gap: 1, more: 2.6 }, { g: 960, bomb: .2, big: .92, gap: .82, more: 3.4 }][lvl()];
 function launch(p, kind, slot, n) {
   // Each fruit in a wave gets its own lane, so bombs do not hide behind fruit
-  const R = rule(), lane = ((slot + rnd(.25, .75)) / n - .5) * 3.8, c = reach(p), r = FRUIT[kind].r * R.big;
+  const R = rule(), lane = ((slot + rnd(.25, .75)) / n - .5) * 3.8, c = reach(p), small = many() ? .68 : 1, r = FRUIT[kind].r * R.big * small;
   const top = clamp(rnd(c.y - c.sw * 1.35, c.y + c.sw * .2), 190, 640), y = 1000 + r, vy = -Math.sqrt(2 * R.g * (y - top));
   const [x] = spot(p, lane, 0, 90), [aim] = spot(p, lane * .75 + rnd(-.25, .25), 0, 100);
-  items.push({ p, kind, x, y, vx: (aim - x) / (-vy / R.g) * .7, vy, a: rnd(0, TAU), va: rnd(-2.5, 2.5), r, scale: R.big });
+  items.push({ p, kind, x, y, vx: (aim - x) / (-vy / R.g) * .7, vy, a: rnd(0, TAU), va: rnd(-2.5, 2.5), r, scale: R.big * small });
 }
 function hit(p, o, ang) {
   const i = items.indexOf(o); if (i < 0) return; items.splice(i, 1); const f = FRUIT[o.kind], T = now();

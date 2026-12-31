@@ -6,7 +6,7 @@ const COUNT = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'E
 // ---- Choosing between big bubbles, shared by the letter and number games ----
 const Bubbles = {
   deal(p, list, right) {
-    const small = many(), r = small ? 58 : 92, set = small ? [[-1.15, -.75], [1.15, -.75], [0, -1.75]] : [[-1.7, .05], [1.7, .05], [0, -1.9]]; const at = list.map((v, i) => { const [x, y] = spot(p, ...set[i], r + 14); return { v, x, y: clamp(y, i === 2 ? 345 : 380, 800), r }; });
+    const small = many(), r = small ? 58 : 92, set = small ? [[-1.5, -.9], [1.5, -.9], [0, -2.2]] : [[-1.8, .3], [1.8, .3], [Math.random() < .5 ? -1.9 : 1.9, -1.3]]; const at = list.map((v, i) => { const [x, y] = spot(p, ...set[i], r + 14); return { v, x, y: clamp(y, i === 2 ? 320 : 380, 800), r }; });
     if (at[2]) for (const b of at.slice(0, 2)) for (let k = 0; k < 30 && Math.hypot(b.x - at[2].x, b.y - at[2].y) < r * 2.15; k++) b.y += 8; p.ask = { list: at, right, t: 0, idle: 0, won: false };
   },
   tend(p, dt, yes, no) {
@@ -38,7 +38,7 @@ GAMES.push({
     for (const p of players) Bubbles.tend(p, dt, (p, b) => { p.score++; p.found.push(want); idle = 0; speak(`${want}! ${want} is for ${WORDS[want]}!`); pop(b.x, b.y - 130, pick(['Yes!', 'You found it!', 'Hooray!']), '#7be04a', 80); }, (p, b) => { idle = 3; speak(`That is ${b.v}. Find ${want}!`); });
     const left = players.filter(p => p.ask && !p.ask.won && !away(p)).length; if (!over && left < players.length) over = left ? 9 : 2.6; else if (over > 2.6 && !left) over = 2.6;
   },
-  draw(T) { const f = picOf(want), done = players.every(p => p.ask?.won); if (riddle() && !done && f) { card(24, 300, 250, '#7be04a'); g.drawImage(f, W / 2 - 125, 34, 250, 250 * f.h / f.w); } else { const pic = f && done, w = pic ? 420 : 240; card(24, w, 230, '#7be04a'); text(want, W / 2 - (pic ? 100 : 0), 146, 200, '#ffe45c'); if (pic) g.drawImage(f, W / 2 - 10, 50, 205, 205 * f.h / f.w); } if (done) fit(`${want} is for ${WORDS[want]}`, 315, 60, '#fff'); for (const p of players) Bubbles.draw(p, T, (v, r) => plain(lvl() === 1 ? v.toLowerCase() : v, r * 1.3)); },
+  draw(T) { const f = picOf(want), done = players.every(p => p.ask?.won); if (riddle() && !done && f) { card(24, 300, 250, '#7be04a'); g.drawImage(f, W / 2 - 125, 34, 250, 250 * f.h / f.w); } else { const pic = f && done, w = pic ? 420 : 240; card(24, w, 230, '#7be04a'); text(want, W / 2 - (pic ? 100 : 0), 146, 200, '#ffe45c'); if (pic) g.drawImage(f, W / 2 - 10, 50, 205, 205 * f.h / f.w); } if (done) fit(`${want} is for ${WORDS[want]}`, 935, 70, '#ffe45c'); for (const p of players) Bubbles.draw(p, T, (v, r) => plain(lvl() === 1 ? v.toLowerCase() : v, r * 1.3)); },
   summary: p => p.found?.length ? 'Found ' + p.found.slice(-10).join(' ') : 'Letters all around!',
   icon(x, y, k, T) { circle(x - 34 * k, y + 14 * k, 54 * k, '#fff'); circle(x + 44 * k, y - 16 * k, 46 * k, '#ffe45c'); text('A', x - 34 * k, y + 16 * k, 74 * k, '#ff6fae'); text('b', x + 44 * k, y - 16 * k, 62 * k, '#35a6ff'); },
   peek: () => ({ want, players: players.map(p => p.ask) }),

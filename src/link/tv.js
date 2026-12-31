@@ -55,8 +55,8 @@ scenery = (t, bg) => {
   // In menus the tiles are painted here too, except one that is being chosen
   const menu = (state === 'hub' || state === 'over') && !paused && uiT > .3, hot = i => tiles[i].in || tiles[i].hold > 0 || focus === i || state === 'over'; let sign = '';
   tiles.forEach((q, i) => { q.still = menu && !hot(i); if (q.still) sign += i + ','; });
-  const key = [bg, innerWidth, innerHeight, quality, state, sign, sign && [menuKey(), tiles.map(t => t.off), dayDone(), starTotal(), save.level, save.people, save.way, (save.log || []).length > 0, JSON.stringify(save.stars)]].join(); if (key === backKey) return; backKey = key;
-  const k = sign ? dpr : .5; back.width = innerWidth * k; back.height = innerHeight * k; const main = g; g = back.getContext('2d'); g.setTransform(S * k, 0, 0, S * k, 0, 0); liveScenery(4, bg); if (sign) drawTiles(now(), q => q.still); g = main;
+  const key = [bg, sceneFor(), innerWidth, innerHeight, quality, state, sign, sign && [menuKey(), tiles.map(t => t.off), dayDone(), starTotal(), save.level, save.people, save.way, (save.log || []).length > 0, JSON.stringify(save.stars)]].join(); if (key === backKey) return; backKey = key;
+  const k = sign ? dpr : clamp(dpr, .5, 1); back.width = innerWidth * k; back.height = innerHeight * k; const main = g; g = back.getContext('2d'); g.setTransform(S * k, 0, 0, S * k, 0, 0); liveScenery(4, bg); if (sign) drawTiles(now(), q => q.still); g = main;
 };
 // If the TV struggles, draw at a lower resolution instead of stuttering
 // (declared early because the background needs it)
@@ -81,4 +81,4 @@ addEventListener('resize', () => resize());
 resize();
 
 P3.load(() => fetch(PEOPLE_URL).then(r => r.arrayBuffer())).catch(e => console.warn('Flat players instead', e));
-drawPeople = T => { const coached = coaching(); $('people').style.opacity = state === 'hub' ? .5 : 1; g.globalAlpha = state === 'hub' ? .45 : 1; if (!coached && state !== 'report' && state !== 'pick' && state !== 'write' && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); g.globalAlpha = 1; };
+drawPeople = T => { const coached = coaching(); if (!coached && state !== 'hub' && state !== 'over' && state !== 'report' && state !== 'pick' && state !== 'write' && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); };

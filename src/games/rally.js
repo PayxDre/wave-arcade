@@ -34,7 +34,8 @@ GAMES.push({
   update(dt) {
     const R = rule(); foe.swing += dt; foe.sad = Math.max(0, foe.sad - dt); for (const p of players) p.sw2 = (p.sw2 || [9, 9]).map(v => v + dt);
     if (!ball) { rest -= dt; if (rest < 0 && timeLeft > 2) serve(); foe.x = lerp(foe.x, 0, dt * 2); foe.legs += dt * 4; return; }
-    if (!players.includes(ball.p)) { ball = null; rest = .8; return; } const wait4 = ball.to === 'you' && (missed >= 2 || tiny()) && ball.t > ball.fly - .06 && !((ball.held = (ball.held || 0) + dt) > 6); if (!wait4) ball.t += dt; const at = path(ball); // after two misses the ball hangs in the air until you swing trail.push(at); if (trail.length > 9) trail.shift();
+    if (!players.includes(ball.p)) { ball = null; rest = .8; return; } const wait4 = ball.to === 'you' && (missed >= 2 || tiny()) && ball.t > ball.fly - .06 && !((ball.held = (ball.held || 0) + dt) > 6); if (!wait4) ball.t += dt; const at = path(ball); // after two misses the ball hangs in the air until you swing
+    trail.push(at); if (trail.length > 9) trail.shift();
     if (ball.to === 'you') {
       const k = ball.t / ball.fly; if (!ball.hop && k > .68) { ball.hop = true; tone(300, .06, 'sine', .3, .6); } foe.x = lerp(foe.x, 0, dt * 1.4); foe.legs += dt * 5;
       if (ball.t > ball.fly + R.win * 1.2 + .12) { const p = ball.p; mark(p, false); p.chain = 0; missed++; sfx.miss(); pop(ball.sx, ball.sy, 'Missed!', '#ff9aa5', 80); ball = null; rest = 1.1; rally = 0; }
