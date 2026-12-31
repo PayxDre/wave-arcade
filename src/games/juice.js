@@ -24,7 +24,7 @@ function hit(p, o, ang) {
   else pop(o.x, o.y, '+' + f.pts, COLORS[p.i]);
 }
 GAMES.push({
-  id: 'juice', title: 'Juice Storm', line: 'Swipe fast to slice the fruit', tip: () => lvl() ? 'Do not touch the bombs!' : 'Slice them all!', bg: ['#c2185b', '#d42a6b'], tint: '#5b0c3000', stars: [[40, 80, 125], [50, 100, 160], [60, 115, 180]], blades: true,
+  id: 'juice', title: 'Juice Storm', line: 'Swipe fast to slice the fruit', tip: () => lvl() ? 'Do not touch the bombs!' : 'Leave the bombs alone', bg: ['#c2185b', '#d42a6b'], tint: '#5b0c3000', stars: [[40, 80, 125], [50, 100, 160], [60, 115, 180]], blades: true,
   begin() { items = []; halves = []; stains = []; slow = 0; wait = .3; for (const p of players) p.cut = 0; },
   update(dt) {
     const R = rule(), done = 1 - timeLeft / SECONDS, rush = timeLeft < 10; music.rate = rush ? 1.18 : 1;

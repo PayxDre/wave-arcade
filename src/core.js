@@ -6,7 +6,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a
 const MOST = 5, COLORS = ['#ffd21f', '#35e0ff', '#ff6fae', '#7be04a', '#ff8f2e'], NAMES = ['Yellow', 'Blue', 'Pink', 'Green', 'Orange'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto', 'Little kids'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
 
 // ---- Saved settings and best scores ----
-let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], hats: [0, 0, 0, 0, 0], tempo: 2, fit: 0, dry: 0, help: [0, 0, 0, 0, 0], names: ['', '', '', '', ''], folk: {}, bonus: 0, daily: '', picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], hats: [0, 0, 0, 0, 0], tempo: 2, fit: 0, dry: 0, teach: 0, knows: {}, help: [0, 0, 0, 0, 0], names: ['', '', '', '', ''], folk: {}, bonus: 0, daily: '', picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
 try { save = { ...save, ...JSON.parse(localStorage.waveArcade || '{}') }; } catch {}
 if (!save.picked || save.looks.length < MOST) save.looks = [3, 4, 6, 11, 14]; // Kitty, Dino, Bunny, Puppy and Fox until people choose for themselves
 const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } catch {} };

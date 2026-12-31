@@ -81,7 +81,7 @@ function solve({ sw, j }, man, o) {
   const Rc = frame(level(a, b, Math.abs(b[0] - a[0]) * .9), up), Rp = frame(plus(level(h1, h2, Math.abs(h2[0] - h1[0]) * .7), level(a, b, sw * .3), .25), unit(plus([0, 1, 0], up))), c0 = [0, Q.shL[1], Q.shL[2]], p0 = [0, Q.hpL[1], Q.hpL[2]];
   top[2] = hip[2] = 0; bone(out, 2, Rc, S, c0, top); bone(out, 0, Rp, S, p0, hip); for (let i = 0; i < 12; i++) out[12 + i] = (out[i] + out[24 + i]) / 2;
   const limb = (from, to, z, L, lean) => { // keep limbs their true length: whatever is missing on screen points toward or away from the viewer
-    const d = [to[0] - from[0], to[1] - from[1], 0], flat = Math.hypot(d[0], d[1]), deep = Math.sqrt(Math.max(0, L * L - flat * flat)); d[2] = deep * clamp(z / (L * .35) + lean * away, -1, 1); return plus(from, d); };
+    const d = [to[0] - from[0], to[1] - from[1], 0], flat = Math.hypot(d[0], d[1]), deep = Math.sqrt(Math.max(0, L * L - flat * flat)); d[2] = deep * clamp(z / (L * .55) + lean * away, -1, 1); return plus(from, d); };
   for (const [s, e, w, t, k] of [[-1, 13, 15, 19, 8], [1, 14, 16, 20, 5]]) {
     const n = side('shL', s), m = side('elL', s), q = side('wrL', s), A = plus(top, turn(Rc, sub(n, c0)), S), sj = at(s < 0 ? 11 : 12); A[0] = lerp(A[0], sj[0], .6); A[1] = lerp(A[1], sj[1], .6);
     const L1 = len(sub(m, n)) * S, L2 = len(sub(q, m)) * S, r1 = unit(sub(m, n)), r2 = unit(sub(q, m)), E = at(e) || plus(A, turn(Rc, r1), L1), X = limb(A, E, at(e) ? E[2] - sj[2] : 0, L1, .1), wr = at(w) || plus(X, turn(Rc, r2), L2), Y = limb(X, wr, at(w) && at(e) ? wr[2] - E[2] : 0, L2, .45);

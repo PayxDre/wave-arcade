@@ -27,11 +27,24 @@ const CAST = ['Kitty', 'Puppy', 'Bunny', 'Panda', 'Bear', 'Fox', 'Tiger', 'Eleph
 const drawBody = (pose, look, shirt, T, o = {}) => { if (P3.ready) P3.add(pose, look, shirt, o); else drawFigure(pose, look, shirt, T, o); };
 let tryOn = null; const dressed = {}; const lookOf = p => { const club = inClub(), l = club ? save.club[p.i] : ((tryOn && tryOn[p.i]) ?? save.looks[p.i]) % KID_LOOKS, h = club ? 0 : Math.min(save.hats[p.i] || 0, hatsWon()); return h ? dressed[l + '-' + h] ||= Object.assign({}, LOOKS[l], { hat: h, gear: undefined }) : LOOKS[l]; };
 // A pose is { sw, j: { jointNumber: {x, y} } }
+// The body a character is given. The camera is often unsure of a hand or a leg, and following it blindly makes limbs snap about.
+// So each joint is trusted only while it has been clear for a moment, and otherwise eases to where a body would naturally hold it
+const NATURAL = { 13: [-.72, .72], 14: [.72, .72], 15: [-.78, 1.42], 16: [.78, 1.42] }, READS = { 13: .3, 14: .3, 15: .25, 16: .25, 23: .5, 24: .5, 25: .55, 26: .55, 27: .55, 28: .55, 7: .4, 8: .4 };
 function poseOf(p) {
-  if (!p.joints || !p.vb || now() - p.seen > 700) return null; const j = {}, sw = reach(p).sw; for (const i of USED) { const q = joint(p, i); if (q && q.v > .25) j[i] = q; }
-  const a = j[11], b = j[12], nose = joint(p, 0); if (!a || !b || !nose) return null; const e1 = j[7], e2 = j[8];
-  j[0] = { x: nose.x, y: nose.y, z: nose.z }; j.head = e1 && e2 ? { x: (e1.x + e2.x + nose.x) / 3, y: (e1.y + e2.y + nose.y) / 3 } : { x: nose.x, y: nose.y }; const dx = b.x - a.x, dy = b.y - a.y;
-  j[23] ||= { x: a.x + dx * .15 - dy * 1.5, y: a.y + sw * 1.55 }; j[24] ||= { x: b.x - dx * .15 - dy * 1.5, y: b.y + sw * 1.55 }; return { sw, j };
+  if (!p.joints || !p.vb || now() - p.seen > 1500) return null; const a = joint(p, 11), b = joint(p, 12), nose = joint(p, 0); if (!a || !b || !nose) return null; const T = now(), u = p.puppet && T - p.puppet.t < 400 ? p.puppet : null; if (u && u.t === T && u.view === view.s) return u.pose;
+  const sw = reach(p).sw, c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dt = u ? clamp((T - u.t) / 1000, .001, .1) : 1, P = u || (p.puppet = { q: {}, feet: 0 }), m = p.mv || {}, out = {}; P.t = T; P.view = view.s;
+  // small shakes are smoothed a lot, real movements hardly at all
+  const go = (i, x, y, z, calm, quick, slowZ = .15) => { const q = P.q[i] ||= { x, y, z }, d = Math.hypot(x - q.x, y - q.y), k = 1 - Math.exp(-dt / lerp(calm, quick, clamp((d - .04) / .4, 0, 1))); q.x += (x - q.x) * k; q.y += (y - q.y) * k; q.z += (z - q.z) * (1 - Math.exp(-dt / slowZ)); out[i] = { x: c.x + q.x * sw, y: c.y + q.y * sw, z: q.z * sw }; };
+  const trust = i => { const j = joint(p, i), v = j ? j.v : 0, w = P[i] ||= { on: v > READS[i], since: T, last: T }, want = w.on ? v > READS[i] * .7 : v > READS[i] * 1.15; if (want !== w.on) { if (T - w.since > (w.on ? 140 : i > 22 ? 350 : 90)) { w.on = want; w.since = T; } } else w.since = T; if (w.on && v > READS[i] * .7) w.last = T; return w.on ? j : null; }, rel = q => [(q.x - c.x) / sw, (q.y - c.y) / sw, (q.z || 0) / sw];
+  for (const [i, q] of [[11, a], [12, b]]) go(i, ...rel(q), .05, .02); for (const i of [0, 7, 8]) { const q = i ? trust(i) : nose; if (q) go(i, ...rel(q), .06, .025); else { const n = P.q[0]; go(i, n.x + (i === 7 ? -.24 : .24), n.y - .04, n.z, .12, .12); } }
+  for (const i of [13, 14, 15, 16]) { const q = trust(i); if (q) go(i, ...rel(q), .06, .018); else if (P.q[i] && T - P[i].last < 450) { const h = P.q[i]; go(i, h.x, h.y, h.z, .1, .1); } else go(i, ...NATURAL[i], 0, .22, .14); } // a hand lost for a moment waits where it was
+  // Legs: measured ones when they are really in the picture, otherwise standing, bending and stepping along with the body
+  const low = clamp(-(m.y || 0), 0, 1.3), run = m.run || 0; P.step = (P.step || 0) + dt * (5 + run * 7); const w = Math.sin(P.step), k = clamp((run - .1) * 4, 0, 1), out2 = low * .55, vh = vid()[1];
+  for (const [s, hip, knee, foot] of [[-1, 23, 25, 27], [1, 24, 26, 28]]) {
+    const h = trust(hip); if (h) go(hip, ...rel(h), .09, .04); else go(hip, s * .35, 1.5 - low * .12, 0, .14, .1); const H = P.q[hip], lift = Math.max(0, w * s) * k, n = trust(knee), f = n && trust(foot), inside = q => q && p.joints[q].y < vh * .99;
+    const N = n && inside(knee) ? rel(n) : [H.x + s * (.06 + out2), 2.62 - low * .82 - lift * .55, lift * .5]; go(knee, ...N, .09, n ? .035 : .06); const K = P.q[knee]; go(foot, ...(f && inside(foot) ? rel(f) : [lerp(H.x + s * .07, K.x, n ? .75 : .15) + s * out2 * .3, Math.max(K.y + .85, 3.75 - low - lift * .9), 0]), .1, f ? .035 : .07);
+  }
+  const e1 = out[7], e2 = out[8], n = out[0]; out.head = { x: (e1.x + e2.x + n.x) / 3, y: (e1.y + e2.y + n.y) / 3 }; return P.pose = { sw, j: out };
 }
 const bend = (pose, f, scale = 1) => { const j = {}; for (const i in pose.j) { const [x, y] = f(pose.j[i].x, pose.j[i].y, i); j[i] = { x, y, z: (pose.j[i].z || 0) * scale }; } return { sw: pose.sw * scale, j }; };
 function drawFigure({ sw, j }, look, shirt, T, o = {}) {
