@@ -3,7 +3,7 @@ const V = 'wave-@@VERSION@@', CORE = ['./', 'index.html', 'tv.html', 'phone.html
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(CORE))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'wave-engine-@@ENGINE@@').map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('.mp4')) return;
   if (u.pathname.includes('/engine/')) { // large and unchanging: use the saved copy first
     e.respondWith(caches.open('wave-engine-@@ENGINE@@').then(async c => { const hit = await c.match(e.request); if (hit) return hit; const r = await fetch(e.request); if (r.ok) c.put(e.request, r.clone()); return r; })); return;
   }

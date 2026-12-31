@@ -301,7 +301,7 @@ function drawPops() { for (const q of pops) { g.globalAlpha = clamp((1 - q.t) * 
 function drawConfetti() { for (const q of confetti) { g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.scale(1, Math.cos(q.a * 1.7)); g.fillStyle = q.col; g.fillRect(-q.w / 2, -q.w / 3, q.w, q.w * .66); g.restore(); } }
 function text(s, x, y, size, col = '#fff', align = 'center') {
   g.font = size + 'px Lilita, sans-serif'; g.textAlign = align; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.strokeStyle = INK; g.lineWidth = size * .17; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y);
+  g.strokeStyle = soft ? '#1a0b2e80' : INK; g.lineWidth = size * (soft ? .1 : .17); if (soft) g.strokeText(s, x, y + size * .035); else g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y);
 }
 function fit(s, y, size, col, x = W / 2, max = W * .92) { g.font = size + 'px Lilita, sans-serif'; text(s, x, y, Math.min(size, size * max / g.measureText(s).width), col); }
 function star(x, y, r, col, line = INK) { g.save(); g.translate(x, y); g.lineJoin = 'round'; g.lineWidth = r * .3; g.strokeStyle = line; starPath(g, r, .5); g.stroke(); g.fillStyle = col; g.fill(); g.restore(); }

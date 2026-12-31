@@ -1,10 +1,10 @@
 import gzip,base64,pathlib
 R=pathlib.Path(__file__).parent; V=R/'vendor'
 h=(R/'src/index.html').read_text()
-GAME='\n'.join((R/'src'/f).read_text() for f in ['core.js','sound.js','art.js','people3d.js','toys.js','world.js','moves.js','people.js','letters.js','letters-data.js','names.js','setup.js','games/juice.js','games/saves.js','games/beat.js','games/shape.js','games/dance.js','games/quick.js','games/mirror.js','games/dash.js','games/ko.js','games/rally.js','games/hero.js','games/sky.js','games/cookie.js','games/cook.js','games/play.js','games/memory.js','games/school.js','games/bowl.js','lobby.js','scenes.js','town.js','main.js'])
+GAME='\n'.join((R/'src'/f).read_text() for f in ['core.js','ui.js','sound.js','art.js','people3d.js','toys.js','world.js','moves.js','people.js','letters.js','letters-data.js','names.js','setup.js','games/juice.js','games/saves.js','games/beat.js','games/shape.js','games/dance.js','games/quick.js','games/mirror.js','games/dash.js','games/ko.js','games/rally.js','games/hero.js','games/sky.js','games/cookie.js','games/cook.js','games/play.js','games/memory.js','games/school.js','games/bowl.js','lobby.js','scenes.js','town.js','main.js'])
 TRACK=(R/'src/track.js').read_text()
 GAME_TV=GAME.replace('/*STARTUP*/','')
-GAME_TV+='\n'+(R/'src/link/tv.js').read_text()
+GAME_TV+='\n'+(R/'src/link/tv.js').read_text()+'\n'+(R/'src/link/awake.js').read_text()
 GAME=GAME.replace('/*STARTUP*/',TRACK+(R/'src/startup.js').read_text())
 b=lambda p:base64.b64encode(gzip.compress(p.read_bytes(),9,mtime=0)).decode()
 for k,p in {'BUNDLE':V/'package/vision_bundle.js','LOADER':V/'package/wasm/vision_wasm_internal.js','WASM':V/'package/wasm/vision_wasm_internal.wasm','MODEL':V/'pose_lite.task','FULL':V/'pose_full.task','PEOPLE':R/'src/people.bin'}.items(): h=h.replace('@@'+k+'@@',b(p))
@@ -54,10 +54,11 @@ CODE='<label>Letters on the TV<input id="code" autocomplete="off" autocapitalize
 site('phone.html',inline.sub('',L('phone.html')),HEAD=HEAD,CODE=CODE,CONNECT=' https://0.peerjs.com wss://0.peerjs.com wss://*.workers.dev',PLAY='play.html',WORKER=W,PHONE='</script>'+ASSET+'<script src="config.js"></script><script>'+PEER+'</script><script>'+L('phone.js').replace('/*TRACK*/',TRACK).replace('/*LINK*/',Q('phone-peer.js')))
 site('play.html',inline.sub('',(R/'src/index.html').read_text()).replace('connect-src blob: data:',"connect-src 'self' blob: data:").replace("img-src data: blob:","img-src 'self' data: blob:; manifest-src 'self'").replace('worker-src blob:',"worker-src 'self' blob:").replace('</title>','</title>'+HEAD),WORKER=W,GAME='</script>'+ASSET+'<script>'+GAME)
 STEPS="<li>Point your phone's camera at the code.</li><li>Tap <b>Be the TV's camera</b>.</li><li>Clear some space, stand the phone sideways under the TV and step back.</li>"
-site('tv.html',L('tv.html').replace('<p id="url"></p>','<p id="url"></p><p id="letters"></p>').replace('</style>','#letters{font:400 7vh/1.1 Lilita,sans-serif;letter-spacing:.18em;margin:0;color:#ffd21f}#qr{width:40vh;height:40vh}</style>'+HEAD),STEPS=STEPS,QRLIB=QR+'</script><script src="config.js"></script><script>'+old(PEER),TV=old(poly+GAME_TV.replace('/*LINK*/',"const PEOPLE_URL = 'engine/people.bin';\n"+Q('tv-peer.js'))))
+site('tv.html',L('tv.html').replace('<p id="url"></p>','<p id="url"></p><p id="letters"></p>').replace('</style>','#letters{font:400 7vh/1.1 Lilita,sans-serif;letter-spacing:.18em;margin:0;color:#6a23a0}#qr{width:38vh;height:38vh}</style>'+HEAD),STEPS=STEPS,QRLIB=QR+'</script><script src="config.js"></script><script>'+old(PEER),TV=old(poly+GAME_TV.replace('/*LINK*/',"const PEOPLE_URL = 'engine/people.bin';\n"+Q('tv-peer.js'))))
 KA=lambda n:(R/'src/karaoke'/n).read_text()
 site('karaoke.html',KA('karaoke.html'),VOICE=KA('voice.js'),QRLIB=QR,PEER=PEER,APP=KA('karaoke.js'))
 site('index.html',Q('index.html')); shutil.copyfile(R/'src/site/config.js',D/'config.js'); shutil.copyfile(R/'src/site/icon.png',D/'icon.png'); shutil.copyfile(R/'src/site/manifest.webmanifest',D/'manifest.webmanifest'); (D/'.nojekyll').write_text(''); shutil.copytree(R/'licenses',D/'licenses')
 ver=hashlib.sha256(b''.join(sorted(f.read_bytes() for f in D.glob('*.*') if f.is_file()))).hexdigest()[:8]
 site('sw.js',Q('sw.js'),VERSION=ver,ENGINE=E)
+shutil.copyfile(R/'src/link/awake.mp4',D/'awake.mp4'); shutil.copyfile(R/'src/link/awake.mp4',R/'server/web/awake.mp4')
 print('website built in docs/',round(sum(f.stat().st_size for f in D.rglob('*') if f.is_file())/1e6,1),'MB')

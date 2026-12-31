@@ -4,13 +4,16 @@
 @font-face{font-family:Lilita;src:url(data:font/woff2;base64,@@FONT@@)}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#5b1a8c;color:#fff;font:2.6vh/1.4 sans-serif}
 #v{display:none}#back,#people,#c{position:fixed;left:0;top:0;width:100%;height:100%}
-#home{position:fixed;left:0;top:0;width:100%;height:100%;background:#5b1a8c;display:flex;align-items:center;justify-content:center;padding:4vh 5vw}
-#home>div{flex:1;max-width:44vw}#home>div+div{text-align:center;margin-left:4vw;max-width:36vw}
-h1{font:400 11vh/1 Lilita,sans-serif;margin:0 0 3vh;text-shadow:0 .06em 0 #2b0a4a}ol{padding-left:1.3em;margin:0 0 4vh;font-size:3.2vh}li{margin-bottom:1.4vh}
-#qr{width:48vh;height:48vh;border-radius:2vh;image-rendering:pixelated}#url{font-size:2.8vh;font-weight:700;margin:2vh 0 0;word-break:break-all}#state{font:400 4.4vh Lilita,sans-serif;margin:0 0 2vh;color:#ffd21f}
-button{font:400 3.6vh Lilita,sans-serif;border:0;border-radius:1.6vh;padding:2vh 4vh;background:#ffd21f;color:#3a1200;cursor:pointer}button:disabled{background:#8b5cb0;color:#e9dcf5}button:focus{outline:.6vh solid #fff;outline-offset:.5vh}
-#bar{position:fixed;right:12px;bottom:12px;opacity:0;pointer-events:none}#bar.on,#bar:focus-within{opacity:1;pointer-events:auto}#bar button{font:600 16px sans-serif;padding:10px 14px;margin-left:8px;border-radius:10px;background:#260a2ecc;color:#fff}[hidden]{display:none!important}
-</style></head><body><video id="v"></video><canvas id="back"></canvas><canvas id="people"></canvas><canvas id="c"></canvas>
+#awake{position:fixed;left:0;top:0;width:100%;height:100%;object-fit:fill}
+#home{position:fixed;left:0;top:0;width:100%;height:100%;background:linear-gradient(rgba(27,11,58,.25),rgba(27,11,58,.72));display:flex;align-items:center;justify-content:center;padding:4vh 5vw}
+#home>div{width:44vw;margin-right:4vw}#home>div+div{width:auto;min-width:56vh;margin:0;text-align:center;background:#fff;color:#2b0a4a;border-radius:5vh;padding:4vh 5vh 3.4vh;box-shadow:0 1.6vh 0 rgba(13,4,38,.35),0 3vh 7vh rgba(13,4,38,.5)}
+h1{font:400 13vh/1 Lilita,sans-serif;margin:0 0 4vh;color:#fff;text-shadow:0 .05em 0 #3d1470,0 .1em 0 #22093f}
+ol{list-style:none;counter-reset:s;padding:0;margin:0 0 4vh;font-size:3.2vh;line-height:1.35}li{counter-increment:s;position:relative;margin-bottom:1.8vh;padding:2.2vh 3vh 2.2vh 11vh;border-radius:3.4vh;background:rgba(27,11,58,.82);box-shadow:inset 0 0 0 .3vh rgba(255,255,255,.18)}
+li:before{content:counter(s);position:absolute;left:2.4vh;top:50%;margin-top:-3vh;width:6vh;height:6vh;border-radius:3vh;background:linear-gradient(#ffe27a,#ffc21f);color:#3a1200;font:400 3.8vh/6vh Lilita,sans-serif;text-align:center}
+#qr{width:46vh;height:46vh}#url{font-size:2.5vh;font-weight:700;margin:1vh 0 0;word-break:break-all;color:#5b3a9c}#state{font:400 3.3vh/1.2 Lilita,sans-serif;margin:0 0 1.6vh;color:#6a23a0}
+button{font:400 3.8vh Lilita,sans-serif;border:0;border-radius:4vh;padding:2.2vh 5vh;background:linear-gradient(#ffe88f,#ffd21f 55%,#ffb91a);color:#3a1200;cursor:pointer;box-shadow:0 1vh 0 #b97f00,0 2vh 3vh rgba(13,4,38,.4)}button:focus{outline:0;box-shadow:0 0 0 .7vh #fff,0 1vh 0 .7vh #b97f00}
+#bar{position:fixed;right:12px;bottom:12px;opacity:0;pointer-events:none}#bar.on,#bar:focus-within{opacity:1;pointer-events:auto}#bar button{font:600 16px sans-serif;padding:11px 18px;margin-left:8px;border-radius:22px;background:rgba(43,16,84,.92);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.2)}[hidden]{display:none!important}
+</style></head><body><video id="v"></video><video id="awake" src="awake.mp4" loop muted autoplay playsinline></video><canvas id="back"></canvas><canvas id="people"></canvas><canvas id="c"></canvas>
 <main id="home"><div><h1>Wave Arcade</h1><ol>@@STEPS@@</ol><button id="go">Press OK for sound</button></div>
 <div><p id="state">Waiting for your phone</p><canvas id="qr"></canvas><p id="url"></p></div></main>
 <div id="bar"><button id="hub">All games</button><button id="pause">Pause</button><button id="music"></button><button id="mute"></button><button id="full">Full screen</button></div>

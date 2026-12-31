@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -29,7 +30,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-//go:embed web/*.gz
+//go:embed web/*.gz web/awake.mp4
 var web embed.FS
 
 type client struct {
@@ -298,6 +299,17 @@ func page(name string) http.HandlerFunc { // every browser that can run the game
 	}
 }
 
+// A quiet video that keeps the TV from starting its screen saver. TVs ask for it in pieces
+func awake(w http.ResponseWriter, r *http.Request) {
+	b, err := web.ReadFile("web/awake.mp4")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "video/mp4")
+	http.ServeContent(w, r, "awake.mp4", time.Time{}, bytes.NewReader(b))
+}
+
 func listen(ports ...int) (net.Listener, int) {
 	for _, p := range ports {
 		if l, err := net.Listen("tcp", fmt.Sprintf(":%d", p)); err == nil {
@@ -344,6 +356,7 @@ func main() {
 	tv.HandleFunc("/setup", page("setup.html"))
 	tv.HandleFunc("/people.bin", page("people.bin"))
 	tv.HandleFunc("/info", info)
+	tv.HandleFunc("/awake.mp4", awake)
 	tv.HandleFunc("/tv", tvSocket)
 	ph.HandleFunc("/", only("/", page("phone.html")))
 	ph.HandleFunc("/play", page("play.html"))

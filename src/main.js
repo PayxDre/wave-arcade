@@ -159,7 +159,7 @@ const scenePic = { key: '', c: null }; let wipeAt = -1e9;
 function wipe(T) { const k = (T - wipeAt) / 420; if (k >= 1 || k < 0 || calm) return; const r = Math.hypot(W, H) / 2 * k * k * (3 - 2 * k) + 4; g.fillStyle = '#1c0b33'; g.beginPath(); g.rect(-10, -10, W + 20, H + 20); g.arc(W / 2, H / 2, r, 0, TAU, true); g.fill(); if (k < .8) ring(W / 2, H / 2, r + 8, '#ffd21f', 16); }
 function scenery(t, [a, b]) { // backdrop when there is no camera picture
   const place = sceneFor(); if (place) { // painted once, then reused until the place or the screen size changes
-    const t = g.getTransform ? g.getTransform().a : 1, key = [place, Math.round(W), t.toFixed(3)].join(); if (scenePic.key !== key) { const c = scenePic.c ||= document.createElement('canvas'), main = g; c.width = Math.ceil(W * t); c.height = Math.ceil(1000 * t); g = c.getContext('2d'); g.setTransform(t, 0, 0, t, 0, 0); try { SCENES[place](); } finally { g = main; } scenePic.key = key; scenePic.made = (scenePic.made || 0) + 1; }
+    const t = g.getTransform ? g.getTransform().a : 1, key = [place, place === 'show' && game.id, Math.round(W), t.toFixed(3)].join(); if (scenePic.key !== key) { const c = scenePic.c ||= document.createElement('canvas'), main = g; c.width = Math.ceil(W * t); c.height = Math.ceil(1000 * t); g = c.getContext('2d'); g.setTransform(t, 0, 0, t, 0, 0); try { SCENES[place](); } finally { g = main; } scenePic.key = key; scenePic.made = (scenePic.made || 0) + 1; }
     g.drawImage(scenePic.c, 0, 0, W, 1000); return;
   }
   g.fillStyle = a; g.fillRect(0, 0, W, H); g.save(); g.translate(W / 2, H * .5); g.rotate(t * .03); g.fillStyle = b;
@@ -169,10 +169,8 @@ function drawTiles(T, only) {
   for (const t of tiles) {
     if (only ? !only(t) : t.still) continue;
     const k = Math.min(1, uiT * 4 + .25), z = (t.in || tiles[focus] === t ? 1.05 : 1) * (.8 + k * .2); g.save(); g.translate(t.x, t.y); g.scale(z, z); g.globalAlpha = k;
-    g.fillStyle = t.col + 'e8'; g.beginPath(); g.roundRect(-t.w / 2, -t.h / 2, t.w, t.h, 34); g.fill(); g.save(); g.clip();
-    if (t.hold > 0) { g.fillStyle = '#ffffff55'; g.fillRect(-t.w / 2, -t.h / 2, t.w * Math.min(1, t.hold), t.h); } g.restore();
-    g.strokeStyle = '#fff'; g.lineWidth = t.in || tiles[focus] === t ? 12 : 6; g.stroke();
-    t.face(T);
+    slab(t.w, t.h, t.col, { hot: t.in || tiles[focus] === t, hold: t.hold }); g.translate(0, -clamp(t.h * .075, 8, 18) / 2); soft = true;
+    t.face(T); soft = false;
     g.restore();
   }
 }
@@ -184,18 +182,19 @@ function draw(T) {
   g.setTransform(dpr * S, 0, 0, dpr * S, 0, 0);
   if (state === 'home' || useMouse || cartoon) { scenery(T / 1000, game ? game.bg : ['#5b1a8c', '#6a23a0']); if (cartoon && state !== 'home') drawPeople(T); } else { g.clearRect(0, 0, W, H); if (!(P3.ready && game && (game.ownPeople && state === 'play' || coaching() || gathering()) || P3.ready && (state === 'pick' || state === 'over'))) { g.fillStyle = game ? game.tint : '#2a0a4455'; g.fillRect(0, 0, W, H); } }
   if (state === 'home') {
+    return;
     const s = Math.min(1.2, W / 1400); GAMES.forEach((q, i) => { g.save(); g.translate(W * [.1, .9, .12, .88][i], 1000 * [.2, .2, .8, .8][i] + Math.sin(T / 700 + i) * 14); g.rotate(Math.sin(T / 1100 + i * 2) * .12); q.icon(0, 0, s, T); g.restore(); }); return;
   }
   const two = players.length > 1, tip = advice(); g.save(); if (shake) { const k = shake * shake * 30, a = T / 24; g.translate(W / 2 + Math.sin(a * 1.7) * k, 500 + Math.cos(a * 2.3) * k); g.rotate(Math.sin(a * 1.3) * k * .0004); g.scale(1 + k * .0032, 1 + k * .0032); g.translate(-W / 2, -500); } // zoomed in just enough that no edge shows // small knocks barely move it, big ones really do
   if (state === 'play') { game.draw(T); drawDrops(); if (!game.ownPeople) drawHands(T, game.blades); drawGuest(T); drawPops(); } g.restore(); if (state === 'play' && !paused && !lost) { drawComing(T); drawStop(T); }
   if (flash) { g.fillStyle = `rgba(255,255,255,${flash * .75})`; g.fillRect(0, 0, W, H); }
-  if (state === 'hub') { fit(titles()[0], 78, 92); fit(tip || (oneHand() && page === HOME ? 'Playing with the ' + WAYS[save.way].toLowerCase() + ' only. Change it in Grown-ups' : titles()[1]), 162, 42, oneHand() && !tip ? '#ff9aa5' : '#ffe45c'); { const n = starTotal(), next = HATS.find(h => h && h.stars > n), line = [activity(), next ? `${n} stars. ${next.stars - n} more for the ${next.name}` : `${n} stars. Every hat won!`].filter(Boolean).join('. '); if (page === HOME) fit(line, 896, 34); } hosts(T); if (soundTip()) fit(soundTip(), 945, 38, '#ffe45c'); }
+  if (state === 'hub') { heading(titles()[0], 76, 96); note4(tip || (oneHand() && page === HOME ? 'Playing with the ' + WAYS[save.way].toLowerCase() + ' only. Change it in Grown-ups' : titles()[1]), 164, 38, oneHand() && !tip ? '#ff9aa5' : '#ffffff'); { const n = starTotal(), next = HATS.find(h => h && h.stars > n), line = [activity(), next ? `${n} stars. ${next.stars - n} more for the ${next.name}` : `${n} stars. Every hat won!`].filter(Boolean).join('. '); if (page === HOME) note4(line, 906, 32, '#ffe45c'); } hosts(T); if (soundTip()) fit(soundTip(), 945, 38, '#ffe45c'); }
   if (state === 'join') {
     if (gathering() && !missing()) drawGather(T);
     else if (missing()) { fit(two ? (many() ? 'Everyone, step into view' : 'Both players, step into view') : 'Stand in the center, in view of the camera', 200, 80); if (two) fit(players.filter(p => !away(p)).length + ' of ' + players.length + ' found. Stand side by side', 290, 54, '#ffe45c'); cameraMap(W / 2, 350, Math.min(760, W * .6)); }
     else if (stateT > J()) text(clamp(3 - Math.floor(stateT - J()), 1, 3), W / 2, 480, 300);
-    else if (game.coach) { fit((party ? 'Game ' + (party.i + 1) + ' of ' + party.order.length + ': ' : '') + game.title, 95, 104); fit(lineOf(game), 190, 58); coach(game.coach(), T); fit(game.tip(), 868, 48, '#ffe45c'); }
-    else { if (party) fit('Game ' + (party.i + 1) + ' of ' + party.order.length, 70, 50, '#ffe45c'); game.icon(W / 2, 290, 1.5, T); fit(game.title, 520, 110); fit(lineOf(game), 630, 66); fit(game.tip(), 715, 50, '#ffe45c'); }
+    else if (game.coach) { heading((party ? 'Game ' + (party.i + 1) + ' of ' + party.order.length + ': ' : '') + game.title, 84, 104, W / 2, W * .62); note4(lineOf(game), 178, 44); coach(game.coach(), T); note4(game.tip(), 905, 44, '#ffe45c'); }
+    else { if (party) fit('Game ' + (party.i + 1) + ' of ' + party.order.length, 70, 50, '#ffe45c'); const w = Math.min(760, W * .42); glass(W / 2 - w / 2, 130, w, 650); game.icon(W / 2, 330, 1.5, T); heading(game.title, 536, 104, W / 2, w - 60); fit(lineOf(game), 640, 48, '#fff', W / 2, w - 60); fit(game.tip(), 712, 40, '#ffe45c', W / 2, w - 60); }
     if (two && !missing() && !gathering() && !(game.coach && stateT < J())) { tags(); const cs = players.map(reach).sort((a, b) => a.x - b.x); if (cs.some((c, i) => i && c.x - cs[i - 1].x < Math.max(c.sw, cs[i - 1].sw) * (many() ? 2 : 2.6))) fit('Spread out a little so you do not bump', 910, 46, '#ff9aa5'); }
   }
   if (state === 'play') {
@@ -206,8 +205,8 @@ function draw(T) {
   }
   if (state === 'pick') drawPick(T); if (state === 'write' && ink) drawWrite(T);
   if (state === 'report') {
-    fit('Your last rounds', 70, 76, '#fff', W / 2, W * .4); fit('Take a photo of this screen to share it', 140, 40, '#ffe45c', W / 2, W * .4); g.fillStyle = INK + 'd0'; g.beginPath(); g.roundRect(W / 2 - W * .47, 180, W * .94, 740, 30); g.fill();
-    logLines(8).forEach(([a, b], i) => { fit(a, 226 + i * 87, 38, /NOT FUN/.test(a) ? '#ff9aa5' : /FUN/.test(a) ? '#7be04a' : '#fff', W / 2, W * .9); fit(b, 264 + i * 87, 29, '#e9ddf5', W / 2, W * .9); });
+    heading('Your last rounds', 74, 82, W / 2, W * .42); note4('Take a photo of this screen to share it', 150, 32); const rows = (save.log || []).slice(-6).reverse(), w = Math.min(1500, W * .94), x = W / 2 - w / 2; if (!rows.length) fit('Play a game first!', 500, 70);
+    rows.forEach((e, i) => { const y = 205 + i * 124, q = GAMES.find(q => q.title === e.g); glass(x, y, w, 112, { r: 30 }); if (q) { g.save(); g.translate(x + 66, y + 56); g.scale(.4, .4); q.icon(0, 0, 1, T); g.restore(); } words(e.g, x + 130, y + 38, 40, '#fff', 'left', w * .3); words(e.sum, x + 130, y + 80, 26, '#cdbbe8', 'left', w * .36); for (let k = 0; k < 3; k++) star(x + w * .44 + k * 40, y + 38, 15, k < e.st ? '#ffd21f' : '#ffffff30'); words('Score ' + e.s, x + w * .44 - 16, y + 80, 28, '#fff', 'left', w * .2); if (e.r) chip(e.r === 1 ? 'Fun' : 'Not fun', x + w * .655, y + 40, 28, e.r === 1 ? '#1c9a4a' : '#b3172f'); words((e.n === 1 ? '1 player' : e.n + ' players') + ', ' + e.l, x + w * .625, y + 82, 24, '#cdbbe8', 'left', w * .17); words(`Screen ${e.d}/s, tracking ${e.t}/s`, x + w - 28, y + 38, 26, '#fff', 'right', w * .2); words(`Delay ${e.lag} ms, unseen ${e.away} s`, x + w - 28, y + 80, 26, '#cdbbe8', 'right', w * .2); });
   }
   if (state === 'over') {
     if (!P3.ready) { g.fillStyle = INK + 'a0'; g.fillRect(0, 0, W, H); }
@@ -215,7 +214,7 @@ function draw(T) {
     for (let i = 0; i < 3; i++) { const on = i < result.shown, k = on ? 1 + .3 * Math.max(0, 1 - (stateT - .6 - i * .45) * 4) : 1; star(W / 2 + (i - 1) * 96, 712, 38 * k, on ? '#ffd21f' : '#6a5575'); }
     fit(party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? 'Rounds won: ' + players.map(p => nameOf(p) + ' ' + party.wins[p.i]).join(', ') : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 770, 40, '#ffe45c'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 965, 34, '#bdf4ff');
   }
-  if (paused) { g.fillStyle = INK + 'c0'; g.fillRect(0, 0, W, H); fit('Stop or play?', 130, 120); speedDots(); }
+  if (paused) { g.fillStyle = '#150830ec'; g.fillRect(0, 0, W, H); heading('Stop or play?', 120, 120); speedDots(); }
   drawGuide(); drawTiles(T); if (state !== 'play' && state !== 'join' || paused || lost || state === 'join' && tiles.some(t => t.in)) { if (state !== 'write') drawHands(T); } if (state !== 'write') drawGrip(); drawConfetti();
   wipe(T); if (showStats) text(`Tracking ${stats.fps.toFixed(0)} per second, ${stats.ms.toFixed(0)} ms, ${stats.mode}, delay ${stats.lag.toFixed(0)} ms, light ${light.toFixed(0)}`, 30, 975, 26, '#fff', 'left');
 }
@@ -225,7 +224,7 @@ const swell = p => 1 + .34 * Math.max(0, 1 - (stateT - (p.scoredAt ?? -9)) * 3.4
 const scoreAt = p => { const n = players.length, i = players.indexOf(p), l = Math.ceil(n / 2), gap = Math.min(190, (W / 2 - 130) / l); return i < l ? W / 2 - 150 - (l - 1 - i) * gap : W / 2 + 150 + (i - l) * gap; };
 function podium() { // who won
   const ended = party && party.i === party.order.length, val = p => ended ? party.wins[p.i] : p.score, list = [...players].sort((a, b) => val(b) - val(a)), top = val(list[0]), firsts = list.filter(p => val(p) === top), gap = Math.min(330, W * .9 / list.length);
-  if (list.length === 1) fit(game.noParty ? 'Looking good!' : "Time's up!", 100, 110); else fit(game.noParty ? 'Looking good!' : game.team && !ended ? 'Great teamwork!' : firsts.length > 1 ? (ended ? 'The party is a tie!' : "It's a tie!") : nameOf(firsts[0]) + (ended ? ' wins the party!' : ' wins!'), 100, 124, firsts.length > 1 ? '#fff' : COLORS[firsts[0].i]);
+  if (list.length === 1) heading(game.noParty ? 'Looking good!' : "Time's up!", 100, 120); else fit(game.noParty ? 'Looking good!' : game.team && !ended ? 'Great teamwork!' : firsts.length > 1 ? (ended ? 'The party is a tie!' : "It's a tie!") : nameOf(firsts[0]) + (ended ? ' wins the party!' : ' wins!'), 100, 124, firsts.length > 1 ? '#fff' : COLORS[firsts[0].i]);
 }
 // A small map of what the camera sees, so it is obvious which way to move
 function cameraMap(x, y, w) {
@@ -244,7 +243,7 @@ function drawGuide() {
   if (hint) { const [p, s, way] = hint, t = (players.length > 1 ? nameOf(p) + ': ' : '') + s; g.font = '50px Lilita, sans-serif'; const w = Math.min(W - 60, g.measureText(t).width + (way ? 200 : 80)), y = 830; g.fillStyle = INK + 'e0'; g.beginPath(); g.roundRect(W / 2 - w / 2, y - 48, w, 96, 48); g.fill(); g.strokeStyle = COLORS[p.i]; g.lineWidth = 6; g.stroke(); fit(t, y + 2, 50, '#fff', W / 2, w - (way ? 170 : 50)); if (way) { const x = W / 2 + way * (w / 2 - 48) + Math.sin(now() / 150) * 8 * way; g.fillStyle = COLORS[p.i]; g.beginPath(); g.moveTo(x + way * 26, y); g.lineTo(x - way * 16, y - 28); g.lineTo(x - way * 16, y + 28); g.fill(); } }
   if (now() < notice[1]) { const y = state === 'play' && game.noticeY || 940; g.font = '54px Lilita, sans-serif'; const w = Math.min(g.measureText(notice[0]).width + 70, W - 30); if (state === 'play') { g.fillStyle = '#1a0b2ecc'; g.beginPath(); g.roundRect(W / 2 - w / 2, y - 42, w, 84, 42); g.fill(); } fit(notice[0], y, 54, '#7be04a'); }
 }
-function tags() { for (const p of players) if (p.vb) { const c = reach(p); text(nameOf(p), c.x, clamp(c.y - c.sw * 1.75, 210, 900), many() ? 38 : 46, COLORS[p.i]); } }
+function tags() { for (const p of players) if (p.vb) { const c = reach(p); const y = clamp(c.y - c.sw * (cartoon ? 2.75 : 1.75), 226, 900), z = many() ? 32 : 40; note4(nameOf(p), y, z, COLORS[p.i], c.x, 400); } }
 let prev = now(), showStats = false;
 const gathering = () => state === 'join' && L() > 0 && stateT < L(), coaching = () => state === 'join' && game && game.coach && !missing() && stateT <= J() && !gathering();
 function show3D() {
