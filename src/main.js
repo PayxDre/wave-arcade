@@ -57,7 +57,7 @@ function drawPick(T) {
 // After choosing, people often shuffle about. Shirt colours put each character back on the right person
 function dress() { const free = wardrobe.slice(); for (const p of players) { if (!p.top || !free.length) continue; const d = free.map(w => Math.hypot(...w.top.map((v, i) => v - p.top[i]))), k = d.indexOf(Math.min(...d)); if (d[k] < 55 && players.every(q => q === p || !q.top || Math.hypot(...q.top.map((v, i) => v - free[k].top[i])) >= d[k])) { const o = free[k].o, mine = outfit(p.i), from = players.find(q => q !== p && save.looks[q.i] === o[0]); if (from) putOn(from.i, mine); putOn(p.i, o); free.splice(k, 1); } } }
 function join(q) { tryOn = null; if (q) game = q; set('join'); lastCount = 9; SECONDS = party ? PARTY_SECONDS : game.seconds || 60; lineUp(here()); music.stop(); speak(lineOf(game)); confetti = []; if (!party) tiles = [tile(130, 80, 220, 116, () => { hub(); }, label('Back', 46, 220), { col: '#4a1f5c', slow: 1.2 })]; }
-function start() { tiles = []; if (wardrobe.length && !party?.i) dress(); set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; for (const p of players) p.mv = freshMoves(); music.start(game.id); game.begin(); sfx.go(); speak('Go!'); meter = { frames: 0, time: 0, away: 0 }; startedAt = nudgedAt = now(); guest = null; visits = 0; stopFor = 0; }
+function start() { tiles = []; if (wardrobe.length && !party?.i) dress(); set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; for (const p of players) { p.mv = freshMoves(); p.shownFor = undefined; p.scoredAt = -9; } music.start(game.id); game.begin(); sfx.go(); speak('Go!'); meter = { frames: 0, time: 0, away: 0 }; startedAt = nudgedAt = now(); guest = null; visits = 0; stopFor = 0; }
 // Active minutes, kept only on this device
 let active = 0; const dayKey = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'); };
 function logTime() { const k = dayKey(); save.days[k] = (save.days[k] || 0) + active; active = 0; const ks = Object.keys(save.days); if (ks.length > 60) delete save.days[ks[0]]; }
@@ -215,9 +215,9 @@ function draw(T) {
     if (two && !missing() && !(game.coach && stateT < J())) { tags(); const cs = players.map(reach).sort((a, b) => a.x - b.x); if (cs.some((c, i) => i && c.x - cs[i - 1].x < Math.max(c.sw, cs[i - 1].sw) * (many() ? 2 : 2.6))) fit('Spread out a little so you do not bump', 910, 46, '#ff9aa5'); }
   }
   if (state === 'play') {
-    if (game.noScore) {} else if (!many()) { text(players[0].score, 50, 75, 110, COLORS[players[0].i], 'left'); if (two) text(players[1].score, W - 50, 75, 110, COLORS[players[1].i], 'right'); }
-    else { const lead = Math.max(...players.map(p => p.score)); for (const p of players) { const x = scoreAt(p), up = lead > 0 && p.score === lead; if (away(p)) g.globalAlpha = .4; text(p.score, x, 62, up ? 88 : 72, COLORS[p.i]); if (up) star(x, 118, 13, '#ffd21f'); g.globalAlpha = 1; if (away(p)) { const k = column(p); text(nameOf(p) + ', step into the center!', clamp(k, 260, W - 260), 860, 40, COLORS[p.i]); } } }
-    const c = Math.max(0, Math.ceil(timeLeft)); if (!game.noScore) text(c, W / 2, 68, 84, c <= 10 ? '#ff7a85' : '#fff'); if (two && stateT < 4 && !game.big) tags();
+    if (game.noScore) {} else if (!many()) { text(tally3(players[0]), 50, 75, 110 * swell(players[0]), COLORS[players[0].i], 'left'); if (two) text(tally3(players[1]), W - 50, 75, 110 * swell(players[1]), COLORS[players[1].i], 'right'); }
+    else { const lead = Math.max(...players.map(p => p.score)); for (const p of players) { const x = scoreAt(p), up = lead > 0 && p.score === lead; if (away(p)) g.globalAlpha = .4; text(tally3(p), x, 62, (up ? 88 : 72) * swell(p), COLORS[p.i]); if (up) star(x, 118, 13, '#ffd21f'); g.globalAlpha = 1; if (away(p)) { const k = column(p); text(nameOf(p) + ', step into the center!', clamp(k, 260, W - 260), 860, 40, COLORS[p.i]); } } }
+    const c = Math.max(0, Math.ceil(timeLeft)); if (!game.noScore) text(c, W / 2, 68, 84 * (c <= 5 && c > 0 ? 1 + .4 * Math.max(0, 1 - (c - timeLeft) * 3) : 1), c <= 10 ? '#ff7a85' : '#fff'); if (two && stateT < 4 && !game.big) tags();
     if (lost) { g.fillStyle = INK + 'b0'; g.fillRect(0, 0, W, H); fit(many() ? 'Waiting for more players' : two ? nameOf(players.find(away) || players[0]) + ', come back into view' : 'I lost you!', 120, 92); fit('Stand in the center, where the camera can see your whole body', 205, 50, '#ffe45c'); cameraMap(W / 2, 250, Math.min(640, W * .6)); }
   }
   if (state === 'pick') drawPick(T); if (state === 'write' && ink) drawWrite(T);
@@ -235,6 +235,8 @@ function draw(T) {
   drawGuide(); drawTiles(T); if (state !== 'play' && state !== 'join' || paused || lost || state === 'join' && tiles.some(t => t.in)) { if (state !== 'write') drawHands(T); } if (state !== 'write') drawGrip(); drawConfetti();
   wipe(T); if (showStats) text(`Tracking ${stats.fps.toFixed(0)} per second, ${stats.ms.toFixed(0)} ms, ${stats.mode}, delay ${stats.lag.toFixed(0)} ms, light ${light.toFixed(0)}`, 30, 975, 26, '#fff', 'left');
 }
+// Scores jump when they change and count up to the new number
+const swell = p => 1 + .34 * Math.max(0, 1 - (stateT - (p.scoredAt ?? -9)) * 3.4), tally3 = p => { if (p.shownFor !== p.score) { if (p.shownFor !== undefined && p.score > p.shownFor) p.scoredAt = stateT; if (p.shownFor === undefined || p.score < p.shown || !p.score) p.shown = p.score; p.shownFor = p.score; } p.shown = p.shown < p.score ? Math.min(p.score, p.shown + Math.max(1, (p.score - p.shown) * .22)) : p.score; return Math.round(p.shown); };
 // Where each score goes when there are three or more: along the top, either side of the clock
 const scoreAt = p => { const n = players.length, i = players.indexOf(p), l = Math.ceil(n / 2), gap = Math.min(190, (W / 2 - 130) / l); return i < l ? W / 2 - 150 - (l - 1 - i) * gap : W / 2 + 150 + (i - l) * gap; };
 function podium() { // who won
@@ -267,7 +269,7 @@ function show3D() {
 function loop() {
   requestAnimationFrame(loop); // first, so one bad frame can never stop the game
   const T = now(), was = prev, dt = Math.min(.05, (T - prev) / 1000); prev = T; drawStep = dt; if (state === 'play' && !paused) { meter.frames++; meter.time += (T - was) / 1000; if (lost) meter.away += dt; } if (tracking && !useMouse) frameView(dt);
-  glide(dt); if (!paused) update(dt); else useTiles(dt); music.sync(held()); draw(T); show3D();
+  Sound.pan = null; glide(dt); if (!paused) update(dt); else useTiles(dt); music.sync(held()); draw(T); show3D();
 }
 
 /*STARTUP*/

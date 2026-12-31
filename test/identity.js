@@ -1,6 +1,6 @@
 // Do players keep their own colour when they cross, hide behind each other, or leave and come back?
 const {chromium}=require('playwright');(async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:640,height:360}});p.on('pageerror',e=>console.log('PAGEERR',e.message));await p.goto('file://'+__dirname+'/../wave-arcade.html');console.log((await p.evaluate(()=>{
- vid=()=>[1280,720];tracking=true;view.s=1000/720;let T=performance.now();performance.now=()=>T;requestAnimationFrame=()=>0;game={id:'x'};const out=[],TOPS=[[220,50,60],[45,120,215],[60,170,75],[240,240,240],[120,60,230]];
+ vid=()=>[1280,720];tracking=true;view.s=1000/720;let T=performance.now();performance.now=()=>T;requestAnimationFrame=()=>0;game={id:'x',bg:['#222222','#333333']};const out=[],TOPS=[[220,50,60],[45,120,215],[60,170,75],[240,240,240],[120,60,230]];
  const run=(name,n,hz,path,{same=false,turns=false,rounds=30,secs=6}={})=>{let bad=0,lostSec=0,frames=0;for(let r=0;r<rounds;r++){players=Array.from({length:n},(_,i)=>player(i));state='join';const seed=Math.random()*6,t0=T;let turn=0;const at=(i,t)=>path(i,t,seed,n);
    for(let f=0;f<(secs+1)*hz;f++){T+=1000/hz;const t=Math.max(0,(T-t0)/1000-1);if(t>0)state='play';let who=[];for(let i=0;i<n;i++){const q=at(i,t);if(q)who.push([i,...q])}
      // someone behind another person cannot be seen

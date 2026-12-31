@@ -240,7 +240,7 @@ function moveHand(p, i, rx, ry, t) {
   h.trail.push({ x: h.x, y: h.y, t: now(), fast });
   // Aim slightly ahead to make up for camera delay
   const lead = useMouse ? 0 : clamp(stats.lag / 1000, 0, .04);
-  if (ok && state === 'play' && !held()) game.hand?.(p, h, x0, y0, h.x + h.vx * lead, h.y + h.vy * lead, fast);
+  Sound.from(h.x); if (ok && state === 'play' && !held()) game.hand?.(p, h, x0, y0, h.x + h.vx * lead, h.y + h.vy * lead, fast);
 }
 const sliceSpeed = p => [1.7, 2.5, 3][lvl()] * clamp(useMouse ? 260 : reach(p).sw, 110, 330) * (sitting() || oneHand() ? .8 : 1);
 // Players side by side: their place in the row, and the middle of their share of the screen
@@ -275,10 +275,12 @@ let stopFor = 0; const hitStop = s => { if (!calm) stopFor = Math.max(stopFor, s
 let drops = [], pops = [], confetti = [], shake = 0, flash = 0;
 let flashedAt = -1e9; const bigFlash = () => { if (calm || now() - flashedAt < 1500) return; flashedAt = now(); flash = .6; }; // never more than one a second
 function splash(x, y, col, n, power = 1) {
+  Sound.from(x);
   for (let i = 0; i < n; i++) { const a = rnd(0, TAU), v = rnd(80, 620) * power; drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, r: rnd(4, 15), col, life: rnd(.4, .95) }); }
   if (drops.length > 260) drops.splice(0, drops.length - 260);
 }
 function pop(x, y, s, color, size = 60) {
+  Sound.from(x);
   if (players.length > 3) size *= .7;
   g.font = size + 'px Lilita, sans-serif'; const half = g.measureText(s).width / 2 + 24;
   for (const q of pops) if (q.t < .4 && Math.abs(q.y - y) < 60 && Math.abs(q.x - x) < 220) y -= 64; // stack, do not overlap
@@ -306,6 +308,7 @@ function drawHands(T, bladed) {
   for (const p of players) for (const h of p.hands) {
     h.trail = h.trail.filter(q => T - q.t < 190); const n = h.trail.length; g.lineCap = 'round';
     if (bladed) for (const [col, w] of [[COLORS[p.i], 36], ['#fff', 15]]) { g.strokeStyle = col; for (let i = 1; i < n; i++) if (h.trail[i].fast) { g.lineWidth = w * i / n; g.beginPath(); g.moveTo(h.trail[i - 1].x, h.trail[i - 1].y); g.lineTo(h.trail[i].x, h.trail[i].y); g.stroke(); } }
+    if (!bladed) for (let i = 1; i < n; i++) if (h.trail[i].fast) { g.globalAlpha = i / n * .5; circle(h.trail[i].x, h.trail[i].y, 7 + 17 * i / n, COLORS[p.i]); g.globalAlpha = 1; } // quick hands leave a glow behind them
     if (T - h.t < 300) { const x = h.rx ?? h.x, y = h.ry ?? h.y; circle(x, y, 30, COLORS[p.i] + '55'); ring(x, y, 30, COLORS[p.i], 6); circle(x, y, 8, '#fff'); }
   }
 }

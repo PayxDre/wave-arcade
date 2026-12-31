@@ -5050,6 +5050,7 @@ function moveHand(p, i, rx, ry, t) {
   const sp = Math.hypot(h.x - x0, h.y - y0) / dt, ok = sp < 16e3, fast = ok && sp > sliceSpeed(p);
   h.trail.push({ x: h.x, y: h.y, t: now(), fast });
   const lead = useMouse ? 0 : clamp(stats.lag / 1e3, 0, 0.04);
+  Sound.from(h.x);
   if (ok && state === "play" && !held()) (_a2 = game.hand) == null ? void 0 : _a2.call(game, p, h, x0, y0, h.x + h.vx * lead, h.y + h.vy * lead, fast);
 }
 const sliceSpeed = (p) => [1.7, 2.5, 3][lvl()] * clamp(useMouse ? 260 : reach(p).sw, 110, 330) * (sitting() || oneHand() ? 0.8 : 1);
@@ -5123,6 +5124,7 @@ const bigFlash = () => {
   flash = 0.6;
 };
 function splash(x, y, col, n, power = 1) {
+  Sound.from(x);
   for (let i = 0; i < n; i++) {
     const a = rnd(0, TAU), v = rnd(80, 620) * power;
     drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, r: rnd(4, 15), col, life: rnd(0.4, 0.95) });
@@ -5130,6 +5132,7 @@ function splash(x, y, col, n, power = 1) {
   if (drops.length > 260) drops.splice(0, drops.length - 260);
 }
 function pop(x, y, s, color, size2 = 60) {
+  Sound.from(x);
   if (players.length > 3) size2 *= 0.7;
   g.font = size2 + "px Lilita, sans-serif";
   const half2 = g.measureText(s).width / 2 + 24;
@@ -5240,6 +5243,13 @@ function drawHands(T, bladed) {
         g.stroke();
       }
     }
+    if (!bladed) {
+      for (let i = 1; i < n; i++) if (h.trail[i].fast) {
+        g.globalAlpha = i / n * 0.5;
+        circle(h.trail[i].x, h.trail[i].y, 7 + 17 * i / n, COLORS[p.i]);
+        g.globalAlpha = 1;
+      }
+    }
     if (T - h.t < 300) {
       const x = (_a2 = h.rx) != null ? _a2 : h.x, y = (_b = h.ry) != null ? _b : h.y;
       circle(x, y, 30, COLORS[p.i] + "55");
@@ -5247,6 +5257,373 @@ function drawHands(T, bladed) {
       circle(x, y, 8, "#fff");
     }
   }
+}
+const Sound = {
+  bank: {},
+  queue: [],
+  rate: 24e3,
+  pan: null,
+  waiting: [],
+  // Each recipe fills a list of samples. f is the note in hertz, r the sample rate
+  recipes: {
+    kick: [0.34, (t, m) => Math.sin(m.p += TAU * (46 + 130 * Math.exp(-t * 34)) / m.r) * Math.exp(-t * 11) + (t < 4e-3 ? 0.5 * m.n() : 0)],
+    snare: [0.26, (t, m) => m.hp(m.n(), 0.35) * Math.exp(-t * 19) * 0.8 + Math.sin(TAU * 185 * t) * Math.exp(-t * 26) * 0.55],
+    clap: [0.28, (t, m) => m.bp(m.n(), 1500, 0.7) * 2.2 * (t < 0.034 ? Math.exp(-(t % 0.0113) * 260) : Math.exp(-(t - 0.034) * 22))],
+    hat: [0.07, (t, m) => m.hp(m.n(), 0.9) * Math.exp(-t * 85) * 0.7],
+    open: [0.3, (t, m) => m.hp(m.n(), 0.9) * Math.exp(-t * 14) * 0.55],
+    shake: [0.09, (t, m) => m.hp(m.n(), 0.7) * Math.sin(Math.min(1, t / 0.03) * Math.PI / 2) * Math.exp(-t * 46) * 0.6],
+    crash: [1.5, (t, m) => (m.hp(m.n(), 0.82) * 0.6 + Math.sin(TAU * 3170 * t) * Math.sin(TAU * 1933 * t) * 0.16) * Math.exp(-t * 3.2)],
+    tom: [0.36, (t, m) => Math.sin(m.p += TAU * m.f * (1 + 0.7 * Math.exp(-t * 24)) / m.r) * Math.exp(-t * 9)],
+    block: [0.09, (t, m) => (Math.sin(TAU * 1040 * t) + 0.5 * Math.sin(TAU * 1560 * t)) * Math.exp(-t * 60) * 0.7],
+    bass: [0.5, (t, m) => {
+      const q = t * m.f % 1, saw = 2 * q - 1;
+      return (m.lp(saw, 260 + 1500 * Math.exp(-t * 16)) * 0.75 + Math.sin(TAU * m.f * t) * 0.6) * Math.min(1, t * 240) * Math.exp(-t * 4.6);
+    }],
+    warm: [0.6, (t, m) => (Math.sin(TAU * m.f * t) + 0.25 * Math.sin(TAU * 2 * m.f * t)) * Math.min(1, t * 160) * Math.exp(-t * 4.4)],
+    pluck: [0.9, (t, m) => {
+      if (!m.s) {
+        m.N = Math.max(2, Math.round(m.r / m.f));
+        m.s = Array.from({ length: m.N }, () => m.n());
+        m.i = 0;
+        let a = 0;
+        for (let k = 0; k < m.N; k++) {
+          a += (m.s[k] - a) * 0.55;
+          m.s[k] = a;
+        }
+      }
+      const i = m.i++ % m.N, v = m.s[i];
+      m.s[i] = (v + m.s[(i + 1) % m.N]) * 0.4985;
+      return v * 1.5 * Math.exp(-t * 1.6);
+    }],
+    wood: [0.55, (t, m) => (Math.sin(TAU * m.f * t) * Math.exp(-t * 8) + 0.38 * Math.sin(TAU * m.f * 3.93 * t) * Math.exp(-t * 26) + 0.12 * Math.sin(TAU * m.f * 9.2 * t) * Math.exp(-t * 60)) * Math.min(1, t * 900)],
+    chime: [1.3, (t, m) => Math.sin(TAU * m.f * t + 1.9 * Math.exp(-t * 5) * Math.sin(TAU * m.f * 3.51 * t)) * Math.exp(-t * 3.6) * 0.8 * Math.min(1, t * 700)],
+    pad: [2.3, (t, m) => {
+      let v = 0;
+      for (const d of [0.9965, 1, 1.0042]) {
+        const q = (t * m.f * d + d) % 1;
+        v += Math.abs(q * 4 - 2) - 1;
+      }
+      return m.lp(v / 3, 900 + 500 * Math.sin(t * 1.4)) * Math.min(1, t * 2.8) * Math.min(1, (2.3 - t) * 1.6);
+    }],
+    lead: [0.42, (t, m) => {
+      const f = m.f * (1 + 6e-3 * Math.sin(TAU * 5.6 * t) * Math.min(1, t * 6));
+      m.p += TAU * f / m.r;
+      return (Math.sin(m.p) + 0.33 * Math.sin(3 * m.p) + 0.16 * Math.sin(5 * m.p) + 0.2 * Math.sin(2 * m.p)) * 0.62 * Math.min(1, t * 90) * Math.exp(-t * 4.2);
+    }],
+    brass: [0.75, (t, m) => {
+      let v = 0;
+      for (const d of [0.997, 1.003]) v += 2 * (t * m.f * d % 1) - 1;
+      return m.lp(v / 2, 500 + 2600 * Math.min(1, t * 9) * Math.exp(-t * 2.4)) * Math.min(1, t * 45) * Math.exp(-t * 2.6) * 1.1;
+    }],
+    // Effects
+    swish: [0.24, (t, m) => m.bp(m.n(), 700 + 3600 * Math.sin(Math.min(1, t / 0.2) * Math.PI) ** 2, 0.5) * 2.4 * Math.sin(Math.min(1, t / 0.22) * Math.PI)],
+    squish: [0.26, (t, m) => m.bp(m.n(), 420 + 900 * Math.exp(-t * 18) + 240 * Math.sin(t * 160), 0.28) * 3.2 * Math.exp(-t * 15) + Math.sin(m.p += TAU * (230 - 420 * t) / m.r) * Math.exp(-t * 17) * 0.7],
+    thud: [0.3, (t, m) => Math.sin(m.p += TAU * (62 + 150 * Math.exp(-t * 30)) / m.r) * Math.exp(-t * 13) + m.lp(m.n(), 1400 * Math.exp(-t * 20) + 90) * 1.7 * Math.exp(-t * 17)],
+    smack: [0.2, (t, m) => m.bp(m.n(), 1900 * Math.exp(-t * 12) + 300, 0.55) * 2.6 * Math.exp(-t * 32) + Math.sin(TAU * 118 * t) * Math.exp(-t * 20) * 0.7],
+    blast: [1.1, (t, m) => Math.tanh(m.lp(m.n(), 2400 * Math.exp(-t * 5) + 70) * 4.2 * Math.exp(-t * 3.6) + Math.sin(m.p += TAU * (36 + 70 * Math.exp(-t * 9)) / m.r) * 1.2 * Math.exp(-t * 4))],
+    boing: [0.34, (t, m) => Math.sin(m.p += TAU * (240 + 620 * t + 46 * Math.sin(TAU * 21 * t)) / m.r) * Math.min(1, t * 90) * Math.exp(-t * 7) * 0.8],
+    zap: [0.2, (t, m) => {
+      m.p += (1700 * Math.exp(-t * 13) + 170) / m.r;
+      return (2 * Math.abs(2 * (m.p % 1) - 1) - 1) * Math.exp(-t * 15) * 0.7;
+    }],
+    rise: [0.95, (t, m) => (m.bp(m.n(), 280 + 3600 * t * t, 0.45) * 1.6 + Math.sin(m.p += TAU * (130 + 560 * t * t) / m.r) * 0.45) * Math.min(1, t * 4) * Math.min(1, (0.95 - t) * 9)],
+    tock: [0.12, (t, m) => Math.sin(m.p += TAU * (640 + 520 * Math.exp(-t * 60)) / m.r) * Math.exp(-t * 36) + m.hp(m.n(), 0.5) * Math.exp(-t * 130) * 0.6],
+    womp: [0.5, (t, m) => {
+      const f = t < 0.2 ? 247 : 185;
+      m.p += TAU * f * (1 - 0.05 * Math.max(0, t - 0.3)) / m.r;
+      return m.lp(Math.sin(m.p) + 0.5 * Math.sin(2 * m.p) + 0.3 * Math.sin(3 * m.p), 900) * Math.min(1, t * 60) * Math.min(1, Math.abs(t - 0.2) * 70) * Math.exp(-t * 2.6) * 0.8;
+    }],
+    pins: [0.75, (t, m) => {
+      if (!m.h) m.h = Array.from({ length: 13 }, (_, i) => [4e-3 + Math.abs(m.n()) * (i < 6 ? 0.07 : 0.42), 760 + Math.abs(m.n()) * 1500, 0.4 + Math.abs(m.n()) * 0.6]);
+      let v = 0;
+      for (const [a, f, k] of m.h) if (t > a) {
+        const u = t - a;
+        v += k * Math.exp(-u * 42) * (Math.sin(TAU * f * u) + 0.6 * Math.sin(TAU * f * 2.71 * u));
+      }
+      return v * 0.5;
+    }],
+    // A small crowd: many people clapping at their own pace, with voices swelling behind them
+    crowd: [2.2, (t, m) => {
+      if (!m.h) {
+        m.h = Array.from({ length: 150 }, () => [Math.abs(m.n()) * 1.9, 0.3 + Math.abs(m.n()) * 0.7]).sort((a, b) => a[0] - b[0]);
+        m.on = [];
+        m.j = 0;
+        m.v = [410, 560, 690].map((f) => [f * (1 + m.n() * 0.06), 0]);
+      }
+      while (m.j < m.h.length && m.h[m.j][0] < t) m.on.push([t, m.h[m.j++][1]]);
+      while (m.on.length && t - m.on[0][0] > 0.03) m.on.shift();
+      let c = 0;
+      for (const [a, k] of m.on) c += k * Math.exp(-(t - a) * 210);
+      let v = 0;
+      for (const q of m.v) {
+        q[1] += TAU * q[0] * (1 + 0.12 * Math.sin(t * 2.4 + q[0])) / m.r;
+        v += Math.sin(q[1]) + 0.6 * Math.sin(q[1] * 2) + 0.35 * Math.sin(q[1] * 3);
+      }
+      return (m.bp(m.n(), 1500, 0.5) * c * 0.55 + m.bp(m.n() + v * 0.22, 950, 0.5) * 0.75) * Math.min(1, t * 6) * Math.min(1, (2.2 - t) * 1.1);
+    }]
+  },
+  // Tools a recipe can use. The same seed every time, so each sound comes out the same
+  tools(f, r) {
+    let s = 12345, a = 0, b = 0, c = 0, l = 0, h = 0, x0 = 0;
+    return { f, r, p: 0, n: () => {
+      s = s * 16807 % 2147483647;
+      return s / 10737418235e-1 - 1;
+    }, lp: (x, hz) => l += (x - l) * Math.min(1, TAU * hz / r), hp: (x, k) => {
+      h = k * (h + x - x0);
+      x0 = x;
+      return h;
+    }, bp: (x, hz, q) => {
+      const g2 = Math.min(0.9, 2 * Math.sin(Math.PI * Math.min(hz, r / 6) / r));
+      a += g2 * b;
+      c = x - a - q * b;
+      b += g2 * c;
+      return b * q;
+    } };
+  },
+  ROOM: { swish: 0, hat: 0, open: 0, shake: 0, kick: 0, bass: 0, warm: 0, pad: 0, crowd: 0 },
+  make(kind, f = 440, r = this.rate) {
+    var _a2;
+    const [len2, fn] = this.recipes[kind], room = (_a2 = this.ROOM[kind]) != null ? _a2 : 0.22, tail = room ? 0.16 : 0, N = Math.ceil((len2 + tail) * r), d = new Float32Array(N), m = this.tools(f, r), M = Math.floor(len2 * r);
+    for (let i = 0; i < M; i++) d[i] = fn(i / r, m);
+    for (let i = 0; i < 240 && i < M; i++) d[M - 1 - i] *= i / 240;
+    if (room) for (const [ms, k] of [[151, 0.34], [97, 0.5], [61, 0.72], [31, 1]]) {
+      const o = Math.round(ms / 1e3 * r);
+      for (let i = N - 1; i >= o; i--) d[i] += d[i - o] * room * k;
+    }
+    let top = 0;
+    for (let i = 0; i < N; i++) top = Math.max(top, Math.abs(d[i]));
+    const g2 = 0.9 / (top || 1);
+    for (let i = 0; i < N; i++) d[i] *= g2;
+    return d;
+  },
+  key: (kind, f) => kind + (f ? ":" + Math.round(12 * Math.log2(f / 440)) : ""),
+  get(kind, f) {
+    const k = this.key(kind, f);
+    if (this.bank[k]) return this.bank[k];
+    const d = this.make(kind, f), b = ac.createBuffer(1, d.length, this.rate);
+    b.getChannelData(0).set(d);
+    return this.bank[k] = b;
+  },
+  // Notes above and below are made by playing a neighbor slightly faster or slower, so only every third note is stored
+  near(f) {
+    const n = Math.round(12 * Math.log2(f / 440)), base = Math.round(n / 3) * 3;
+    return [440 * 2 ** (base / 12), 2 ** ((12 * Math.log2(f / 440) - base) / 12)];
+  },
+  play(dest, kind, { f = 0, vol = 0.5, rate = 1, t = 0, pan = 0, len: len2 = 0 } = {}) {
+    if (!ac) return;
+    let q = rate, base = 0;
+    if (f) {
+      const [b, k] = this.near(f);
+      base = b;
+      q *= k;
+    }
+    const s = ac.createBufferSource(), a = ac.createGain(), at2 = Math.max(ac.currentTime, t || ac.currentTime);
+    s.buffer = this.get(kind, base);
+    s.playbackRate.value = q;
+    a.gain.setValueAtTime(vol, at2);
+    if (len2) a.gain.setTargetAtTime(0, at2 + len2, 0.05);
+    s.connect(a);
+    let end = a;
+    if (pan && ac.createStereoPanner) {
+      end = ac.createStereoPanner();
+      end.pan.value = clamp(pan, -1, 1);
+      a.connect(end);
+    }
+    end.connect(dest);
+    s.start(at2);
+    if (len2) s.stop(at2 + len2 + 0.3);
+  },
+  // Effects come from the side of the screen where they happened. They wait until the frame is done, when that is known
+  fx(kind, o = {}) {
+    if (!ac || !save.sound) return;
+    if (!this.waiting.length) Promise.resolve().then(() => {
+      var _a2, _b;
+      const p = this.pan === null ? 0 : (this.pan / W * 2 - 1) * 0.65;
+      for (const [k, q] of this.waiting) this.play(out, k, { ...q, vol: ((_a2 = q.vol) != null ? _a2 : 0.5) * 0.62, pan: (_b = q.pan) != null ? _b : p, t: ac.currentTime + (q.after || 0) });
+      this.waiting.length = 0;
+      this.pan = null;
+    });
+    this.waiting.push([kind, o]);
+  },
+  from(x) {
+    this.pan = x;
+  },
+  warm(list) {
+    for (const q of list) if (!this.bank[this.key(...q)] && !this.queue.some((w) => this.key(...w) === this.key(...q))) this.queue.push(q);
+    if (!this.busy) {
+      this.busy = true;
+      const step2 = () => {
+        const q = this.queue.shift();
+        if (!q || !ac) {
+          this.busy = false;
+          return;
+        }
+        this.get(...q);
+        setTimeout(step2, 24);
+      };
+      setTimeout(step2, 60);
+    }
+  }
+};
+const slack = (k, by = 0.06) => 1 + rnd(-by, by), scale5 = [0, 2, 4, 7, 9, 12, 14, 16], hzOf = (root, n) => root * 2 ** (n / 12), sing = (kind, root, ns, gap, vol, more = {}) => ns.forEach((n, i) => Sound.fx(kind, { f: hzOf(root, n), vol, after: i * gap, ...more }));
+Object.assign(sfx, {
+  slice() {
+    Sound.fx("swish", { vol: 0.5, rate: slack() * 1.15 });
+    Sound.fx("squish", { vol: 0.75, rate: slack(0, 0.14), after: 0.02 });
+  },
+  boom() {
+    Sound.fx("blast", { vol: 0.8, rate: slack() });
+  },
+  combo(n) {
+    sing("wood", 440 * 2 ** (Math.min(n, 12) / 12), [0, 4, 7], 0.055, 0.55);
+    sing("chime", 880 * 2 ** (Math.min(n, 12) / 12), [12], 0.05, 0.2, { after: 0.15 });
+  },
+  gold() {
+    sing("chime", 660, [0, 4, 7, 12], 0.065, 0.34);
+  },
+  tick() {
+    Sound.fx("block", { vol: 0.5, pan: 0 });
+  },
+  go() {
+    sing("brass", 392, [0, 4, 7, 12], 0, 0.26, { pan: 0 });
+    Sound.fx("crash", { vol: 0.2, pan: 0 });
+  },
+  hover() {
+    Sound.fx("wood", { f: 784, vol: 0.1 });
+  },
+  choose() {
+    sing("wood", 523, [0, 7], 0.07, 0.55);
+    Sound.fx("chime", { f: 1568, vol: 0.14, after: 0.1 });
+  },
+  end() {
+    sing("brass", 392, [0, 0, 0, 5], 0.13, 0.3, { pan: 0 });
+    for (const n of [9, 12]) Sound.fx("brass", { f: hzOf(392, n), vol: 0.26, after: 0.39, pan: 0 });
+    Sound.fx("crowd", { vol: 0.36, after: 0.3, pan: 0 });
+  },
+  star(i) {
+    sing("chime", 523 * 2 ** (i * 4 / 12), [0, 7, 12], 0.06, 0.4, { pan: (i - 1) * 0.3 });
+  },
+  kick() {
+    Sound.fx("thud", { vol: 0.8, rate: slack() });
+  },
+  save() {
+    Sound.fx("smack", { vol: 0.75, rate: slack() });
+    Sound.fx("wood", { f: 523, vol: 0.35, after: 0.04 });
+  },
+  coin(n = 0) {
+    const f = 988 * 2 ** (Math.min(n, 8) / 12);
+    Sound.fx("chime", { f, vol: 0.2, len: 0.05 });
+    Sound.fx("chime", { f: f * 1.335, vol: 0.26, after: 0.055 });
+  },
+  jump() {
+    Sound.fx("boing", { vol: 0.42, rate: slack() });
+  },
+  punch(k = 1) {
+    Sound.fx("smack", { vol: 0.95 * k, rate: slack(0, 0.1) });
+    Sound.fx("thud", { vol: 0.7 * k, rate: slack(0, 0.1) * 1.1 });
+  },
+  whoosh() {
+    Sound.fx("swish", { vol: 0.42, rate: slack() * 0.85 });
+  },
+  laser() {
+    Sound.fx("zap", { vol: 0.13, rate: slack(0, 0.08) });
+  },
+  power() {
+    Sound.fx("rise", { vol: 0.42 });
+  },
+  pong() {
+    Sound.fx("tock", { vol: 0.75, rate: slack() });
+  },
+  bell() {
+    Sound.fx("chime", { f: 1320, vol: 0.5 });
+  },
+  cheer() {
+    Sound.fx("crowd", { vol: 0.4, pan: 0 });
+  },
+  miss() {
+    Sound.fx("womp", { vol: 0.2 });
+  },
+  pad(n) {
+    Sound.fx("wood", { f: hzOf(523, scale5[n % 8]), vol: 0.6 });
+  },
+  pass() {
+    sing("wood", 523, [0, 4, 7], 0.05, 0.42);
+  },
+  pins(k = 1) {
+    Sound.fx("pins", { vol: 0.75 * k, rate: slack(0, 0.08) });
+  }
+});
+{
+  const on = audioOn;
+  audioOn = () => {
+    const first = !ac;
+    on();
+    if (first && ac) Sound.warm(["kick", "snare", "clap", "hat", "open", "shake", "crash", "block", "swish", "squish", "thud", "smack", "womp", "tock", "boing", "crowd", "blast", "pins"].map((k) => [k]));
+  };
+}
+const BAND = {
+  // drums, bass, chords and tune for each kind of song
+  pop: { kick: [0, 8, 10], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], open: [], bass: "bass", bassAt: [0, 3, 6, 8, 11, 14], chord: "pluck", chordAt: [2, 6, 10, 14], tune: "lead", v: 0.2 },
+  disco: { kick: [0, 4, 8, 12], snare: [], clap: [4, 12], hat: [0, 4, 8, 12], open: [2, 6, 10, 14], bass: "bass", bassAt: [0, 2, 4, 6, 8, 10, 12, 14], octave: true, chord: "pluck", chordAt: [3, 6, 11, 14], tune: "lead", v: 0.19 },
+  rock: { kick: [0, 6, 8, 10], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12, 14], open: [], bass: "bass", bassAt: [0, 2, 4, 6, 8, 10, 12, 14], chord: "brass", chordAt: [0, 6], chordV: 0.1, tune: "lead", v: 0.2 },
+  sunny: { kick: [0, 10], snare: [], clap: [4, 12], shake: [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15], hat: [], open: [], bass: "warm", bassAt: [0, 6, 8, 14], chord: "pluck", chordAt: [0, 3, 6, 10, 12], tune: "wood", v: 0.34 },
+  calm: { kick: [], snare: [], shake: [], hat: [], open: [], bass: "warm", bassAt: [0, 8], chord: "pluck", chordAt: [0, 2, 4, 6, 8, 10, 12, 14], roll: true, pad: true, tune: "chime", v: 0.17 }
+};
+const STYLE = { menu: "sunny", juice: "pop", saves: "rock", beat: "disco", dance: "disco", dash: "pop", ko: "rock", rally: "pop", hero: "rock", cook: "sunny", cookie: "sunny", play: "calm", memory: "calm", sky: "calm", bowl: "disco", quick: "pop", mirror: "calm", abc: "sunny", trace: "calm", count: "sunny", shape: "pop" };
+const styleOf = (s) => BAND[STYLE[Object.keys(SONGS).find((k) => SONGS[k] === s)] || "pop"];
+music.play = function(n, t) {
+  if (!save.music) return;
+  const s = this.song, B = s.band || (s.band = styleOf(s)), q = n % 16, bar = Math.floor(n / 16), ch = s.chords[bar % 4], part = Math.floor(bar / 8) % 4, hz = (m) => 440 * 2 ** ((m - 69) / 12), hit2 = (kind, vol, o) => Sound.play(bus, kind, { vol, t, ...o }), last = bar % 8 === 7, hush2 = part === 2 && bar % 8 < 2, hot = state === "play" && timeLeft < 10, has = (k, x = q) => B[k] && B[k].includes(x), human = 1 + (hash(n) - 0.5) * 0.16;
+  if (last && q >= 12 && B.kick.length) {
+    hit2("tom", 0.5, { f: [196, 165, 147, 123][q - 12], pan: (q - 13.5) * 0.3 });
+    hit2("snare", 0.22 + (q - 12) * 0.06);
+  } else if (!hush2) {
+    if (has("kick")) hit2("kick", 0.95);
+    if (has("snare")) hit2("snare", 0.55 * human);
+    if (has("clap")) hit2("clap", 0.5);
+  }
+  if (has("hat")) hit2("hat", (q % 4 ? 0.2 : 0.3) * human, { pan: 0.25 });
+  if (has("open") && !hush2) hit2("open", 0.16, { pan: 0.25 });
+  if (has("shake")) hit2("shake", (q % 4 ? 0.16 : 0.26) * human, { pan: -0.3 });
+  if (hot && B.kick.length && q % 2) hit2("hat", 0.2, { pan: -0.25 });
+  if (q === 0 && bar % 8 === 0 && bar && B.kick.length) hit2("crash", 0.24, { pan: -0.2 });
+  if (B.bassAt.includes(q)) {
+    const up = B.octave && q % 4 === 2 ? 12 : q === 14 && !B.octave ? 7 : 0;
+    hit2(B.bass, 0.62 * (q % 8 ? 0.85 : 1), { f: hz(s.root - 12 + ch[0] % 12 + up), len: B.octave ? 0.14 : 0.28 });
+  }
+  if (B.pad && q === 0) for (const [i, c] of ch.entries()) hit2("pad", 0.14, { f: hz(s.root + 12 + c), pan: (i - 1) * 0.5 });
+  if (B.chordAt.includes(q)) {
+    if (B.roll) hit2(B.chord, 0.3 * human, { f: hz(s.root + 12 + [ch[0], ch[1], ch[2], ch[0] + 12][q / 2 % 4]), pan: (q / 2 % 4 - 1.5) * 0.3 });
+    else ch.forEach((c, i) => hit2(B.chord, B.chordV || 0.24, { f: hz(s.root + 12 + c), t: t + i * 0.012, pan: (i - 1) * 0.35, len: B.chord === "brass" ? 0.2 : 0 }));
+  }
+  if (q % 2 === 0 && bar > 0) {
+    const m = s.tune[n / 2 % 32], k = parseInt(m, 16);
+    if (m !== ".") {
+      const high = part === 1 || part === 3 ? 12 : 0;
+      hit2(part === 3 && B.tune === "lead" ? "chime" : B.tune, B.v * (part === 3 ? 1.1 : 1), { f: hz(s.root + 12 + high + k + (B.tune === "lead" ? 0 : 12 - high)), pan: 0.1 });
+      if (part === 1 || part === 3) hit2("wood", 0.16, { f: hz(s.root + 24 + ch.reduce((a, c) => Math.abs(c % 12 - k % 12) < Math.abs(a % 12 - k % 12) || a % 12 === k % 12 ? c : a, ch[0])), pan: -0.3 });
+    }
+  }
+};
+{
+  const go2 = music.start;
+  music.start = function(k) {
+    go2.call(this, k);
+    const s = SONGS[k];
+    if (!s || !ac) return;
+    const B = styleOf(s), hz = (m) => 440 * 2 ** ((m - 69) / 12), need = (kind, m) => [kind, Sound.near(hz(m))[0]], list = [];
+    for (const c of s.chords) {
+      list.push(need(B.bass, s.root - 12 + c[0] % 12));
+      for (const x of c) {
+        list.push(need(B.chord, s.root + 12 + x));
+        if (B.pad) list.push(need("pad", s.root + 12 + x));
+      }
+    }
+    for (const m of new Set(s.tune)) if (m !== ".") {
+      list.push(need(B.tune, s.root + (B.tune === "lead" ? 12 : 24) + parseInt(m, 16)));
+    }
+    Sound.warm(list);
+  };
 }
 const FRUIT = {
   melon: { r: 98, pts: 1, skin: "#1f8a3b", stripe: "#0f5a26", rind: "#e9f7c8", flesh: "#ff3b56", juice: "#ff3b56" },
@@ -5687,12 +6064,12 @@ const P3 = {
     gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0);
   }
 };
-const rgb = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 1.15);
+const mixed = {}, rgb = (h) => mixed[h] || (mixed[h] = [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 1.15));
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = (a) => Math.hypot(a[0], a[1], a[2]), unit = (a) => {
   const l = len(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 }, half = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-const turn = (R, v) => [dot(R[0], v), dot(R[1], v), dot(R[2], v)], times = (A, B) => A.map((r) => [0, 1, 2].map((i) => r[0] * B[0][i] + r[1] * B[1][i] + r[2] * B[2][i]));
+const turn = (R, v) => [dot(R[0], v), dot(R[1], v), dot(R[2], v)], row = (r, B) => [r[0] * B[0][0] + r[1] * B[1][0] + r[2] * B[2][0], r[0] * B[0][1] + r[1] * B[1][1] + r[2] * B[2][1], r[0] * B[0][2] + r[1] * B[1][2] + r[2] * B[2][2]], times = (A, B) => [row(A[0], B), row(A[1], B), row(A[2], B)];
 const frame = (x, up) => {
   x = unit(x);
   const z = unit(cross(x, up)), y = cross(z, x);
@@ -5705,19 +6082,20 @@ function swing(a, b) {
   return [[v[0] * v[0] * k + c, v[0] * v[1] * k - v[2], v[0] * v[2] * k + v[1]], [v[0] * v[1] * k + v[2], v[1] * v[1] * k + c, v[1] * v[2] * k - v[0]], [v[0] * v[2] * k - v[1], v[1] * v[2] * k + v[0], v[2] * v[2] * k + c]];
 }
 function bone(out2, i, R, s, from, to, along, stretch = 1) {
-  const M = R.map((r) => {
-    const q = r.map((x) => x * s);
-    if (along) {
-      const k = dot(r, along) * s * (stretch - 1);
-      return [q[0] + along[0] * k, q[1] + along[1] * k, q[2] + along[2] * k];
-    }
-    return q;
-  }), t = sub(to, turn(M, from));
   for (let r = 0; r < 3; r++) {
-    out2[i * 12 + r * 4] = M[r][0];
-    out2[i * 12 + r * 4 + 1] = M[r][1];
-    out2[i * 12 + r * 4 + 2] = M[r][2];
-    out2[i * 12 + r * 4 + 3] = t[r];
+    const q = R[r];
+    let x = q[0] * s, y = q[1] * s, z = q[2] * s;
+    if (along) {
+      const k = (q[0] * along[0] + q[1] * along[1] + q[2] * along[2]) * s * (stretch - 1);
+      x += along[0] * k;
+      y += along[1] * k;
+      z += along[2] * k;
+    }
+    const o = i * 12 + r * 4;
+    out2[o] = x;
+    out2[o + 1] = y;
+    out2[o + 2] = z;
+    out2[o + 3] = to[r] - x * from[0] - y * from[1] - z * from[2];
   }
 }
 const place = (m, x, y, z) => {
@@ -5725,8 +6103,11 @@ const place = (m, x, y, z) => {
   for (let r = 0; r < 3; r++) o[r * 4 + 3] += m[r * 4] * x + m[r * 4 + 1] * y + m[r * 4 + 2] * z;
   return o;
 };
+const spare = [];
+let spareAt = 0;
 function solve({ sw, j }, man, o) {
-  const away2 = o.back ? -1 : 1, out2 = new Float32Array(228), Q = man.joints, side = (n, s) => {
+  var _a2;
+  const away2 = o.back ? -1 : 1, out2 = P3.fixed ? new Float32Array(228) : spare[_a2 = spareAt = (spareAt + 1) % 40] || (spare[_a2] = new Float32Array(228)), Q = man.joints, side = (n, s) => {
     const q = Q[n];
     return s > 0 ? q : [-q[0], q[1], q[2]];
   }, at2 = (i) => j[i] && [j[i].x, -j[i].y, -(j[i].z || 0) * 0.7 * away2], S2 = sw / (2 * Q.shL[0]) * 0.97;
@@ -5899,7 +6280,12 @@ function solid(make2, detail = 1) {
     return t * t * (3 - 2 * t);
   };
   const grid = (nu, nv, f, col) => {
-    if (detail < 1 && nu * nv > 70) {
+    if (detail < 0.5) {
+      if (nu * nv > 10) {
+        nu = Math.max(Math.min(nu, 6), Math.round(nu * detail));
+        nv = Math.max(Math.min(nv, 3), Math.round(nv * detail));
+      }
+    } else if (detail < 1 && nu * nv > 70) {
       nu = Math.max(8, Math.round(nu * detail));
       nv = Math.max(6, Math.round(nv * detail));
     }
@@ -5985,15 +6371,15 @@ function solid(make2, detail = 1) {
       const a = u * TAU, b = v2 * Math.PI, d2 = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)], x = d2[0] * r[0], y = d2[1] * r[1], co = Math.cos(lean), si = Math.sin(lean);
       return [[c[0] + x * co - y * si, c[1] + x * si + y * co, c[2] + d2[2] * r[2]], [d2[0] / r[0], d2[1] / r[1], d2[2] / r[2]]];
     }, col),
-    cone: (a, b, r, col) => {
+    cone: (a, b, r, col, sides = 14, rings = 4) => {
       const d2 = unit(sub(b, a)), x = unit(cross(d2, Math.abs(d2[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), y = cross(d2, x);
-      grid(14, 4, (u, v2) => {
+      grid(sides, rings, (u, v2) => {
         const t = u * TAU, n = plus([x[0] * Math.cos(t), x[1] * Math.cos(t), x[2] * Math.cos(t)], y, Math.sin(t));
         return [plus(plus(a, sub(b, a), v2), n, r * (1 - v2 * 0.94)), plus(n, d2, 0.3)];
       }, col);
     },
-    lump: (c, r, col) => grid(9, 6, (u, v2) => {
-      const a = u * TAU, b = v2 * Math.PI, d2 = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)];
+    lump: (c, r, col, a = 9, b = 6) => grid(a, b, (u, v2) => {
+      const a2 = u * TAU, b2 = v2 * Math.PI, d2 = [Math.cos(a2) * Math.sin(b2), Math.cos(b2), Math.sin(a2) * Math.sin(b2)];
       return [[c[0] + d2[0] * r[0], c[1] + d2[1] * r[1], c[2] + d2[2] * r[2]], [d2[0] / r[0], d2[1] / r[1], d2[2] / r[2]]];
     }, col),
     roll: (a, b, r, col) => {
@@ -6602,6 +6988,7 @@ const TOYS = {
     a.melt([0.68, -0.6, -2.1], [[0.68, -0.62, -2.08, 0.24, 0.24, 0.08], [0.72, -0.38, -2.14, 0.09, 0.2, 0.06]], "#ffb03a", 14, 12);
   } })
 };
+let quality3D = 1;
 const World = {
   ready: false,
   on: false,
@@ -6626,11 +7013,17 @@ const World = {
       #else
       precision mediump float;
       #endif
-      varying vec3 n, c, w; uniform vec4 tint, o; uniform vec3 low, top, eye, sun, lit0, glow, alt; uniform vec2 fog;
+      varying vec3 n, c, w; uniform vec4 tint, o; uniform vec3 low, top, eye, sun, lit0, glow, alt; uniform vec2 fog; uniform float time;
       void main() { vec3 d = w - eye; float far = length(d); d /= far;
         if (o.y > .5 && o.y < 1.5) { vec3 a = mix(low, top, smoothstep(-.02, .6, d.y)); float k = max(dot(d, sun), 0.); gl_FragColor = vec4(a + glow * (pow(k, 350.) * .9 + pow(k, 9.) * .28), 1.); return; }
         vec3 base = c * tint.rgb;
-        if (o.y > 1.5) { float t = step(.5, fract((w.z + o.z) / o.w)); if (o.y > 2.5) t = abs(t - step(.5, fract(w.x / o.w))); base = mix(base, c * alt, t * (1. - smoothstep(fog.x * .5, fog.y * .8, far))); }
+        if (o.y > 3.5 && o.y < 4.5) { // water: crossing ripples, the sky's reflection, and sunlight dancing on top
+          vec2 q = vec2(w.x, w.z + o.z); float near = 1. - smoothstep(12., 120., far), a = sin(q.x * .52 + time * 1.1 + sin(q.y * .33 + time * .6) * 1.7), b = sin(q.y * .74 - time * 1.3 + sin(q.x * .41) * 1.9), e = sin((q.x + q.y) * 1.9 + time * 2.1 + a * 2.);
+          vec3 N = normalize(vec3((a + e * .4) * .10 * near, 1., (b + e * .4) * .10 * near)); float fr = pow(1. - max(dot(-d, N), 0.), 4.), sp = pow(max(dot(reflect(d, N), sun), 0.), 70.); base *= .93 + .10 * a * b * near; vec3 lit = mix(base, mix(low, top, .25), clamp(fr * .8, 0., .8)); lit += glow * sp * 1.3 + vec3(.5) * smoothstep(.86, 1., a * b) * near * .5; gl_FragColor = vec4(mix(lit, low, smoothstep(fog.x, fog.y, far)), 1.); return; }
+        if (o.y > 4.5 && o.y < 5.5) { vec2 q = vec2(w.x, w.z + o.z); float k = 1. - smoothstep(fog.x * .3, fog.y * .7, far), a = sin(q.x * 1.7 + sin(q.y * 2.3) * 1.3) * sin(q.y * 1.9 + sin(q.x * 2.9)), b = sin(q.x * 6.1 + sin(q.y * 5.3) * 2.) * sin(q.y * 6.7 + a), t = smoothstep(.42, .58, abs(fract(q.y / o.w) - .5) * 2.); base = mix(base, c * alt, t * .6 * k); base *= 1. + (a * .07 + b * .05) * k; } // grass and earth: soft patches instead of hard bands
+        else if (o.y > 5.5 && o.y < 6.5) { float id = floor(w.x / o.w), v = fract(sin(id * 12.99) * 43758.5), e = abs(fract(w.x / o.w) - .5); base *= .90 + .16 * v + .03 * sin(w.z * 9. + v * 40. + sin(w.x * 31.) * 1.5); base *= 1. - .35 * smoothstep(.45, .5, e) * (1. - smoothstep(6., 22., far)); vec3 R2 = reflect(d, vec3(0., 1., 0.)); float fr = pow(1. - max(-d.y, 0.), 3.); base += mix(low, vec3(1.), .35) * fr * .55 + glow * (pow(max(1. - abs(fract(w.x * .5 + R2.x) - .5) * 5., 0.), 2.)) * .05; } // polished boards
+        else if (o.y > 6.5) { vec3 u = normalize(n) * o.w; float a = sin(u.x * 5. + sin(u.y * 7. + 1.) * 1.4) + sin(u.z * 6. + sin(u.x * 8.) * 1.2) + sin(u.y * 9. + u.z * 4.) * .6, e = sin(u.x * 11. + sin(u.z * 9.) * 2. + time * .03) * sin(u.y * 13. + sin(u.x * 7.) * 2.); base = mix(base, c * alt, smoothstep(.35, .55, a)); base = mix(base, vec3(.95), smoothstep(.45, .8, e) * .75); } // a planet with land and cloud
+        else if (o.y > 1.5) { float t = step(.5, fract((w.z + o.z) / o.w)); if (o.y > 2.5) t = abs(t - step(.5, fract(w.x / o.w))); base = mix(base, c * alt, t * (1. - smoothstep(fog.x * .5, fog.y * .8, far))); }
         vec3 N = normalize(n); float k = clamp((dot(N, lit0) + .35) / 1.35, 0., 1.), rim = pow(1. - abs(dot(N, d)), 3.);
         vec3 lit = base * (mix(vec3(.36, .36, .46), vec3(.55, .57, .62), N.y * .5 + .5) + vec3(.72, .67, .58) * k) + rim * .12 * low; lit = mix(lit, base, o.x);
         gl_FragColor = vec4(mix(lit, low, smoothstep(fog.x, fog.y, far)), tint.a); }`));
@@ -6639,15 +7032,20 @@ const World = {
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
     this.P = P;
     this.u = {};
-    for (const x of ["vp", "m", "s", "tint", "o", "low", "top", "eye", "sun", "lit0", "glow", "alt", "fog"]) this.u[x] = gl.getUniformLocation(pr, x);
+    for (const x of ["vp", "m", "s", "tint", "o", "low", "top", "eye", "sun", "lit0", "glow", "alt", "fog", "time"]) this.u[x] = gl.getUniformLocation(pr, x);
+    const put = (kind, d) => {
+      const x = gl.createBuffer();
+      gl.bindBuffer(kind, x);
+      gl.bufferData(kind, d, gl.STATIC_DRAW);
+      return x;
+    }, upload = (q) => ({ vb: put(gl.ARRAY_BUFFER, q.v), ib: put(gl.ELEMENT_ARRAY_BUFFER, q.i), n: q.i.length });
     for (const [k, f] of Object.entries(SOLIDS)) {
-      const q = solid(f), put = (kind, d) => {
-        const x = gl.createBuffer();
-        gl.bindBuffer(kind, x);
-        gl.bufferData(kind, d, gl.STATIC_DRAW);
-        return x;
-      };
-      this.mesh[k] = { vb: put(gl.ARRAY_BUFFER, q.v), ib: put(gl.ELEMENT_ARRAY_BUFFER, q.i), n: q.i.length };
+      const q = solid(f), v = new DataView(q.v);
+      let far = 0;
+      for (let o = 0; o < q.v.byteLength; o += 20) far = Math.max(far, Math.hypot(v.getInt16(o, true), v.getInt16(o + 2, true), v.getInt16(o + 4, true)));
+      this.mesh[k] = upload(q);
+      this.mesh[k].r = far / 8e3;
+      if (q.i.length > 240 && k !== "dome" && k !== "stars") this.mesh[k].lite = upload(solid(f, k === "pin" ? 0.62 : 0.45));
     }
     this.ready = true;
   },
@@ -6696,9 +7094,11 @@ const World = {
     v3("lit0", unit([s.sun[0], s.sun[1], Math.abs(s.sun[2]) * 0.7]));
     v3("glow", hue(s.glow));
     gl.uniform2f(u.fog, ...this.fog);
-    const order = this.list.filter((q) => !!q.o.front === front);
+    gl.uniform1f(u.time, now() / 1e3 % 600);
+    const order = [];
+    for (const q of this.list) if (!!q.o.front === front && this.seen(q)) order.push(q);
     order.sort((a, b) => this.rank(a) - this.rank(b) || (a.o.a !== void 0 || a.o.add ? this.away(b) - this.away(a) : a.mesh < b.mesh ? -1 : a.mesh > b.mesh ? 1 : 0));
-    let was = null, soft = false;
+    let was = null, wasLite = false, soft = false;
     const m = new Float32Array(16);
     if (!front) {
       gl.depthMask(false);
@@ -6719,14 +7119,25 @@ const World = {
         }
       }
       if (see) gl.blendFuncSeparate(gl.SRC_ALPHA, q.o.add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-      this.one(q.mesh, q, m, q.mesh === was);
+      this.one(q.mesh, q, m, q.mesh === was && q.lite === wasLite);
       was = q.mesh;
+      wasLite = q.lite;
     }
     gl.disable(gl.BLEND);
     gl.depthMask(true);
     gl.enableVertexAttribArray(this.P.mw);
     gl.enableVertexAttribArray(this.P.uv);
     gl.useProgram(this.P.pr);
+  },
+  // Skips anything outside the picture, and picks the simpler shape for anything small on screen
+  seen(q) {
+    var _a2;
+    const M = this.mesh[q.mesh], s = (_a2 = q.o.s) != null ? _a2 : 1, R = this.R, U = this.U, B = this.B, c = this.cam, x = q.x - c.x, y = q.y - c.y, z = q.z - c.z, rad = M.r * (typeof s === "number" ? Math.abs(s) : Math.max(Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[2]))), w = -(B[0] * x + B[1] * y + B[2] * z);
+    if (w < -rad) return false;
+    const as = W / H, f = this.f, a = Math.abs(R[0] * x + R[1] * y + R[2] * z), b = Math.abs(U[0] * x + U[1] * y + U[2] * z), kx = as / f, ky = 1 / f;
+    if (a > w * kx + rad * Math.sqrt(1 + kx * kx) || b > w * ky + rad * Math.sqrt(1 + ky * ky)) return false;
+    q.lite = !!M.lite && rad * f * H / 2 / Math.max(0.1, w) * S * dpr < (quality3D < 1 ? 70 : 44);
+    return true;
   },
   rank: (q) => q.o.a !== void 0 || q.o.add ? 1 : 0,
   away(q) {
@@ -6738,9 +7149,9 @@ const World = {
     var _a2;
     return Array.isArray(h) ? h : (_a2 = World.hues)[h] || (_a2[h] = rgb(h));
   },
-  one(name, { x, y, z, o }, m, same) {
+  one(name, { x, y, z, o, lite }, m, same) {
     var _a2, _b;
-    const gl = this.gl, u = this.u, q = this.mesh[name], s = (_a2 = o.s) != null ? _a2 : 1, cx = Math.cos(o.rx || 0), sx = Math.sin(o.rx || 0), cy = Math.cos(o.ry || 0), sy = Math.sin(o.ry || 0), cz = Math.cos(o.rz || 0), sz = Math.sin(o.rz || 0);
+    const gl = this.gl, u = this.u, q = lite ? this.mesh[name].lite : this.mesh[name], s = (_a2 = o.s) != null ? _a2 : 1, cx = Math.cos(o.rx || 0), sx = Math.sin(o.rx || 0), cy = Math.cos(o.ry || 0), sy = Math.sin(o.ry || 0), cz = Math.cos(o.rz || 0), sz = Math.sin(o.rz || 0);
     if (!same) {
       gl.bindBuffer(gl.ARRAY_BUFFER, q.vb);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.ib);
@@ -6779,7 +7190,7 @@ const SOLIDS = {
   dome: (a) => a.ball([0, 0, 0], [4, 4, 4], "#ffffff"),
   box: (a) => a.box([0, 0, 0], [1, 1, 1], "#ffffff"),
   ball: (a) => a.ball([0, 0, 0], [1, 1, 1], "#ffffff"),
-  dot: (a) => a.lump([0, 0, 0], [1, 1, 1], "#ffffff"),
+  dot: (a) => a.lump([0, 0, 0], [1, 1, 1], "#ffffff", 14, 9),
   globe: (a) => a.ball([0, 0, 0], [1, 1, 1], "#ffffff", 0, 3),
   blob: (a) => a.disc([0, 0, 0], 1, "#0a0614"),
   plate: (a) => a.disc([0, 0, 0], 1, "#ffffff"),
@@ -6921,7 +7332,7 @@ const SOLIDS = {
     for (let r = 0; r < 4; r++) for (let i = 0; i < 13; i++) {
       const x = (i - 6) * 0.6 + r % 2 * 0.3, k = Math.floor(hash(r * 31 + i) * 6), y = r * 0.62;
       a.box([x, y + 0.22, -r * 0.8], [0.2, 0.24, 0.14], ["#ff4f79", "#ffd21f", "#35c9ff", "#7be04a", "#f97316", "#c77dff"][k]);
-      a.lump([x, y + 0.62, -r * 0.8], [0.16, 0.18, 0.16], ["#f2bd8f", "#8d5a3a", "#d9a077", "#5e3a24"][Math.floor(hash(r * 7 + i * 3) * 4)]);
+      a.lump([x, y + 0.62, -r * 0.8], [0.16, 0.18, 0.16], ["#f2bd8f", "#8d5a3a", "#d9a077", "#5e3a24"][Math.floor(hash(r * 7 + i * 3) * 4)], 6, 4);
     }
     for (let r = 0; r < 4; r++) a.box([0, r * 0.62 - 0.12, -r * 0.8], [4, 0.1, 0.4], "#3b3358");
   },
@@ -6965,7 +7376,7 @@ const SOLIDS = {
     for (let i = 0; i < 90; i++) {
       const y = 1 - 2 * (i + 0.5) / 90, r = Math.sqrt(1 - y * y), t = i * 2.4, x = Math.cos(t) * r, z = Math.sin(t) * r;
       if (z > 0.55 && y > -0.8 && y < 0.75) continue;
-      a.cone([x * 1.15, y * 1.1, z * 0.92], [x * 1.42, y * 1.32 - 0.1, z * 1.14], 0.2, i % 3 ? "#7c5cff" : "#9479ff");
+      a.cone([x * 1.15, y * 1.1, z * 0.92], [x * 1.42, y * 1.32 - 0.1, z * 1.14], 0.2, i % 3 ? "#7c5cff" : "#9479ff", 7, 1);
     }
     for (const s of [-1, 1]) {
       a.ball([s * 0.42, 0.72, 0.72], [0.36, 0.38, 0.3], "#ffffff");
@@ -7063,7 +7474,7 @@ const SOLIDS = {
     a.tube([0, 0.63, 0], 0.08, 0.025, "#e8415a");
   },
   orb: (a) => {
-    a.ball([0, 0, 0], [1, 1, 1], "#ffffff", 0, 3);
+    a.ball([0, 0, 0], [1, 1, 1], "#ffffff", 0, 1.6);
     for (const [x, y, z] of [[0.16, 0.3, 0.92], [-0.16, 0.3, 0.92], [0, 0.02, 0.98]]) a.ball([x, y, z], [0.11, 0.11, 0.06], "#1c1430");
     a.ring([0, 0, -0.86], 1, 0.05, "#dddddd");
   },
@@ -9519,10 +9930,10 @@ let SHAPES;
       World.sky = { top: M("top"), low: M("low"), sun: [0.35, 0.42, -0.8], glow: M("sun") };
       World.fog = [38, 105];
       World.look();
-      World.put("box", 0, -0.12, -60, { s: [160, 0.1, 80], col: M("land"), alt: M("land2"), mode: 2, slide: -dist, every: 9 });
+      World.put("box", 0, -0.12, -60, { s: [160, 0.1, 80], col: M("land"), alt: M("land2"), mode: 5, slide: -dist, every: 9 });
       const z1 = sq();
       for (const x of players.map(cx)) {
-        World.put("box", x, -0.09, -60, { s: [2.75 * z1, 0.1, 80], col: M("path"), alt: M("path2"), mode: 2, slide: -dist, every: 4 });
+        World.put("box", x, -0.09, -60, { s: [2.75 * z1, 0.1, 80], col: M("path"), alt: M("path2"), mode: 5, slide: -dist, every: 4 });
         for (const s of [-1, 1]) World.put("box", x + s * 2.8 * z1, 0.02, -60, { s: [0.12, 0.1, 80], col: "#fff6dc", alt: "#e8d5b0", mode: 2, slide: -dist, every: 4 });
       }
       const n0 = Math.floor(dist / 5);
@@ -10134,7 +10545,7 @@ let SHAPES;
       World.sky = { top: "#2a7be6", low: "#cfeaff", sun: [-0.4, 0.6, 0.5], glow: "#fff2c0" };
       World.fog = [45, 120];
       World.look();
-      World.put("box", 0, -0.13, -10, { s: [60, 0.1, 50], col: "#2f9e64", alt: "#2b945d", mode: 2, every: 6 });
+      World.put("box", 0, -0.13, -10, { s: [60, 0.1, 50], col: "#2f9e64", alt: "#2b945d", mode: 5, every: 6 });
       World.put("box", 0, -0.1, -5.6, { s: [5.6, 0.1, 9], col: "#2b62d9" });
       for (const x of [-4.4, 4.4, -3.3, 3.3]) World.put("box", x, 0.012, -5.6, { s: [0.05, 0.01, 7.9], col: "#ffffff", glow: 0.4 });
       for (const z of [-13.5, -9.6, -1.6, 2.3]) World.put("box", 0, 0.012, z, { s: [z === -9.6 || z === -1.6 ? 3.3 : 4.4, 0.01, 0.05], col: "#ffffff", glow: 0.4 });
@@ -10511,10 +10922,10 @@ let SHAPES;
       World.fog = [70, 260];
       World.look();
       World.put("stars", c.x, 0, 0, { s: 50, glow: 1, nofog: 1, ry: spin * 0.012 });
-      World.put("globe", 38, 24, -150, { s: 21, col: "#ff9d5c", rz: 0.4 });
+      World.put("globe", 38, 24, -150, { s: 21, col: "#ff9d5c", alt: "#e07a3f", mode: 7, every: 1.6, rz: 0.4 });
       World.put("hoop", 38, 24, -150, { s: [34, 34, 6], rx: 1.25, ry: 0.3, col: "#ffd9a8" });
       World.put("ball", -62, 10, -170, { s: 9, col: "#7be8ff" });
-      World.put("globe", 0, -126, -60, { s: 120, col: "#2f7de0", ry: spin * 4e-3 });
+      World.put("globe", 0, -126, -60, { s: 120, col: "#2f7de0", alt: "#4fae5a", mode: 7, every: 3.4, ry: spin * 4e-3 });
       for (let i = 0; i < 7; i++) World.put("cloud", (hash(i + 3) - 0.5) * 90, -9 - Math.abs(hash(i + 3) - 0.5) * 26, -70 - hash(i + 30) * 26, { s: [5, 1.2, 3], a: 0.3, glow: 0.6 });
       for (let i = 0; i < 26; i++) {
         const z = -((i * 7.3 + 400 - spin * 26 % 190) % 190);
@@ -10763,7 +11174,7 @@ let SHAPES;
       World.sky = { top: mix3("#1f86ea", "#4a3aa8", e * e), low: mix3("#d6f1ff", "#ffb691", e * e), sun: [0.25, lerp(0.55, 0.2, e), -0.8], glow: mix3("#fff6d0", "#ffce85", e) };
       World.fog = [80, 210];
       World.look();
-      World.put("box", c.x, -0.6, -120, { s: [300, 0.5, 160], col: mix3("#1c8fd6", "#5a5fc0", e * e), alt: mix3("#2399de", "#6a68c8", e * e), mode: 3, slide: -dist, every: 14 });
+      World.put("box", c.x, -0.6, -120, { s: [300, 0.5, 160], col: mix3("#1c8fd6", "#5a5fc0", e * e), alt: mix3("#2399de", "#6a68c8", e * e), mode: 4, slide: -dist });
       const n0 = Math.floor(dist / 26);
       for (let i = n0 - 1; i < n0 + 9; i++) for (const s of [-1, 1]) {
         const h = hash(i * 3 + s), z = dist - i * 26 - h * 14, x = s * (18 + h * 34), q = 1.5 + hash(i + s * 9) * 1.8;
@@ -11928,11 +12339,11 @@ let SHAPES;
   }, hue = (a, l = 62) => `hsl(${a % 360},95%,${l}%)`;
   const hands = () => players.flatMap((p) => p.hands.map((h, i) => ({ p, h, i, x: hx(h), y: hy(h), vx: h.vx, vy: h.vy })).filter((q) => fresh(q.h) && !armOff(q.i)));
   const pairs = () => {
-    const out2 = [], row = [...players].filter((p) => p.vb && !away(p)).sort((a, b) => reach(a).x - reach(b).x), ok = (h) => fresh(h);
-    row.forEach((p, i) => {
+    const out2 = [], row2 = [...players].filter((p) => p.vb && !away(p)).sort((a, b) => reach(a).x - reach(b).x), ok = (h) => fresh(h);
+    row2.forEach((p, i) => {
       const [l, r] = p.hands;
       if (ok(l) && ok(r) && !oneHand()) out2.push({ a: l, b: r, col: COLORS[p.i], self: true, p });
-      const q = row[i + 1];
+      const q = row2[i + 1];
       if (q) {
         const e = p.hands[1], s = q.hands[0];
         if (ok(e) && ok(s)) out2.push({ a: e, b: s, col: "#ffffff", p, q });
@@ -13407,7 +13818,7 @@ const kidsGame = { noScore: true, noParty: true, kids: true, seconds: 120, tint:
           card(36, cw + 90, rows * r * 2.25 + 50, "#ffd21f");
           let c = 0;
           for (let i = 0; i < n; i++) {
-            const row = Math.floor(i / 5), inRow = Math.min(5, n - row * 5), x = W / 2 + (i % 5 - (inRow - 1) / 2) * r * 2.25, y = 61 + r * 1.12 + row * r * 2.25, bit = kind === "less" && i >= a - b;
+            const row2 = Math.floor(i / 5), inRow = Math.min(5, n - row2 * 5), x = W / 2 + (i % 5 - (inRow - 1) / 2) * r * 2.25, y = 61 + r * 1.12 + row2 * r * 2.25, bit = kind === "less" && i >= a - b;
             if (bit) {
               g.globalAlpha = 0.25;
               cookieAt(x, y, r * 0.85);
@@ -13457,6 +13868,7 @@ const kidsGame = { noScore: true, noParty: true, kids: true, seconds: 120, tint:
     l.swing = 0;
     p.throws++;
     sfx.kick();
+    Sound.from(World.at(cx(p), 0, 0).x);
     noise(1.1, 300, 160, 0.35, "lowpass");
     if (power > 0.82) {
       say3(p, "Power roll!");
@@ -13473,8 +13885,8 @@ const kidsGame = { noScore: true, noParty: true, kids: true, seconds: 120, tint:
     const T = now();
     if (T - (l.clack || 0) > 45) {
       l.clack = T;
-      noise(0.07, 2600, 900, clamp(s / 9, 0.25, 0.8), "bandpass");
-      tone(rnd(500, 820), 0.05, "square", 0.1, 0.5);
+      if (l.from - l.pins.filter((q2) => q2.up).length < 2) sfx.pins(clamp(s / 7, 0.4, 1));
+      else Sound.fx("tock", { vol: clamp(s / 14, 0.12, 0.5), rate: rnd(0.9, 1.4) });
     }
   }, physics2 = function(p, l, dt) {
     const push = rule().pass + (helped(p) ? 0.05 : 0);
@@ -13682,7 +14094,7 @@ const kidsGame = { noScore: true, noParty: true, kids: true, seconds: 120, tint:
         const l = p.lane;
         if (!l) continue;
         const x = cx(p), R = rule(), col = COLORS[p.i], ready = !l.ball && l.cool < 0.2 && l.pins.every((q2) => q2.drop < 0.05);
-        put("box", x, -0.2, -3.9, { s: [R.half, 0.2, 5.5], col: "#e8b56a", alt: "#dfa856", mode: 3, every: 0.56 });
+        put("box", x, -0.2, -3.9, { s: [R.half, 0.2, 5.5], col: "#e8b56a", mode: 6, every: 0.26 });
         for (const s of [-1, 1]) {
           put("box", x + s * (R.half + 0.17), -0.24, -3.9, { s: [0.17, 0.18, 5.5], col: "#241038" });
           put("box", x + s * (R.half + (R.bump ? 0.03 : 0.37)), 0.06, -3.9, { s: [0.05, 0.12, 5.5], col: R.bump ? col : "#6d3a9c", glow: 0.35 });
@@ -14526,9 +14938,9 @@ function gameTiles(list, y = 440, h = 400) {
   }, { col: q.bg[0], game: q, off: !!blocked(q), say: q.title })));
 }
 function townTiles() {
-  const all = Math.min(1040, W * 0.94), foot = (row, y = 806) => {
-    const bw = (all - (row.length - 1) * 18) / row.length;
-    row.forEach(([s, f, col = "#4a1f5c", o = {}], i) => tiles.push(tile(W / 2 - all / 2 + bw / 2 + i * (bw + 18), y, bw, 104, () => {
+  const all = Math.min(1040, W * 0.94), foot = (row2, y = 806) => {
+    const bw = (all - (row2.length - 1) * 18) / row2.length;
+    row2.forEach(([s, f, col = "#4a1f5c", o = {}], i) => tiles.push(tile(W / 2 - all / 2 + bw / 2 + i * (bw + 18), y, bw, 104, () => {
       f();
       keep();
     }, label(s, 40, bw), { col, say: typeof s === "string" ? s : null, ...o })));
@@ -14561,21 +14973,21 @@ function townTiles() {
       go(ASK)();
     }, "#c2410c"], ["Party mix", partyMix, "#be185d"], ["Who's playing", () => pickScreen()], ["Grown-ups", go(SETUP), "#3b2a55", { slow: 2 }]]);
   } else if (page === SETUP) {
-    const row = [[() => "Level: " + LEVELS[save.level], () => {
+    const row2 = [[() => "Level: " + LEVELS[save.level], () => {
       save.level = (save.level + 1) % LEVELS.length;
     }]];
-    if (!useMouse) row.push([() => "Players: " + (save.people || "Auto"), () => {
+    if (!useMouse) row2.push([() => "Players: " + (save.people || "Auto"), () => {
       save.people = (save.people + 1) % (MOST + 1);
     }], [() => "Hands: " + WAYS[save.way], () => {
       save.way = (save.way + 1) % 4;
     }]);
-    row.push([() => save.guest === false ? "Munch visits: off" : "Munch visits: on", () => {
+    row2.push([() => save.guest === false ? "Munch visits: off" : "Munch visits: on", () => {
       save.guest = save.guest === false;
     }]);
-    if (!useMouse) row.push([() => "Fix tracking", resetTracking]);
-    if ((save.log || []).length) row.push([() => "Report", report]);
+    if (!useMouse) row2.push([() => "Fix tracking", resetTracking]);
+    if ((save.log || []).length) row2.push([() => "Report", report]);
     const w = (all - 18) / 2;
-    row.forEach(([s, f], i) => tiles.push(tile(W / 2 + (i % 2 - 0.5) * (w + 18), 300 + Math.floor(i / 2) * 150, w, 130, () => {
+    row2.forEach(([s, f], i) => tiles.push(tile(W / 2 + (i % 2 - 0.5) * (w + 18), 300 + Math.floor(i / 2) * 150, w, 130, () => {
       f();
       keep();
     }, label(s, 48, w), { col: "#4a1f5c", stay: f !== report, slow: 1.8 })));
@@ -14708,8 +15120,8 @@ function addPlayer(f, quiet) {
   p.rawY = f.y;
   p.seen = now();
   p.at = now() - 60;
-  const spare = [0, 1, 2, 3, 4].find((i) => !players.some((q) => q.i === i));
-  p.i = spare;
+  const spare2 = [0, 1, 2, 3, 4].find((i) => !players.some((q) => q.i === i));
+  p.i = spare2;
   players.push(p);
   const had = players.map((q) => [q, outfit(q.i)]);
   players.sort((a, b) => a.vb.x - b.vb.x).forEach((q, i) => {
@@ -14899,7 +15311,11 @@ function start() {
   timeLeft = SECONDS;
   lost = false;
   lastCount = 99;
-  for (const p of players) p.mv = freshMoves();
+  for (const p of players) {
+    p.mv = freshMoves();
+    p.shownFor = void 0;
+    p.scoredAt = -9;
+  }
   music.start(game.id);
   game.begin();
   sfx.go();
@@ -15545,14 +15961,14 @@ function draw(T) {
   if (state === "play") {
     if (game.noScore) {
     } else if (!many()) {
-      text(players[0].score, 50, 75, 110, COLORS[players[0].i], "left");
-      if (two) text(players[1].score, W - 50, 75, 110, COLORS[players[1].i], "right");
+      text(tally3(players[0]), 50, 75, 110 * swell(players[0]), COLORS[players[0].i], "left");
+      if (two) text(tally3(players[1]), W - 50, 75, 110 * swell(players[1]), COLORS[players[1].i], "right");
     } else {
       const lead = Math.max(...players.map((p) => p.score));
       for (const p of players) {
         const x = scoreAt(p), up = lead > 0 && p.score === lead;
         if (away(p)) g.globalAlpha = 0.4;
-        text(p.score, x, 62, up ? 88 : 72, COLORS[p.i]);
+        text(tally3(p), x, 62, (up ? 88 : 72) * swell(p), COLORS[p.i]);
         if (up) star(x, 118, 13, "#ffd21f");
         g.globalAlpha = 1;
         if (away(p)) {
@@ -15562,7 +15978,7 @@ function draw(T) {
       }
     }
     const c = Math.max(0, Math.ceil(timeLeft));
-    if (!game.noScore) text(c, W / 2, 68, 84, c <= 10 ? "#ff7a85" : "#fff");
+    if (!game.noScore) text(c, W / 2, 68, 84 * (c <= 5 && c > 0 ? 1 + 0.4 * Math.max(0, 1 - (c - timeLeft) * 3) : 1), c <= 10 ? "#ff7a85" : "#fff");
     if (two && stateT < 4 && !game.big) tags();
     if (lost) {
       g.fillStyle = INK + "b0";
@@ -15616,6 +16032,18 @@ function draw(T) {
   wipe(T);
   if (showStats) text(`Tracking ${stats.fps.toFixed(0)} per second, ${stats.ms.toFixed(0)} ms, ${stats.mode}, delay ${stats.lag.toFixed(0)} ms, light ${light.toFixed(0)}`, 30, 975, 26, "#fff", "left");
 }
+const swell = (p) => {
+  var _a2;
+  return 1 + 0.34 * Math.max(0, 1 - (stateT - ((_a2 = p.scoredAt) != null ? _a2 : -9)) * 3.4);
+}, tally3 = (p) => {
+  if (p.shownFor !== p.score) {
+    if (p.shownFor !== void 0 && p.score > p.shownFor) p.scoredAt = stateT;
+    if (p.shownFor === void 0 || p.score < p.shown || !p.score) p.shown = p.score;
+    p.shownFor = p.score;
+  }
+  p.shown = p.shown < p.score ? Math.min(p.score, p.shown + Math.max(1, (p.score - p.shown) * 0.22)) : p.score;
+  return Math.round(p.shown);
+};
 const scoreAt = (p) => {
   const n = players.length, i = players.indexOf(p), l = Math.ceil(n / 2), gap = Math.min(190, (W / 2 - 130) / l);
   return i < l ? W / 2 - 150 - (l - 1 - i) * gap : W / 2 + 150 + (i - l) * gap;
@@ -15751,6 +16179,7 @@ function loop() {
     if (lost) meter.away += dt;
   }
   if (tracking && !useMouse) frameView(dt);
+  Sound.pan = null;
   glide(dt);
   if (!paused) update(dt);
   else useTiles(dt);
@@ -16171,6 +16600,7 @@ addEventListener("resize", () => resize());
   if (T - since > 1e3) {
     const fps = count / (T - since) * 1e3, change2 = (q) => {
       quality = q;
+      quality3D = q < 0.62 ? 0.5 : 1;
       slowFor = fineFor = 0;
       calmUntil = T + 2500;
       resize();

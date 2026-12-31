@@ -67,7 +67,7 @@ addEventListener('resize', () => resize());
 (function watch() {
   count++; const T = now();
   if (T - since > 1000) {
-    const fps = count / (T - since) * 1000, change = q => { quality = q; slowFor = fineFor = 0; calmUntil = T + 2500; resize(); try { localStorage.waveQuality = quality; } catch {} }; stats.draw = fps; count = 0; since = T;
+    const fps = count / (T - since) * 1000, change = q => { quality = q; quality3D = q < .62 ? .5 : 1; slowFor = fineFor = 0; calmUntil = T + 2500; resize(); try { localStorage.waveQuality = quality; } catch {} }; stats.draw = fps; count = 0; since = T;
     if (T > calmUntil && !document.hidden) { // ignore the stutter while things load
       slowFor = fps < 45 ? slowFor + 1 : 0; fineFor = fps > 56 ? fineFor + 1 : 0;
       if (slowFor >= 2 && quality > .42) { ceiling = quality * .97; change(Math.max(.42, quality * clamp(Math.sqrt(fps / 50), .6, .9))); }
