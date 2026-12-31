@@ -6976,7 +6976,7 @@ function cadence(o, s, th, t) {
   return o.rate || 0;
 }
 function sense(p, t, dt) {
-  var _a2, _b, _c, _d;
+  var _a2, _b, _c, _d, _e;
   const m = p.mv || (p.mv = freshMoves()), v = p.vb, J2 = p.joints, sw = v.sw;
   if (!J2 || !J2[11] || !J2[12]) return;
   const cx = (J2[11].x + J2[12].x) / 2, cy = (J2[11].y + J2[12].y) / 2;
@@ -7004,6 +7004,25 @@ function sense(p, t, dt) {
   m.mid = lerp((_c = m.mid) != null ? _c : cy, cy, Math.min(1, dt * 5));
   const bob = cadence((_d = m.step).b || (_d.b = {}), (cy - m.mid) / sw, 0.045, t);
   m.run = lerp(m.run, clamp(Math.max(knees / 3.2, swingA / 3.6, bob / 6.5), 0, 1), 0.15);
+  if (sure) {
+    const d = Math.hypot(l.x - r.x, l.y - r.y) / sw;
+    if (m.shut) {
+      m.nearest = Math.min(m.nearest, d);
+      if (d > m.nearest + 0.1) {
+        m.shut = false;
+        m.far = m.nearest = d;
+      }
+    } else if (d >= ((_e = m.far) != null ? _e : 0)) m.far = m.nearest = d;
+    else {
+      m.nearest = Math.min(m.nearest, d);
+      if (m.far - m.nearest > 0.3 && (d < 0.55 || d > m.nearest + 0.14 && m.nearest < 0.95)) {
+        m.claps = (m.claps || 0) + 1;
+        m.clapAt = now();
+        m.shut = d < 0.55;
+        m.far = m.nearest = d;
+      }
+    }
+  }
   const n = J2[0], mid = (l.x + r.x) / 2;
   m.near = sure && Math.hypot(l.x - r.x, l.y - r.y) < sw * 0.62;
   m.cross = sure && l.x > r.x + sw * 0.12 && [l, r].every((w) => w.y > cy - sw * 0.45 && w.y < cy + sw * 1.35);
@@ -7016,7 +7035,7 @@ function sense(p, t, dt) {
     m.spread = (r.x - l.x) / sw;
   }
   [l, r].forEach((w, i) => {
-    var _a3, _b2, _c2, _d2, _e;
+    var _a3, _b2, _c2, _d2, _e2;
     const a = m.arms[i], s = S2[i], q = [(w.x - s.x) / sw, (w.y - s.y) / sw, (((_b2 = (_a3 = w.rz) != null ? _a3 : w.z) != null ? _b2 : 0) - ((_d2 = (_c2 = s.rz) != null ? _c2 : s.z) != null ? _d2 : 0)) / sw * 0.7];
     if (armOff(i) || w.v < 0.15) {
       a.q = null;
@@ -7043,7 +7062,7 @@ function sense(p, t, dt) {
       a.armed = false;
       a.hit = now();
       const [vx, vy, vz] = a.v.map(Math.abs), low = q[1] + a.v[1] * 0.1 > 0.42;
-      if (state === "play" && !held()) (_e = game.punch) == null ? void 0 : _e.call(game, p, i, { low, up: vy > vx && vy > vz && a.v[1] < 0, side: vx > vy && vx > vz, power: clamp(speed / 9, 0.5, 1.5) });
+      if (state === "play" && !held()) (_e2 = game.punch) == null ? void 0 : _e2.call(game, p, i, { low, up: vy > vx && vy > vz && a.v[1] < 0, side: vx > vy && vx > vz, power: clamp(speed / 9, 0.5, 1.5) });
     } else if (!a.armed && (speed < 1.6 || out2 < -1) && now() - a.hit > 130) a.armed = true;
   });
 }
@@ -8221,6 +8240,7 @@ let SHAPES;
       p.turned = 0;
       p.angle = null;
       p.place = 0;
+      p.clapSeen = void 0;
       p.from = { ...reach(p) };
     }
     speak(c.say.replace("NOT", "not"));
@@ -8263,13 +8283,16 @@ let SHAPES;
   var next = next2, win = win2;
   const both2 = (p) => [joint(p, 15), joint(p, 16)], wr = (p) => both2(p).filter((_, i) => !armOff(i)), head = (p) => joint(p, 0), D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const up = (p, w, n) => w.y < n.y - reach(p).sw * 0.25, down = (p, w) => w.y > reach(p).y + reach(p).sw * 0.35;
+  const clapped = (p) => {
+    var _a2, _b;
+    const c = ((_a2 = p.mv) == null ? void 0 : _a2.claps) || 0, was = (_b = p.clapSeen) != null ? _b : c;
+    p.clapSeen = c;
+    return c > was;
+  };
   const hang = [[-0.75, 1.35], [0.75, 1.35]], beat = (t2) => Math.sin(t2 * 9);
   const LIST = [
     { say: "Hands up!", test: (p, b) => wr(p).every((w) => up(p, w, head(p))), demo: () => [[[-0.6, -1.55], [0.6, -1.55]]] },
-    { say: "Clap!", two: 1, reps: 1, on: (p) => {
-      const [l, r] = both2(p);
-      return D(l, r) < reach(p).sw * 0.55;
-    }, off: () => true, demo: (t2) => {
+    { say: "Clap!", two: 1, reps: 1, on: (p) => clapped(p), off: () => true, demo: (t2) => {
       const k = 0.12 + Math.abs(beat(t2 / 2)) * 0.9;
       return [[[-k, 0.25], [k, 0.25]]];
     } },
@@ -8308,7 +8331,7 @@ let SHAPES;
       const k = Math.abs(beat(t2 / 2));
       return [[[-0.7, -0.6 - k], [0.7, -0.6 - k]]];
     } },
-    { say: "Clap 4 times!", two: 1, reps: 4, on: (p) => D(...both2(p)) < reach(p).sw * 0.5, off: (p) => D(...both2(p)) > reach(p).sw * 0.74, demo: (t2) => {
+    { say: "Clap 4 times!", two: 1, reps: 4, on: (p) => clapped(p), off: () => true, demo: (t2) => {
       const k = 0.1 + Math.abs(beat(t2)) * 0.9;
       return [[[-k, 0.1], [k, 0.1]]];
     } },
@@ -10750,7 +10773,10 @@ let SHAPES;
   };
   const DO = {
     crack(p, j, dt) {
-      const m = p.mv || {}, h = busy(p), tap = oneHand() ? h && h.vy < -2.4 && h.y < 1.75 : m.near;
+      var _a2;
+      const m = p.mv || {}, h = busy(p), fresh3 = (m.claps || 0) !== ((_a2 = j.claps) != null ? _a2 : m.claps || 0), tap = oneHand() ? h && h.vy < -2.4 && h.y < 1.75 : fresh3;
+      j.claps = m.claps || 0;
+      if (!oneHand()) j.on = false;
       if (tap && !j.on) {
         j.on = true;
         j.n++;

@@ -2,11 +2,12 @@
 {
 const both = p => [joint(p, 15), joint(p, 16)], wr = p => both(p).filter((_, i) => !armOff(i)), head = p => joint(p, 0), D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const up = (p, w, n) => w.y < n.y - reach(p).sw * .25, down = (p, w) => w.y > reach(p).y + reach(p).sw * .35;
+const clapped = p => { const c = p.mv?.claps || 0, was = p.clapSeen ?? c; p.clapSeen = c; return c > was; };
 const hang = [[-.75, 1.35], [.75, 1.35]], beat = t => Math.sin(t * 9);
 // test() gets the player, their starting spot and seconds so far. demo() gives hand positions, then body shift
 const LIST = [
   { say: 'Hands up!', test: (p, b) => wr(p).every(w => up(p, w, head(p))), demo: () => [[[-.6, -1.55], [.6, -1.55]]] },
-  { say: 'Clap!', two: 1, reps: 1, on: p => { const [l, r] = both(p); return D(l, r) < reach(p).sw * .55; }, off: () => true, demo: t => { const k = .12 + Math.abs(beat(t / 2)) * .9; return [[[-k, .25], [k, .25]]]; } },
+  { say: 'Clap!', two: 1, reps: 1, on: p => clapped(p), off: () => true, demo: t => { const k = .12 + Math.abs(beat(t / 2)) * .9; return [[[-k, .25], [k, .25]]]; } },
   { say: 'Arms out wide!', test: p => { const c = reach(p); return both(p).every((w, i) => armOff(i) || (w.x - c.x) * (i ? 1 : -1) > c.sw * 1.25 && Math.abs(w.y - c.y) < c.sw * .65); }, demo: () => [[[-1.95, 0], [1.95, 0]]] },
   { say: 'Touch your head!', test: p => wr(p).every(w => D(w, head(p)) < reach(p).sw * .85 && w.y < reach(p).y - reach(p).sw * .3), demo: () => [[[-.42, -.95], [.42, -.95]]] },
   { say: 'Left hand up!', arm: 0, test: p => { const [l, r] = both(p); return up(p, l, head(p)) && (oneHand() || down(p, r)); }, demo: () => [[[-.6, -1.55], hang[1]]] },
@@ -25,7 +26,7 @@ const el = p => [joint(p, 13), joint(p, 14)], hips = p => [joint(p, 23), joint(p
 // reps: how many times to go back and forth. spin: how many turns
 LIST.push(
   { say: 'Raise the roof!', reps: 4, on: p => ws(p, w => w.y < reach(p).y - reach(p).sw * 1.15), off: p => ws(p, w => w.y > reach(p).y - reach(p).sw * .8), demo: t => { const k = Math.abs(beat(t / 2)); return [[[-.7, -.6 - k], [.7, -.6 - k]]]; } },
-  { say: 'Clap 4 times!', two: 1, reps: 4, on: p => D(...both(p)) < reach(p).sw * .5, off: p => D(...both(p)) > reach(p).sw * .74, demo: t => { const k = .1 + Math.abs(beat(t)) * .9; return [[[-k, .1], [k, .1]]]; } },
+  { say: 'Clap 4 times!', two: 1, reps: 4, on: p => clapped(p), off: () => true, demo: t => { const k = .1 + Math.abs(beat(t)) * .9; return [[[-k, .1], [k, .1]]]; } },
   { say: 'Run on the spot!', legs: 1, add: p => (p.mv?.run || 0) > .3 ? .75 : 0, demo: t => { const k = beat(t) * .5; return [[[-.7, .6 + k], [.7, .6 - k]], 0, -Math.abs(k) * .25]; } },
   { say: 'Star jumps! Two!', legs: 1, reps: 2, on: p => ws(p, w => up(p, w, head(p))), off: p => ws(p, w => down(p, w)), demo: t => { const k = Math.abs(beat(t / 2)); return [[[-.8 - Math.sin(k * 3) * .8, 1.3 - k * 2.8], [.8 + Math.sin(k * 3) * .8, 1.3 - k * 2.8]], 0, -Math.sin(k * 3) * .4]; } },
   { say: 'Swim!', two: 1, reps: 5, on: p => { const [l, q] = both(p); return l.y < q.y - reach(p).sw * .35; }, off: p => { const [l, q] = both(p); return q.y < l.y - reach(p).sw * .35; }, demo: t => { const k = beat(t); return [[[-.6 - Math.abs(k) * .4, -.4 + k * .9], [.6 + Math.abs(k) * .4, -.4 - k * .9]]]; } },
@@ -53,7 +54,7 @@ function next() {
   let c, tries = 0; do c = pick(LIST.filter(fits)); while (tries++ < 200 && (c === last || seen.includes(c) || (c.trap && (lvl() === 0 || round < 4 || Math.random() < .5)))); seen.push(c); if (seen.length > 14) seen.shift(); last = now_ = c; t = 0; round++; order = 0;
   twist = round % 5 === 0 && players.length > 1 && lead() ? 'steal' : round % 4 === 0 ? 'double' : ''; // every so often a round is worth more
   len = Math.max([2.6, 1.9, 1.5][lvl()], [4.6, 3.7, 3][lvl()] * (1 - round * .018) / pace()) + (c.still ? .3 : 0) + (c.reps > 2 || c.spin ? .9 : 0) - (c.trap ? .8 : 0);
-  for (const p of players) { p.done = p.out = false; p.fill = 0; p.flaps = 0; p.wing = 0; p.reps = 0; p.isOn = false; p.turned = 0; p.angle = null; p.place = 0; p.from = { ...reach(p) }; } speak(c.say.replace('NOT', 'not')); sfx.go();
+  for (const p of players) { p.done = p.out = false; p.fill = 0; p.flaps = 0; p.wing = 0; p.reps = 0; p.isOn = false; p.turned = 0; p.angle = null; p.place = 0; p.clapSeen = undefined; p.from = { ...reach(p) }; } speak(c.say.replace('NOT', 'not')); sfx.go();
 }
 function win(p) {
   p.done = true; mark(p, true); order++; const c0 = now_, race = players.length > 1 && !c0.still && !c0.trap; p.place = race ? order : 0; if (order === 1 && race) p.firsts++;

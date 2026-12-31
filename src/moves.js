@@ -17,6 +17,12 @@ function sense(p, t, dt) {
   // Running on the spot shows up in the knees, the arms and the bounce of the shoulders. Use whichever is clearest
   const knees = J[25].v > .5 && J[26].v > .5 ? cadence(m.step.k ||= {}, (J[25].y - J[26].y) / sw, .13, t) : 0, swingA = sure ? cadence(m.step.a ||= {}, (l.y - r.y) / sw, .22, t) : 0; m.mid = lerp(m.mid ?? cy, cy, Math.min(1, dt * 5));
   const bob = cadence(m.step.b ||= {}, (cy - m.mid) / sw, .045, t); m.run = lerp(m.run, clamp(Math.max(knees / 3.2, swingA / 3.6, bob / 6.5), 0, 1), .15);
+  if (sure) { // a clap is hands closing and then opening. Watching the whole motion catches quick ones that fall between two looks
+    const d = Math.hypot(l.x - r.x, l.y - r.y) / sw;
+    if (m.shut) { m.nearest = Math.min(m.nearest, d); if (d > m.nearest + .1) { m.shut = false; m.far = m.nearest = d; } } // closed: wait for them to open
+    else if (d >= (m.far ?? 0)) m.far = m.nearest = d; // opening
+    else { m.nearest = Math.min(m.nearest, d); if (m.far - m.nearest > .3 && (d < .55 || d > m.nearest + .14 && m.nearest < .95)) { m.claps = (m.claps || 0) + 1; m.clapAt = now(); m.shut = d < .55; m.far = m.nearest = d; } }
+  }
   const n = J[0], mid = (l.x + r.x) / 2; m.near = sure && Math.hypot(l.x - r.x, l.y - r.y) < sw * .62; m.cross = sure && l.x > r.x + sw * .12 && [l, r].every(w => w.y > cy - sw * .45 && w.y < cy + sw * 1.35);
   m.guard = sure && [l, r].every(w => w.y < cy + sw * .28 && w.y > n.y - sw * .75 && Math.abs(w.x - n.x) < sw * 1.05); m.handsUp = sure && l.y < n.y - sw * .3 && r.y < n.y - sw * .3;
   if (sure) { const wide = Math.max(sw * .8, r.x - l.x); m.bank = lerp(m.bank, clamp((r.y - l.y) / wide, -1.2, 1.2), .5); m.lift = lerp(m.lift, clamp((cy - (l.y + r.y) / 2) / sw, -1.6, 1.8), .5); m.spread = (r.x - l.x) / sw; }

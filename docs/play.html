@@ -873,6 +873,12 @@ function sense(p, t, dt) {
   // Running on the spot shows up in the knees, the arms and the bounce of the shoulders. Use whichever is clearest
   const knees = J[25].v > .5 && J[26].v > .5 ? cadence(m.step.k ||= {}, (J[25].y - J[26].y) / sw, .13, t) : 0, swingA = sure ? cadence(m.step.a ||= {}, (l.y - r.y) / sw, .22, t) : 0; m.mid = lerp(m.mid ?? cy, cy, Math.min(1, dt * 5));
   const bob = cadence(m.step.b ||= {}, (cy - m.mid) / sw, .045, t); m.run = lerp(m.run, clamp(Math.max(knees / 3.2, swingA / 3.6, bob / 6.5), 0, 1), .15);
+  if (sure) { // a clap is hands closing and then opening. Watching the whole motion catches quick ones that fall between two looks
+    const d = Math.hypot(l.x - r.x, l.y - r.y) / sw;
+    if (m.shut) { m.nearest = Math.min(m.nearest, d); if (d > m.nearest + .1) { m.shut = false; m.far = m.nearest = d; } } // closed: wait for them to open
+    else if (d >= (m.far ?? 0)) m.far = m.nearest = d; // opening
+    else { m.nearest = Math.min(m.nearest, d); if (m.far - m.nearest > .3 && (d < .55 || d > m.nearest + .14 && m.nearest < .95)) { m.claps = (m.claps || 0) + 1; m.clapAt = now(); m.shut = d < .55; m.far = m.nearest = d; } }
+  }
   const n = J[0], mid = (l.x + r.x) / 2; m.near = sure && Math.hypot(l.x - r.x, l.y - r.y) < sw * .62; m.cross = sure && l.x > r.x + sw * .12 && [l, r].every(w => w.y > cy - sw * .45 && w.y < cy + sw * 1.35);
   m.guard = sure && [l, r].every(w => w.y < cy + sw * .28 && w.y > n.y - sw * .75 && Math.abs(w.x - n.x) < sw * 1.05); m.handsUp = sure && l.y < n.y - sw * .3 && r.y < n.y - sw * .3;
   if (sure) { const wide = Math.max(sw * .8, r.x - l.x); m.bank = lerp(m.bank, clamp((r.y - l.y) / wide, -1.2, 1.2), .5); m.lift = lerp(m.lift, clamp((cy - (l.y + r.y) / 2) / sw, -1.6, 1.8), .5); m.spread = (r.x - l.x) / sw; }
@@ -1251,11 +1257,12 @@ GAMES.push({
 {
 const both = p => [joint(p, 15), joint(p, 16)], wr = p => both(p).filter((_, i) => !armOff(i)), head = p => joint(p, 0), D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const up = (p, w, n) => w.y < n.y - reach(p).sw * .25, down = (p, w) => w.y > reach(p).y + reach(p).sw * .35;
+const clapped = p => { const c = p.mv?.claps || 0, was = p.clapSeen ?? c; p.clapSeen = c; return c > was; };
 const hang = [[-.75, 1.35], [.75, 1.35]], beat = t => Math.sin(t * 9);
 // test() gets the player, their starting spot and seconds so far. demo() gives hand positions, then body shift
 const LIST = [
   { say: 'Hands up!', test: (p, b) => wr(p).every(w => up(p, w, head(p))), demo: () => [[[-.6, -1.55], [.6, -1.55]]] },
-  { say: 'Clap!', two: 1, reps: 1, on: p => { const [l, r] = both(p); return D(l, r) < reach(p).sw * .55; }, off: () => true, demo: t => { const k = .12 + Math.abs(beat(t / 2)) * .9; return [[[-k, .25], [k, .25]]]; } },
+  { say: 'Clap!', two: 1, reps: 1, on: p => clapped(p), off: () => true, demo: t => { const k = .12 + Math.abs(beat(t / 2)) * .9; return [[[-k, .25], [k, .25]]]; } },
   { say: 'Arms out wide!', test: p => { const c = reach(p); return both(p).every((w, i) => armOff(i) || (w.x - c.x) * (i ? 1 : -1) > c.sw * 1.25 && Math.abs(w.y - c.y) < c.sw * .65); }, demo: () => [[[-1.95, 0], [1.95, 0]]] },
   { say: 'Touch your head!', test: p => wr(p).every(w => D(w, head(p)) < reach(p).sw * .85 && w.y < reach(p).y - reach(p).sw * .3), demo: () => [[[-.42, -.95], [.42, -.95]]] },
   { say: 'Left hand up!', arm: 0, test: p => { const [l, r] = both(p); return up(p, l, head(p)) && (oneHand() || down(p, r)); }, demo: () => [[[-.6, -1.55], hang[1]]] },
@@ -1274,7 +1281,7 @@ const el = p => [joint(p, 13), joint(p, 14)], hips = p => [joint(p, 23), joint(p
 // reps: how many times to go back and forth. spin: how many turns
 LIST.push(
   { say: 'Raise the roof!', reps: 4, on: p => ws(p, w => w.y < reach(p).y - reach(p).sw * 1.15), off: p => ws(p, w => w.y > reach(p).y - reach(p).sw * .8), demo: t => { const k = Math.abs(beat(t / 2)); return [[[-.7, -.6 - k], [.7, -.6 - k]]]; } },
-  { say: 'Clap 4 times!', two: 1, reps: 4, on: p => D(...both(p)) < reach(p).sw * .5, off: p => D(...both(p)) > reach(p).sw * .74, demo: t => { const k = .1 + Math.abs(beat(t)) * .9; return [[[-k, .1], [k, .1]]]; } },
+  { say: 'Clap 4 times!', two: 1, reps: 4, on: p => clapped(p), off: () => true, demo: t => { const k = .1 + Math.abs(beat(t)) * .9; return [[[-k, .1], [k, .1]]]; } },
   { say: 'Run on the spot!', legs: 1, add: p => (p.mv?.run || 0) > .3 ? .75 : 0, demo: t => { const k = beat(t) * .5; return [[[-.7, .6 + k], [.7, .6 - k]], 0, -Math.abs(k) * .25]; } },
   { say: 'Star jumps! Two!', legs: 1, reps: 2, on: p => ws(p, w => up(p, w, head(p))), off: p => ws(p, w => down(p, w)), demo: t => { const k = Math.abs(beat(t / 2)); return [[[-.8 - Math.sin(k * 3) * .8, 1.3 - k * 2.8], [.8 + Math.sin(k * 3) * .8, 1.3 - k * 2.8]], 0, -Math.sin(k * 3) * .4]; } },
   { say: 'Swim!', two: 1, reps: 5, on: p => { const [l, q] = both(p); return l.y < q.y - reach(p).sw * .35; }, off: p => { const [l, q] = both(p); return q.y < l.y - reach(p).sw * .35; }, demo: t => { const k = beat(t); return [[[-.6 - Math.abs(k) * .4, -.4 + k * .9], [.6 + Math.abs(k) * .4, -.4 - k * .9]]]; } },
@@ -1302,7 +1309,7 @@ function next() {
   let c, tries = 0; do c = pick(LIST.filter(fits)); while (tries++ < 200 && (c === last || seen.includes(c) || (c.trap && (lvl() === 0 || round < 4 || Math.random() < .5)))); seen.push(c); if (seen.length > 14) seen.shift(); last = now_ = c; t = 0; round++; order = 0;
   twist = round % 5 === 0 && players.length > 1 && lead() ? 'steal' : round % 4 === 0 ? 'double' : ''; // every so often a round is worth more
   len = Math.max([2.6, 1.9, 1.5][lvl()], [4.6, 3.7, 3][lvl()] * (1 - round * .018) / pace()) + (c.still ? .3 : 0) + (c.reps > 2 || c.spin ? .9 : 0) - (c.trap ? .8 : 0);
-  for (const p of players) { p.done = p.out = false; p.fill = 0; p.flaps = 0; p.wing = 0; p.reps = 0; p.isOn = false; p.turned = 0; p.angle = null; p.place = 0; p.from = { ...reach(p) }; } speak(c.say.replace('NOT', 'not')); sfx.go();
+  for (const p of players) { p.done = p.out = false; p.fill = 0; p.flaps = 0; p.wing = 0; p.reps = 0; p.isOn = false; p.turned = 0; p.angle = null; p.place = 0; p.clapSeen = undefined; p.from = { ...reach(p) }; } speak(c.say.replace('NOT', 'not')); sfx.go();
 }
 function win(p) {
   p.done = true; mark(p, true); order++; const c0 = now_, race = players.length > 1 && !c0.still && !c0.trap; p.place = race ? order : 0; if (order === 1 && race) p.firsts++;
@@ -1883,7 +1890,7 @@ const newJob = p => { p.job = { fill: 0, n: 0, done: false, v: 0, x: 0, y: 0, on
 const tell2 = (p, s, col = '#ffe45c', size = 64) => { const a = World.at(px(p), .72, 1); pop(a.x, a.y, s, col, size * small2()); };
 function finishJob(p, extra = 0) { const j = p.job; if (j.done) return; j.done = true; j.fill = 1; order++; const n = players.length > 1 ? [5, 4, 3, 2, 2][order - 1] : t < len * .5 ? 5 : t < len * .75 ? 4 : 3; p.score += n + extra; p.made++; p.chain++; p.best = Math.max(p.best, p.chain); mark(p, true); order === 1 ? sfx.combo(3) : sfx.pass(); tell2(p, (players.length > 1 ? ['1st! +', '2nd +', '3rd +', 'Done! +', 'Done! +'][order - 1] : pick(['Perfect! +', 'Yes, chef! +', 'Delicious! +'])) + (n + extra), order === 1 ? '#ffe45c' : COLORS[p.i], 84); }
 const DO = {
-  crack(p, j, dt) { const m = p.mv || {}, h = busy(p), tap = oneHand() ? h && h.vy < -2.4 && h.y < 1.75 : m.near; if (tap && !j.on) { j.on = true; j.n++; j.pop = .5; sfx.slice(); splash(...scr(p, 0, 1.6), '#ffd21f', 9, .7); } else if (!tap && (oneHand() ? !h || h.vy > -.5 : m.spread > .74)) j.on = false; j.fill = j.n / 3; if (j.n >= 3) finishJob(p); },
+  crack(p, j, dt) { const m = p.mv || {}, h = busy(p), fresh3 = (m.claps || 0) !== (j.claps ?? (m.claps || 0)), tap = oneHand() ? h && h.vy < -2.4 && h.y < 1.75 : fresh3; j.claps = m.claps || 0; if (!oneHand()) j.on = false; if (tap && !j.on) { j.on = true; j.n++; j.pop = .5; sfx.slice(); splash(...scr(p, 0, 1.6), '#ffd21f', 9, .7); } else if (!tap && (oneHand() ? !h || h.vy > -.5 : m.spread > .74)) j.on = false; j.fill = j.n / 3; if (j.n >= 3) finishJob(p); },
   stir(p, j, dt) { const h = busy(p); if (!h) return; j.cx = lerp(j.cx, h.x, dt * 1.6); j.cy = lerp(j.cy, h.y, dt * 1.6); const rx = h.x - j.cx, ry = h.y - j.cy; if (Math.hypot(rx, ry) > .09) { const a = Math.atan2(ry, rx); if (j.ang !== null) { let d = a - j.ang; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; if (Math.abs(d) < 1.4) { j.turn += Math.abs(d); j.spin = (j.spin || 0) + d; } } j.ang = a; } j.fill = j.turn / (TAU * 5); if (Math.floor(j.turn / TAU) > j.n) { j.n++; tone(300 + j.n * 60, .12, 'sine', .25); } if (j.fill >= 1) finishJob(p); },
   chop(p, j, dt) { const b = [at(p, 0), at(p, 1)]; b.forEach((h, i) => { const q = 'c' + i; if (!h) return; if (!j[q] && h.vy < -1.7) { j[q] = true; j.n++; j.hit = .16; j.hand = i; sfx.slice(); splash(...scr(p, .5 - j.n * .11, 1.2), VEG[task()[1]][1], 5, .5); } else if (j[q] && h.vy > -.35) j[q] = false; }); j.fill = j.n / 9; if (j.n >= 9) finishJob(p); },
   shake(p, j, dt) { const h = busy(p); if (h) { const v = Math.hypot(h.vx, h.vy); if (v > 1.3) { j.fill += dt * clamp(v / 9, .12, .42); j.x = h.x; j.y = h.y; if (Math.random() < .8) j.bits.push({ x: h.x * .6 + rnd(-.3, .3), y: h.y, vy: 0, c: pick(task()[1] === 'Add the cheese' ? ['#ffe27a', '#ffd23f'] : task()[1] === 'Season it' ? ['#ffffff', '#3a3a3a', '#6fae4a'] : ['#ff5fa2', '#5cc8ff', '#ffe45c', '#7be04a']) }); } if (Math.sign(h.vy) !== j.side && Math.abs(h.vy) > 1) { j.side = Math.sign(h.vy); noise(.05, 5000, 3500, .25); } } for (const b of j.bits) { b.vy -= 7 * dt; b.y += b.vy * dt; } j.bits = j.bits.filter(b => b.y > TOP + .12); if (j.fill >= 1) finishJob(p); },
