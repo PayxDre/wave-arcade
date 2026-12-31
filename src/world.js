@@ -50,13 +50,14 @@ const World = {
     gl.uniformMatrix4fv(u.vp, false, this.vp); v3('low', hue(s.low)); v3('top', hue(s.top)); v3('eye', [c.x, c.y, c.z]); v3('sun', unit(s.sun)); v3('lit0', unit([s.sun[0], s.sun[1], Math.abs(s.sun[2]) * .7])); // light comes from behind the viewer, so nothing important is in shadow
     v3('glow', hue(s.glow)); gl.uniform2f(u.fog, ...this.fog); gl.uniform1f(u.time, now() / 1000 % 600);
     const order = []; for (const q of this.list) if (!!q.o.front === front && this.seen(q)) order.push(q); order.sort((a, b) => this.rank(a) - this.rank(b) || (a.o.a !== undefined || a.o.add ? this.away(b) - this.away(a) : a.mesh < b.mesh ? -1 : a.mesh > b.mesh ? 1 : 0)); let was = null, wasLite = false, soft = false; const m = new Float32Array(16);
-    if (!front) { gl.depthMask(false); this.one('dome', { x: c.x, y: c.y, z: c.z, o: { s: 200, mode: 1 } }, m); was = 'dome'; gl.depthMask(true); }
+    // The sky goes in after everything solid, so it is only worked out where it can be seen
+    let sky = front; const dome = () => { sky = true; gl.depthMask(false); this.one('dome', { x: c.x, y: c.y, z: c.z, o: { s: 200, mode: 1 } }, m); was = 'dome'; wasLite = false; gl.depthMask(true); };
     for (const q of order) {
-      const see = q.o.a !== undefined || q.o.add; if (see !== soft) { soft = see; if (see) { gl.enable(gl.BLEND); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); } }
+      const see = q.o.a !== undefined || q.o.add; if (see && !sky) dome(); if (see !== soft) { soft = see; if (see) { gl.enable(gl.BLEND); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); } }
       if (see) gl.blendFuncSeparate(gl.SRC_ALPHA, q.o.add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
       this.one(q.mesh, q, m, q.mesh === was && q.lite === wasLite); was = q.mesh; wasLite = q.lite;
     }
-    gl.disable(gl.BLEND); gl.depthMask(true); gl.enableVertexAttribArray(this.P.mw); gl.enableVertexAttribArray(this.P.uv); gl.useProgram(this.P.pr);
+    if (!sky) dome(); gl.disable(gl.BLEND); gl.depthMask(true); gl.enableVertexAttribArray(this.P.mw); gl.enableVertexAttribArray(this.P.uv); gl.useProgram(this.P.pr);
   },
   // Skips anything outside the picture, and picks the simpler shape for anything small on screen
   seen(q) {

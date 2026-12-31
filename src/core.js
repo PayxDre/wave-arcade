@@ -6,7 +6,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a
 const MOST = 5, COLORS = ['#ffd21f', '#35e0ff', '#ff6fae', '#7be04a', '#ff8f2e'], NAMES = ['Yellow', 'Blue', 'Pink', 'Green', 'Orange'], LEVELS = ['Easy', 'Normal', 'Hard', 'Auto', 'Little kids'], WAYS = ['Standing', 'Sitting', 'Left hand', 'Right hand'], INK = '#260a2e';
 
 // ---- Saved settings and best scores ----
-let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], hats: [0, 0, 0, 0, 0], tempo: 2, help: [0, 0, 0, 0, 0], names: ['', '', '', '', ''], folk: {}, bonus: 0, daily: '', picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
+let save = { level: 3, way: 0, skill: {}, people: 0, looks: [], hats: [0, 0, 0, 0, 0], tempo: 2, fit: 0, dry: 0, help: [0, 0, 0, 0, 0], names: ['', '', '', '', ''], folk: {}, bonus: 0, daily: '', picked: 0, days: {}, music: true, sound: true, best: {}, stars: {} };
 try { save = { ...save, ...JSON.parse(localStorage.waveArcade || '{}') }; } catch {}
 if (!save.picked || save.looks.length < MOST) save.looks = [3, 4, 6, 11, 14]; // Kitty, Dino, Bunny, Puppy and Fox until people choose for themselves
 const keep = () => { try { localStorage.waveArcade = JSON.stringify(save); } catch {} };
@@ -95,6 +95,17 @@ const SONGS = { // chords are semitones above the root; melody has one entry per
   play: { bpm: 88, root: 50, chords: [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], tune: '7...4...9...7...5...9...b...7...', soft: 1 },
   memory: { bpm: 70, root: 45, chords: [[0, 4, 7], [5, 9, 12], [2, 5, 9], [7, 11, 14]], tune: '................................', soft: 1 },
   sky: { bpm: 100, root: 50, chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], tune: '4...7...c.b.7...9...c...e.c.9...', soft: 0 },
+  sweat: { bpm: 128, root: 45, chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], tune: '0.c.a.7.8.c.a.8.3.7.a.7.a.e.c.a.' },
+  reps: { bpm: 140, root: 43, chords: [[0, 3, 7], [10, 14, 17], [8, 12, 15], [7, 11, 14]], tune: 'c.c.a.c.a.7.a...8.8.7.5.7.b.e.b.' },
+  flow: { bpm: 62, root: 48, chords: [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], tune: 'c...7...9.......5...9...b.......', soft: 1 },
+  sips: { bpm: 106, root: 46, chords: [[0, 4, 7], [9, 12, 16], [2, 5, 9], [7, 11, 14]], tune: '7.9.c.9.7...4...5.9.c.9.b...7...' },
+  tray: { bpm: 116, root: 41, chords: [[0, 4, 7], [5, 9, 12], [2, 5, 9], [7, 11, 14]], tune: '0.4.7.9.a.9.7.4.5.9.c.9.7.5.2.b.' },
+  pong: { bpm: 122, root: 45, chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], tune: 'c.7.9.7.c.e.c.9.5.9.c.9.7.b.e.b.' },
+  flip: { bpm: 134, root: 43, chords: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]], tune: '7.7.9.7.5.4.5.7.c.c.9.7.b.9.7.b.' },
+  kings: { bpm: 104, root: 41, chords: [[0, 3, 7], [5, 8, 12], [8, 12, 15], [7, 11, 14]], tune: 'c...8.7.5.3...5.8.c.f.c.b...7...' },
+  danceoff: { bpm: 118, root: 45, chords: [[0, 3, 7], [10, 14, 17], [5, 8, 12], [8, 12, 15]], tune: '0.3.7.a.7.3.a.7.5.8.c.8.3.8.c.f.' },
+  limbo: { bpm: 112, root: 48, chords: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], tune: '7.c.e.c.9.5.9.c.b.7.b.e.c.7.4.7.' },
+  walk: { bpm: 96, root: 40, chords: [[0, 4, 7], [9, 13, 16], [2, 5, 9], [7, 11, 14]], tune: '7..6.7..9..7.4..5..4.5..b..9.7..' },
   bowl: { bpm: 110, root: 48, chords: [[0, 4, 7], [0, 4, 7], [5, 9, 12], [7, 11, 14]], tune: '0.4.7.9.a.9.7.4.5.9.c.9.7.b.e.b.' },
   quick: { bpm: 134, root: 52, chords: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [7, 11, 14]], tune: '7.7.9.7.c.b.9.7.4.4.5.4.2.5.b.7.' },
   mirror: { bpm: 92, root: 53, chords: [[0, 4, 7], [4, 7, 11], [9, 12, 16], [5, 9, 12]], tune: '7...b...c...b...9...7...5.7.9...', soft: 1 },

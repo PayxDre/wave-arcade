@@ -1,11 +1,11 @@
 // ---- Names. Write one in the air, a letter at a time, and it stays with that player and their character ----
 const nice = s => s ? s[0] + s.slice(1).toLowerCase() : '', nameOf = p => nice(save.names[p.i]) || NAMES[p.i];
 // Everything a person chose, so it can move with them when people swap places
-const CHOICES = ['looks', 'hats', 'help', 'names'], outfit = i => CHOICES.map(k => save[k][i]), putOn = (i, o) => CHOICES.forEach((k, n) => { save[k][i] = o[n]; });
-function remember(p) { const n = save.names[p.i]; if (n) save.folk[n] = { ...save.folk[n], look: save.looks[p.i], hat: save.hats[p.i], help: save.help[p.i], at: Date.now() }; const all = Object.keys(save.folk); if (all.length > 24) delete save.folk[all.sort((a, b) => save.folk[a].at - save.folk[b].at)[0]]; keep(); }
+const CHOICES = ['looks', 'club', 'hats', 'help', 'names'], outfit = i => CHOICES.map(k => save[k][i]), putOn = (i, o) => CHOICES.forEach((k, n) => { save[k][i] = o[n]; });
+function remember(p) { const n = save.names[p.i]; if (n) save.folk[n] = { ...save.folk[n], look: save.looks[p.i], club: save.club[p.i], hat: save.hats[p.i], help: save.help[p.i], at: Date.now() }; const all = Object.keys(save.folk); if (all.length > 24) delete save.folk[all.sort((a, b) => save.folk[a].at - save.folk[b].at)[0]]; keep(); }
 function setName(p, n) {
   n = n.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 12); save.names.forEach((q, i) => { if (q === n && i !== p.i) save.names[i] = ''; }); save.names[p.i] = n; const old = save.folk[n];
-  if (n && old) { const other = players.find(q => q !== p && save.looks[q.i] === old.look); if (other) save.looks[other.i] = save.looks[p.i]; save.looks[p.i] = old.look; save.hats[p.i] = old.hat || 0; save.help[p.i] = old.help || 0; speak('Welcome back, ' + nice(n) + '!'); say2('Welcome back, ' + nice(n) + '!'); } else if (n) { speak('Hi ' + nice(n) + '!'); say2('Hi ' + nice(n) + '!'); }
+  if (n && old) { const other = players.find(q => q !== p && save.looks[q.i] === old.look); if (other) save.looks[other.i] = save.looks[p.i]; save.looks[p.i] = old.look; if (LOOKS[old.club]?.club) { const twin = players.find(q => q !== p && save.club[q.i] === old.club); if (twin) save.club[twin.i] = save.club[p.i]; save.club[p.i] = old.club; } save.hats[p.i] = old.hat || 0; save.help[p.i] = old.help || 0; speak('Welcome back, ' + nice(n) + '!'); say2('Welcome back, ' + nice(n) + '!'); } else if (n) { speak('Hi ' + nice(n) + '!'); say2('Hi ' + nice(n) + '!'); }
   remember(p);
 }
 save.names = ['', '', '', '', '']; // someone else may be playing today, so ask again; known names are one touch away

@@ -62,7 +62,7 @@ scenery = (t, bg) => {
 // (declared early because the background needs it)
 let quality = 1, ceiling = 1, slowFor = 0, fineFor = 0, count = 0, since = now(), calmUntil = now() + 3500; try { quality = clamp(+localStorage.waveQuality || .7, .4, 1); } catch { quality = .7; } // start light, sharpen once the TV proves fast enough
 const fullResize = resize;
-resize = () => { fullResize(); dpr = Math.min(devicePixelRatio || 1, 1.5) * quality; canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr; };
+resize = () => { fullResize(); const full = Math.min(devicePixelRatio || 1, 1.5), flat = Math.max(.72, quality); dpr = full * flat; P3.sharp = quality / flat; /* words and buttons stay crisp; only the 3D gets softer on a slow TV */ canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr; };
 addEventListener('resize', () => resize());
 (function watch() {
   count++; const T = now();
@@ -81,4 +81,4 @@ addEventListener('resize', () => resize());
 resize();
 
 P3.load(() => fetch(PEOPLE_URL).then(r => r.arrayBuffer())).catch(e => console.warn('Flat players instead', e));
-drawPeople = T => { const coached = coaching(); if (!coached && state !== 'hub' && state !== 'over' && state !== 'report' && state !== 'pick' && state !== 'write' && !gathering() && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); };
+drawPeople = T => { const cover = World.on ? 'hidden' : 'visible'; if (back.style.visibility !== cover) back.style.visibility = cover; const coached = coaching(); if (!coached && state !== 'hub' && state !== 'over' && state !== 'report' && state !== 'pick' && state !== 'write' && !gathering() && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); };
