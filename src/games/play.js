@@ -33,6 +33,6 @@ GAMES.push({
   draw(T) { for (const p of players) { const q = poseOf(p); if (q) drawBody(q, lookOf(p), COLORS[p.i], T); } TOYS2[k].draw(T); fit(TOYS2[k].name, 60, 78, '#fff', W / 2, W * .5); if (since < 6) fit(TOYS2[k].say, 930, 52, '#ffe45c'); },
   summary: () => tried.size + ' of ' + TOYS2.length + ' things tried',
   icon(x, y, s, T) { g.save(); g.translate(x, y); g.scale(s, s); circle(0, 0, 92, '#241a5c'); circle(-46, 24, 17, '#ffd21f'); circle(46, 24, 17, '#35e0ff'); g.strokeStyle = '#bff4ff'; g.lineWidth = 8; g.lineCap = g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i <= 6; i++) g.lineTo(-46 + i * 15.3, 24 + (i % 6 ? Math.sin(i * 7 + Math.floor(T / 90)) * 17 : 0)); g.stroke(); circle(-20, -36 + Math.abs(Math.sin(T / 300)) * 14, 18, '#ff6fae'); circle(26, -30 + Math.abs(Math.cos(T / 340)) * 14, 14, '#7be04a'); ring(0, 0, 92, '#fff', 8); g.restore(); },
-  peek: () => ({ k, name: TOYS2[k].name, n: bits ? bits.length : 0, S }), open: i => open(i), count: TOYS2.length,
+  stopLong: 2.6, peek: () => ({ k, name: TOYS2[k].name, n: bits ? bits.length : 0, S }), open: i => open(i), count: TOYS2.length,
 });
 }

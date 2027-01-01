@@ -9,3 +9,4 @@ juice-storm*.html
 node_modules/
 *.mp4
 publish.sh
+!server/winres/icon.png

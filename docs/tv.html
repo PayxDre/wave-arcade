@@ -14030,6 +14030,7 @@ let SHAPES;
       ring(0, 0, 92, "#fff", 8);
       g.restore();
     },
+    stopLong: 2.6,
     peek: () => ({ k, name: TOYS2[k].name, n: bits ? bits.length : 0, S: S2 }),
     open: (i) => open2(i),
     count: TOYS2.length
@@ -16147,6 +16148,8 @@ function counted(p, id) {
       ring(0, 0, 92, "#fff", 8);
       g.restore();
     },
+    meant: () => (kind === "likely" || kind === "duel") && (phase === "ask" || phase === "go" || phase === "result" && t > 3.5),
+    // hands up is an answer here, not a stop sign
     drop() {
     },
     peek: () => ({ kind, phase, t, round, losers: losers.map((p) => p.i), duel: duel && duel.say }),
@@ -16770,6 +16773,7 @@ const partyGame = { ...adultGame, needsBody: true, noScore: true }, badge = (x, 
         }
       });
     },
+    meant: () => phase === "go" || phase === "end" && t > 2.4,
     drop() {
     },
     peek: () => ({ card: card2.r, phase, t, kings, losers: losers.map((p) => p.i), mates: players.map((p) => p.mate) }),
@@ -16928,6 +16932,7 @@ const plainAt = (s, x, y, size2, col) => {
     },
     drop() {
     },
+    stopLong: 2.6,
     peek: () => ({ phase, t, step: step2, shots, lead: lead && lead.i, count: count2 })
   });
 }

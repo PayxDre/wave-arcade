@@ -20,9 +20,7 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -361,6 +359,7 @@ func main() {
 	tv.HandleFunc("/tv", tvSocket)
 	ph.HandleFunc("/", only("/", page("phone.html")))
 	ph.HandleFunc("/play", page("play.html"))
+	ph.HandleFunc("/art.bin", page("art.bin"))
 	ph.HandleFunc("/phone", phoneSocket)
 	ph.HandleFunc("/pose", posePost)
 	go func() { // notice when a phone using plain requests goes quiet
@@ -378,14 +377,7 @@ func main() {
 	fmt.Printf("\n  On the TV's web browser, open:   http://%s:%d\n  On the phone, open:              https://%s:%d\n\n  Keep this window open while you play. Close it to stop.\n\n", ip, tvP, ip, phP)
 	if len(os.Args) < 2 || os.Args[1] != "--no-browser" {
 		u := fmt.Sprintf("http://localhost:%d/setup", tvP)
-		switch runtime.GOOS {
-		case "windows":
-			exec.Command("rundll32", "url.dll,FileProtocolHandler", u).Start()
-		case "darwin":
-			exec.Command("open", u).Start()
-		default:
-			exec.Command("xdg-open", u).Start()
-		}
+		openPage(u)
 	}
 	s := &http.Server{Handler: ph, ReadHeaderTimeout: 10 * time.Second, ErrorLog: quiet, TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{"http/1.1"}}}
 	if err := s.ServeTLS(phL, "", ""); err != nil {

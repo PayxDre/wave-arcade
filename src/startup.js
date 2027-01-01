@@ -3,7 +3,7 @@ const say = t => { $('msg').textContent = t; };
 Object.assign(Tracker, { want: () => wantNow(), more: () => wantMore(), active: () => tracking, onPose: m => { light = Tracker.light; onPoses(m); }, onProgress: k => { if ($('go').disabled && k < 1) say('Getting ready: ' + Math.round(k * 100) + '%'); } });
 if (self.ASSETS) Tracker.load().catch(() => {});
 const unpack = id => new Response(new Blob([Uint8Array.from(atob($(id).textContent.trim()), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-Art.load(async () => self.ASSETS ? Tracker.keep(ASSETS.ART[0]) : unpack('d-ART')).catch(e => console.warn('No posters', e));
+Art.load(async () => self.ASSETS ? Tracker.keep(ASSETS.ART[0]) : $('d-ART').textContent.trim() ? unpack('d-ART') : fetch('/art.bin').then(r => r.arrayBuffer())).catch(e => console.warn('No posters', e));
 P3.load(async () => self.ASSETS ? Tracker.keep(ASSETS.PEOPLE[0]) : new Response(new Blob([Uint8Array.from(atob($('d-PEOPLE').textContent.trim()), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).catch(e => console.warn('Flat players instead', e));
 const restartTracking = () => { if (Tracker.up) Tracker.boot(Tracker.where).catch(e => Tracker.failed(e)); }; self.restartTracking = restartTracking;
 async function openCamera(id) {

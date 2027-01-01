@@ -47,7 +47,7 @@ QR=(V/'node_modules/qrcode-generator/dist/qrcode.js').read_text()
 SRV="<li>Scan the code with your phone's camera.</li><li>If a privacy warning appears, choose Advanced or Show Details, then continue. It is your own computer.</li><li>Tap <b>Be the TV's camera</b> and stand the phone sideways under the TV.</li>"
 GAME_TV=GAME_TV.replace(SCULPT_AT,__import__('json').dumps(old(SCULPT)).replace('</','<\\/')) # translated for old TV browsers too
 fill('tv.html',QRLIB=QR,TV=old(poly+GAME_TV.replace('/*LINK*/',"const PEOPLE_URL = '/people.bin', ART_URL = '/art.bin';\n"+L('tv-ws.js'))),STEPS=SRV)
-(R/'server/web/art.bin.gz').write_bytes(gzip.compress(ART,1,mtime=0)); (R/'server/web/people.bin.gz').write_bytes(gzip.compress((R/'src/people.bin').read_bytes(),9,mtime=0)); (R/'server/web/play.html.gz').write_bytes(gzip.compress(o.read_bytes(),9,mtime=0))
+(R/'server/web/art.bin.gz').write_bytes(gzip.compress(ART,1,mtime=0)); (R/'server/web/people.bin.gz').write_bytes(gzip.compress((R/'src/people.bin').read_bytes(),9,mtime=0)); (R/'server/web/play.html.gz').write_bytes(gzip.compress(h.replace('id="d-ART">'+b(ARTF),'id="d-ART">').replace("connect-src blob: data:","connect-src 'self' blob: data:").encode(),6,mtime=0)) # the program serves the pictures separately, so this page opens sooner
 
 # ---- Website: static files for any free host ----
 import hashlib,shutil,re
