@@ -55,7 +55,7 @@ scenery = (t, bg) => {
   // In menus the tiles are painted here too, except one that is being chosen
   const menu = state === 'over' && !paused && uiT > .3, hot = i => tiles[i].in || tiles[i].hold > 0 || focus === i || state === 'over'; let sign = '';
   tiles.forEach((q, i) => { q.still = menu && !hot(i); if (q.still) sign += i + ','; });
-  const key = [bg, sceneFor(), game && game.id, innerWidth, innerHeight, quality, state, sign, sign && [menuKey(), tiles.map(t => t.off), dayDone(), starTotal(), save.level, save.people, save.way, (save.log || []).length > 0, JSON.stringify(save.stars)]].join(); if (key === backKey) return; backKey = key;
+  const key = [bg, sceneFor(), !!Art.place(sceneFor()), game && game.id, innerWidth, innerHeight, quality, state, sign, sign && [menuKey(), tiles.map(t => t.off), dayDone(), starTotal(), save.level, save.people, save.way, (save.log || []).length > 0, JSON.stringify(save.stars)]].join(); if (key === backKey) return; backKey = key;
   const k = sign ? dpr : clamp(dpr, .5, 1); back.width = innerWidth * k; back.height = innerHeight * k; const main = g; g = back.getContext('2d'); g.setTransform(S * k, 0, 0, S * k, 0, 0); liveScenery(4, bg); if (sign) drawTiles(now(), q => q.still); g = main;
 };
 // If the TV struggles, draw at a lower resolution instead of stuttering

@@ -36,7 +36,7 @@ GAMES.push({
       if (!o.at) continue; const [x, y] = o.at, col = LANE[o.s];
       if (o.done) { const k = (stateT - o.t) * 3.5; if (k < 1) { g.globalAlpha = 1 - k; if (o.good) ring(x, y, 78 + k * 90, col, 16 * (1 - k) + 2); else circle(x, y, 70 * (1 - k * .5), '#5a4a78'); g.globalAlpha = 1; } continue; }
       const k = clamp((o.beat - B) / AHEAD, 0, 1); g.globalAlpha = clamp((1 - k) * 4, 0, 1);
-      circle(x, y, 78, INK + 'aa'); circle(x, y, 66 * (1 - k * .55), col); ring(x, y, 78, '#fff', 8); ring(x, y, 78 + k * 170, players.length > 1 ? COLORS[o.p.i] : col, 10); g.globalAlpha = 1;
+      circle(x, y, 78, INK + 'aa'); circle(x, y, 66 * (1 - k * .55), col); shine(x, y, 66 * (1 - k * .55)); ring(x, y, 78, '#fff', 8); ring(x, y, 78 + k * 170, players.length > 1 ? COLORS[o.p.i] : col, 10); g.globalAlpha = 1;
     }
     for (const p of players) if (p.chain >= 10) { text('x' + Math.min(3, 1 + Math.floor(p.chain / 10)), many() ? scoreAt(p) : p === players[0] ? 50 : W - 50, many() ? 150 : 175, (many() ? 44 : 66) + pulse * 12, COLORS[p.i], many() ? 'center' : p === players[0] ? 'left' : 'right'); }
   },

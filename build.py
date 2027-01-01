@@ -11,6 +11,8 @@ def art():
     L={};D=b'';ids=sorted(f.name[:-7] for f in (R/'src/art').glob('*-bg.jpg'))
     for i in ids:
         a=(R/f'src/art/{i}-card.webp').read_bytes(); c=(R/f'src/art/{i}-bg.jpg').read_bytes(); L[i]=[len(D),len(a),len(D)+len(a),len(c)]; D+=a+c
+    for k,d,x in (('tex','src/tex','png'),('set','src/sets','jpg'),('prop','src/props','webp')):
+        for f in sorted((R/d).glob('*.'+x)): b=f.read_bytes(); L[f'{k}/{f.stem}']=[len(D),len(b)]; D+=b
     h=json.dumps(L).encode(); return struct.pack('<I',len(h))+h+D
 ART=art(); (R/'dist').mkdir(exist_ok=True); ARTF=R/'dist/art.bin'; ARTF.write_bytes(ART)
 TRACK=(R/'src/track.js').read_text()

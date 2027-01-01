@@ -163,7 +163,7 @@ function wipe(T) { const k = (T - wipeAt) / 380; if (k >= 1 || k < 0) return; g.
 function scenery(t, [a, b]) { // backdrop when there is no camera picture
   if (artUp()) return;
   const place = sceneFor(); if (place) { // painted once, then reused until the place or the screen size changes
-    const t = g.getTransform ? g.getTransform().a : 1, key = [place, place === 'show' && game.id, Math.round(W), t.toFixed(3)].join(); if (scenePic.key !== key) { const c = scenePic.c ||= document.createElement('canvas'), main = g; c.width = Math.ceil(W * t); c.height = Math.ceil(1000 * t); g = c.getContext('2d'); g.setTransform(t, 0, 0, t, 0, 0); try { SCENES[place](); } finally { g = main; } scenePic.key = key; scenePic.made = (scenePic.made || 0) + 1; }
+    const t = g.getTransform ? g.getTransform().a : 1, photo = Art.place(place), key = [place, place === 'show' && game.id, Math.round(W), t.toFixed(3), !!photo].join(); if (scenePic.key !== key) { const c = scenePic.c ||= document.createElement('canvas'), main = g; c.width = Math.ceil(W * t); c.height = Math.ceil(1000 * t); g = c.getContext('2d'); g.setTransform(t, 0, 0, t, 0, 0); try { if (photo) { const k = Math.max(W / photo.width, 1000 / photo.height), w = photo.width * k, h = photo.height * k; g.imageSmoothingQuality = 'high'; g.drawImage(photo, (W - w) / 2, (1000 - h) * .6, w, h); } else SCENES[place](); } finally { g = main; } scenePic.key = key; scenePic.made = (scenePic.made || 0) + 1; }
     g.drawImage(scenePic.c, 0, 0, W, 1000); return;
   }
   g.fillStyle = a; g.fillRect(0, 0, W, H); g.save(); g.translate(W / 2, H * .5); g.rotate(t * .03); g.fillStyle = b;

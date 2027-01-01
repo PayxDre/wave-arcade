@@ -4,37 +4,50 @@ let quality3D = 1; // below 1 on a TV that is struggling
 const World = {
   ready: false, on: false, list: [], mesh: {}, cam: { x: 0, y: 1.6, z: 0, yaw: 0, pitch: 0, roll: 0, fov: 58 }, sky: { top: '#3aa0ff', low: '#cfefff', sun: [.4, .5, -.75], glow: '#fff2c0' }, fog: [40, 110], sent: 0,
   init(P) {
-    const gl = this.gl = P.gl, sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }, pr = this.pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 p; attribute vec4 nb, cb; uniform mat4 vp, m; uniform vec3 s; varying vec3 n, c, w;
-      void main() { vec4 q = m * vec4(p / 8000. * s, 1.); vec3 z = (nb.xyz - step(.502, nb.xyz) * (256. / 255.)) * (255. / 127.); n = mat3(m[0].xyz, m[1].xyz, m[2].xyz) * (z / s); c = cb.rgb; w = q.xyz; gl_Position = vp * q; }`));
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `#ifdef GL_FRAGMENT_PRECISION_HIGH
+    const gl = this.gl = P.gl, sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+    // One small program for each kind of surface, so the graphics chip never wades through work meant for another
+    const vs = (MODE, KIND) => `#define MODE ${MODE}.
+      #define KIND ${KIND}.
+      attribute vec3 p; attribute vec4 nb, cb; uniform mat4 vp, m; uniform vec3 s; uniform vec4 tx; uniform vec2 slip; varying vec3 n, c, w, op, on;
+      void main() { vec4 q = m * vec4(p / 8000. * s, 1.); vec3 z = (nb.xyz - step(.502, nb.xyz) * (256. / 255.)) * (255. / 127.); n = mat3(m[0].xyz, m[1].xyz, m[2].xyz) * (z / s); c = cb.rgb; w = q.xyz; on = z / s; op = (p / 8000. * s + vec3(0., 0., slip.x)) * tx.x; gl_Position = vp * q; }`, fs = (MODE, KIND) => `#define MODE ${MODE}.
+      #define KIND ${KIND}.
+      #ifdef GL_FRAGMENT_PRECISION_HIGH
       precision highp float;
       #else
       precision mediump float;
       #endif
-      varying vec3 n, c, w; uniform vec4 tint, o; uniform vec3 low, top, eye, sun, lit0, glow, alt; uniform vec2 fog; uniform float time;
+      varying vec3 n, c, w, op, on; uniform sampler2D skin; uniform mat3 rot; uniform vec4 tx; uniform vec2 slip; uniform vec4 tint, o; uniform vec3 low, top, eye, sun, lit0, glow, alt; uniform vec2 fog; uniform float time;
       void main() { vec3 d = w - eye; float far = length(d); d /= far;
-        if (o.y > 7.5) { gl_FragColor = vec4(.05, .02, .10, tint.a * smoothstep(0., 1., c.r)); return; } // a soft round shadow
-        if (o.y > .5 && o.y < 1.5) { vec3 a = mix(low, top, smoothstep(-.02, .6, d.y)); float k = max(dot(d, sun), 0.); gl_FragColor = vec4(a + glow * (pow(k, 350.) * .9 + pow(k, 9.) * .28), 1.); return; }
+        if (MODE > 7.5) { gl_FragColor = vec4(.05, .02, .10, tint.a * smoothstep(0., 1., c.r)); return; } // a soft round shadow
+        if (MODE > .5 && MODE < 1.5) { vec3 a = mix(low, top, smoothstep(-.02, .6, d.y)); float k = max(dot(d, sun), 0.); gl_FragColor = vec4(a + glow * (pow(k, 350.) * .9 + pow(k, 9.) * .28), 1.); return; }
         vec3 base = c * tint.rgb;
-        if (o.y > 3.5 && o.y < 4.5) { // water: crossing ripples, the sky's reflection, and sunlight dancing on top
+        if (MODE > 3.5 && MODE < 4.5) { // water: crossing ripples, the sky's reflection, and sunlight dancing on top
           vec2 q = vec2(w.x, w.z + o.z); float near = 1. - smoothstep(12., 120., far), a = sin(q.x * .52 + time * 1.1 + sin(q.y * .33 + time * .6) * 1.7), b = sin(q.y * .74 - time * 1.3 + sin(q.x * .41) * 1.9), e = sin((q.x + q.y) * 1.9 + time * 2.1 + a * 2.);
           vec3 N = normalize(vec3((a + e * .4) * .10 * near, 1., (b + e * .4) * .10 * near)); float fr = pow(1. - max(dot(-d, N), 0.), 4.), sp = pow(max(dot(reflect(d, N), sun), 0.), 70.); base *= .93 + .10 * a * b * near; vec3 lit = mix(base, mix(low, top, .25), clamp(fr * .8, 0., .8)); lit += glow * sp * 1.3 + vec3(.5) * smoothstep(.86, 1., a * b) * near * .5; gl_FragColor = vec4(mix(lit, low, smoothstep(fog.x, fog.y, far)), 1.); return; }
-        if (o.y > 4.5 && o.y < 5.5) { vec2 q = vec2(w.x, w.z + o.z); float k = 1. - smoothstep(fog.x * .3, fog.y * .7, far), a = sin(q.x * 1.7 + sin(q.y * 2.3) * 1.3) * sin(q.y * 1.9 + sin(q.x * 2.9)), b = sin(q.x * 6.1 + sin(q.y * 5.3) * 2.) * sin(q.y * 6.7 + a), t = smoothstep(.42, .58, abs(fract(q.y / o.w) - .5) * 2.); base = mix(base, c * alt, t * .6 * k); base *= 1. + (a * .07 + b * .05) * k; } // grass and earth: soft patches instead of hard bands
-        else if (o.y > 5.5 && o.y < 6.5) { float id = floor(w.x / o.w), v = fract(sin(id * 12.99) * 43758.5), e = abs(fract(w.x / o.w) - .5); base *= .90 + .16 * v + .03 * sin(w.z * 9. + v * 40. + sin(w.x * 31.) * 1.5); base *= 1. - .35 * smoothstep(.45, .5, e) * (1. - smoothstep(6., 22., far)); vec3 R2 = reflect(d, vec3(0., 1., 0.)); float fr = pow(1. - max(-d.y, 0.), 3.); base += mix(low, vec3(1.), .35) * fr * .55 + glow * (pow(max(1. - abs(fract(w.x * .5 + R2.x) - .5) * 5., 0.), 2.)) * .05; } // polished boards
-        else if (o.y > 6.5 && o.y < 7.5) { vec3 u = normalize(n) * o.w; float a = sin(u.x * 5. + sin(u.y * 7. + 1.) * 1.4) + sin(u.z * 6. + sin(u.x * 8.) * 1.2) + sin(u.y * 9. + u.z * 4.) * .6, e = sin(u.x * 11. + sin(u.z * 9.) * 2. + time * .03) * sin(u.y * 13. + sin(u.x * 7.) * 2.); base = mix(base, c * alt, smoothstep(.35, .55, a)); base = mix(base, vec3(.95), smoothstep(.45, .8, e) * .75); } // a planet with land and cloud
-        else if (o.y > 1.5) { float t = step(.5, fract((w.z + o.z) / o.w)); if (o.y > 2.5) t = abs(t - step(.5, fract(w.x / o.w))); base = mix(base, c * alt, t * (1. - smoothstep(fog.x * .5, fog.y * .8, far))); }
-        vec3 N = normalize(n); float k = clamp((dot(N, lit0) + .35) / 1.35, 0., 1.), rim = pow(1. - abs(dot(N, d)), 3.);
-        vec3 lit = base * (mix(vec3(.36, .36, .46), vec3(.55, .57, .62), N.y * .5 + .5) + vec3(.72, .67, .58) * k) + rim * .16 * low; lit = mix(lit, base, o.x);
-        gl_FragColor = vec4(mix(lit, low, smoothstep(fog.x, fog.y, far)), tint.a); }`));
-    ['p', 'nb', 'cb'].forEach(x => gl.bindAttribLocation(pr, P[x], x)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    this.P = P; this.u = {}; for (const x of ['vp', 'm', 's', 'tint', 'o', 'low', 'top', 'eye', 'sun', 'lit0', 'glow', 'alt', 'fog', 'time']) this.u[x] = gl.getUniformLocation(pr, x);
+        if (MODE > 4.5 && MODE < 5.5) { vec2 q = vec2(w.x, w.z + o.z); float k = 1. - smoothstep(fog.x * .3, fog.y * .7, far), a = sin(q.x * 1.7 + sin(q.y * 2.3) * 1.3) * sin(q.y * 1.9 + sin(q.x * 2.9)), b = sin(q.x * 6.1 + sin(q.y * 5.3) * 2.) * sin(q.y * 6.7 + a), t = smoothstep(.42, .58, abs(fract(q.y / o.w) - .5) * 2.); base = mix(base, c * alt, t * .6 * k); base *= 1. + (a * .07 + b * .05) * k; } // grass and earth: soft patches instead of hard bands
+        else if (MODE > 5.5 && MODE < 6.5) { float id = floor(w.x / o.w), v = fract(sin(id * 12.99) * 43758.5), e = abs(fract(w.x / o.w) - .5); base *= .90 + .16 * v + .03 * sin(w.z * 9. + v * 40. + sin(w.x * 31.) * 1.5); base *= 1. - .35 * smoothstep(.45, .5, e) * (1. - smoothstep(6., 22., far)); vec3 R2 = reflect(d, vec3(0., 1., 0.)); float fr = pow(1. - max(-d.y, 0.), 3.); base += mix(low, vec3(1.), .35) * fr * .55 + glow * (pow(max(1. - abs(fract(w.x * .5 + R2.x) - .5) * 5., 0.), 2.)) * .05; } // polished boards
+        else if (MODE > 6.5 && MODE < 7.5) { vec3 u = normalize(n) * o.w; float a = sin(u.x * 5. + sin(u.y * 7. + 1.) * 1.4) + sin(u.z * 6. + sin(u.x * 8.) * 1.2) + sin(u.y * 9. + u.z * 4.) * .6, e = sin(u.x * 11. + sin(u.z * 9.) * 2. + time * .03) * sin(u.y * 13. + sin(u.x * 7.) * 2.); base = mix(base, c * alt, smoothstep(.35, .55, a)); base = mix(base, vec3(.95), smoothstep(.45, .8, e) * .75); } // a planet with land and cloud
+        else if (MODE > 1.5) { float t = step(.5, fract((w.z + o.z) / o.w)); if (MODE > 2.5) t = abs(t - step(.5, fract(w.x / o.w))); base = mix(base, c * alt, t * (1. - smoothstep(fog.x * .5, fog.y * .8, far))); }
+        vec3 N = normalize(n); float gl = 0.;
+        if (KIND > .5) { vec3 b = abs(normalize(on)), t, g; // the surface itself: its marks, and its bumps leaning toward or away from the light
+          if (KIND < 1.5) { vec2 q; if (b.y > .6) q = op.xz; else if (b.x > .6) q = op.zy; else q = op.xy; if (slip.y > .5) q = q.yx; t = texture2D(skin, q, -.7).rgb; vec2 e = t.yz * 2. - 1.; if (slip.y > .5) e = e.yx; if (b.y > .6) g = vec3(e.x, 0., e.y); else if (b.x > .6) g = vec3(0., e.y, e.x); else g = vec3(e, 0.); }
+          else { b *= b; b *= b; b /= b.x + b.y + b.z; vec3 x = texture2D(skin, op.zy).rgb, y = texture2D(skin, op.xz).rgb, z = texture2D(skin, op.xy).rgb; t = x * b.x + y * b.y + z * b.z; x = x * 2. - 1.; y = y * 2. - 1.; z = z * 2. - 1.; g = vec3(0., x.z, x.y) * b.x + vec3(y.y, 0., y.z) * b.y + vec3(z.yz, 0.) * b.z; }
+          base *= t.r * 2.; N = normalize(N - rot * g * tx.y); gl = tx.z; }
+        float k = clamp((dot(N, lit0) + .35) / 1.35, 0., 1.), rim = pow(1. - abs(dot(N, d)), 3.);
+        vec3 lit = base * (mix(vec3(.36, .36, .46), vec3(.55, .57, .62), N.y * .5 + .5) + vec3(.72, .67, .58) * k) + rim * .16 * low; if (gl > 0.) lit += pow(max(dot(N, normalize(lit0 - d)), 0.), 28.) * gl; lit = mix(lit, base, o.x);
+        gl_FragColor = vec4(mix(lit, low, smoothstep(fog.x, fog.y, far)), tint.a); }`;
+    this.P = P; this.progs = {}; this.make = (mode, kind) => { const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs(mode, kind))); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs(mode, kind))); ['p', 'nb', 'cb'].forEach(x => gl.bindAttribLocation(pr, P[x], x)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr)); const u = {}; for (const x of ['vp', 'm', 's', 'tint', 'o', 'low', 'top', 'eye', 'sun', 'lit0', 'glow', 'alt', 'fog', 'time', 'tx', 'slip', 'skin', 'rot']) u[x] = gl.getUniformLocation(pr, x); return this.progs[mode + '-' + kind] = { pr, u, seen: 0 }; };
+    for (const q of ['0-0', '0-1', '0-2', '1-0', '2-0', '3-0', '3-1', '4-0', '5-0', '5-1', '6-0', '6-1', '7-2', '8-0']) this.make(...q.split('-').map(Number));
     const put = (kind, d) => { const x = gl.createBuffer(); gl.bindBuffer(kind, x); gl.bufferData(kind, d, gl.STATIC_DRAW); return x; }, upload = q => ({ vb: put(gl.ARRAY_BUFFER, q.v), ib: put(gl.ELEMENT_ARRAY_BUFFER, q.i), n: q.i.length });
     // Every shape is a little darker toward its foot and lighter on top, as if lit from above
     const lit2 = (k, q) => { if (['dome', 'blob', 'plate', 'stars', 'globe', 'thin', 'hoop', 'wing', 'bird'].includes(k)) return q; const v = new DataView(q.v), n = q.v.byteLength; let lo = 1e9, hi = -1e9; for (let o = 2; o < n; o += 20) { const y = v.getInt16(o, true); lo = Math.min(lo, y); hi = Math.max(hi, y); } for (let o = 0; o < n; o += 20) { const t = (v.getInt16(o + 2, true) - lo) / Math.max(1, hi - lo), m = .7 + .36 * t; for (let i = 12; i < 15; i++) v.setUint8(o + i, Math.min(255, v.getUint8(o + i) * m)); } return q; };
     for (const [k, f] of Object.entries(SOLIDS)) { const q = lit2(k, solid(f)), v = new DataView(q.v); let far = 0; for (let o = 0; o < q.v.byteLength; o += 20) far = Math.max(far, Math.hypot(v.getInt16(o, true), v.getInt16(o + 2, true), v.getInt16(o + 4, true))); this.mesh[k] = upload(q); this.mesh[k].r = far / 8000; if (/^(crowd|cheer|fans)/.test(k)) this.mesh[k].unit = .62; if (q.i.length > 240 && k !== 'dome' && k !== 'stars') this.mesh[k].lite = upload(lit2(k, solid(f, k === 'pin' ? .62 : .45))); } // a simpler twin of each shape, for when it is far away
-    this.ready = true;
+    this.skins = {}; for (const k in this.pics) this.texture(k, this.pics[k]); this.ready = true; // also puts them back if the graphics chip was reset
   },
+  // What things are made of: how many metres one picture covers, how deep the bumps are, and how shiny it is
+  STUFF: { grass: [1.6, .8, 0], leaf: [1.3, 1, .04], dirt: [2.2, .9, 0], sand: [2, .7, 0], wood: [1.1, .5, .10], planks: [2.4, .8, .10], bark: [.9, 1, 0], brick: [1.9, .95, 0], stone: [2.2, 1, .05], rock: [2.4, 1, .05], plaster: [1.6, .5, 0], cloth: [.55, .6, 0], carpet: [1.1, .7, 0], metal: [1, .4, .35], tiles: [1.6, .8, .30], court: [1.8, .55, 0], scales: [.8, .9, .1], leather: [.6, .7, .16], ice: [3, .6, .3] },
+  MADE: { cactus: 'leather', column: 'rock', tower: 'brick', storm: 'rock', munch: 'carpet', pat: 'plaster', shaker: 'metal', knife: 'metal', stove: 'metal', pan: 'metal', jug: 'metal', orb: 'leather', roller: 'metal', coil: 'metal', biscuit: 'dirt', rod: 'plaster', chef: 'cloth', drone: 'metal', brute: 'metal', boss: 'metal', whale: 'leather', wing: 'cloth', tree: 'leaf', palm: 'bark', fern: 'leaf', pine: 'leaf', bush: 'leaf', rock: 'rock', peak: 'rock', isle: 'grass', log: 'bark', gate: 'wood', post: 'metal', box: 'plaster', glove: 'leather', racket: '', boat: 'wood' },
+  skins: {}, pics: {}, texture(name, im) { const gl = this.gl, x = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + 5); gl.bindTexture(gl.TEXTURE_2D, x); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST); this.skins[name] = x; this.pics[name] = im; this.worn = null; const u = { fur: 2, cloth: 3, scales: 4 }[name]; if (u) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, x); gl.activeTexture(gl.TEXTURE0 + 5); } }, // the characters keep these three at hand
   // o: s size (number or [x, y, z]), rx ry rz turns, col tint, a see-through, glow 0 to 1, front (drawn over the players), add (light), nofog
   put(mesh, x, y, z, o = {}) { if ((mesh === 'crowd' || mesh === 'fans') && Math.sin(stateT * 3.1 + x * 1.7 + z * .9) > .1) mesh = mesh === 'crowd' ? 'cheer' : 'fans2'; if (/^(crowd|cheer|fans)/.test(mesh) && o.glow === undefined) o.glow = .3; this.list.push({ mesh, x, y, z, o }); },
   shadow(x, z, r, y = .03) { this.put('blob', x, y, z, { s: [r * 1.55, 1, r * 1.55], a: .62, mode: 8 }); },
@@ -49,9 +62,7 @@ const World = {
   // The spot in the world seen at a screen position, a given distance ahead
   from(sx, sy, far) { const c = this.cam, k = this.f * H / 2 / far, a = (sx - W / 2) / k, b = (H / 2 - sy) / k, q = i => a * this.R[i] + b * this.U[i] - far * this.B[i]; return [c.x + q(0), c.y + q(1), c.z + q(2)]; },
   draw(front) {
-    const gl = this.gl, u = this.u, c = this.cam, s = this.sky, v3 = (k, a) => gl.uniform3f(u[k], a[0], a[1], a[2]), hue = this.hue; gl.useProgram(this.pr); gl.disableVertexAttribArray(this.P.mw); gl.disableVertexAttribArray(this.P.uv);
-    gl.uniformMatrix4fv(u.vp, false, this.vp); v3('low', hue(s.low)); v3('top', hue(s.top)); v3('eye', [c.x, c.y, c.z]); v3('sun', unit(s.sun)); v3('lit0', unit([s.sun[0], s.sun[1], Math.abs(s.sun[2]) * .7])); // light comes from behind the viewer, so nothing important is in shadow
-    v3('glow', hue(s.glow)); gl.uniform2f(u.fog, ...this.fog); gl.uniform1f(u.time, now() / 1000 % 600);
+    const gl = this.gl, c = this.cam; this.pass = (this.pass || 0) + 1; this.cur = null; this.worn = null; gl.disableVertexAttribArray(this.P.mw); gl.disableVertexAttribArray(this.P.uv);
     const order = []; for (const q of this.list) if (!!q.o.front === front && this.seen(q)) { q.far = Math.min(6, Math.floor(Math.sqrt(this.away(q)) / 5)); order.push(q); } gl.enable(gl.CULL_FACE); // near things first, so whatever they cover is skipped
     order.sort((a, b) => this.rank(a) - this.rank(b) || (a.o.a !== undefined || a.o.add ? this.away(b) - this.away(a) : a.far - b.far || (a.mesh < b.mesh ? -1 : a.mesh > b.mesh ? 1 : 0))); let was = null, wasLite = false, soft = false; const m = new Float32Array(16);
     // The sky goes in after everything solid, so it is only worked out where it can be seen
@@ -63,6 +74,11 @@ const World = {
     }
     if (!sky) dome(); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true); gl.enableVertexAttribArray(this.P.mw); gl.enableVertexAttribArray(this.P.uv); gl.useProgram(this.P.pr);
   },
+  use(mode, kind) {
+    const gl = this.gl, q = this.progs[mode + '-' + kind] || this.make(mode, kind); if (this.cur === q) return q.u; this.cur = q; gl.useProgram(q.pr); if (q.seen === this.pass) return q.u; q.seen = this.pass;
+    const u = q.u, c = this.cam, s = this.sky, hue = this.hue, v3 = (k, a) => { if (u[k]) gl.uniform3f(u[k], a[0], a[1], a[2]); }; gl.uniformMatrix4fv(u.vp, false, this.vp); v3('low', hue(s.low)); v3('top', hue(s.top)); v3('eye', [c.x, c.y, c.z]); v3('sun', unit(s.sun)); v3('lit0', unit([s.sun[0], s.sun[1], Math.abs(s.sun[2]) * .7])); // light comes from behind the viewer, so nothing important is in shadow
+    v3('glow', hue(s.glow)); gl.uniform2f(u.fog, ...this.fog); gl.uniform1f(u.time, now() / 1000 % 600); gl.uniform1i(u.skin, 5); return u;
+  },
   // Skips anything outside the picture, and picks the simpler shape for anything small on screen
   seen(q) {
     const M = this.mesh[q.mesh], s = q.o.s ?? 1, R = this.R, U = this.U, B = this.B, c = this.cam, x = q.x - c.x, y = q.y - c.y, z = q.z - c.z, rad = M.r * (typeof s === 'number' ? Math.abs(s) : Math.max(Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[2]))), w = -(B[0] * x + B[1] * y + B[2] * z); if (w < -rad) return false;
@@ -72,12 +88,14 @@ const World = {
   rank: q => q.o.a !== undefined || q.o.add ? 1 : 0, away(q) { const c = this.cam; return (q.x - c.x) ** 2 + (q.y - c.y) ** 2 + (q.z - c.z) ** 2; },
   hues: {}, hue(h) { return Array.isArray(h) ? h : World.hues[h] ||= rgb(h); },
   one(name, { x, y, z, o, lite }, m, same) {
-    const gl = this.gl, u = this.u, q = lite ? this.mesh[name].lite : this.mesh[name], s = o.s ?? 1, cx = Math.cos(o.rx || 0), sx = Math.sin(o.rx || 0), cy = Math.cos(o.ry || 0), sy = Math.sin(o.ry || 0), cz = Math.cos(o.rz || 0), sz = Math.sin(o.rz || 0);
+    const gl = this.gl, made = o.tex ?? this.MADE[name], k = made && this.skins[made] && !(o.glow > .6) && o.a === undefined && !o.add && ![1, 4, 8].includes(o.mode) && !lite && !(quality3D < 1 && name !== 'box') ? made : '', u = this.use(o.mode || 0, k ? name === 'box' ? 1 : 2 : 0), q = lite ? this.mesh[name].lite : this.mesh[name], s = o.s ?? 1, cx = Math.cos(o.rx || 0), sx = Math.sin(o.rx || 0), cy = Math.cos(o.ry || 0), sy = Math.sin(o.ry || 0), cz = Math.cos(o.rz || 0), sz = Math.sin(o.rz || 0);
     if (!same) { gl.bindBuffer(gl.ARRAY_BUFFER, q.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.ib); gl.vertexAttribPointer(this.P.p, 3, gl.SHORT, false, 20, 0); gl.vertexAttribPointer(this.P.nb, 4, gl.UNSIGNED_BYTE, true, 20, 8); gl.vertexAttribPointer(this.P.cb, 4, gl.UNSIGNED_BYTE, true, 20, 12); }
     // turn about z, then x, then y
     m[0] = cy * cz + sy * sx * sz; m[1] = cx * sz; m[2] = -sy * cz + cy * sx * sz; m[4] = -cy * sz + sy * sx * cz; m[5] = cx * cz; m[6] = sy * sz + cy * sx * cz; m[8] = sy * cx; m[9] = -sx; m[10] = cy * cx; m[12] = x; m[13] = y; m[14] = z; m[15] = 1;
     gl.uniformMatrix4fv(u.m, false, m); if (Array.isArray(s)) gl.uniform3f(u.s, s[0], s[1], s[2]); else gl.uniform3f(u.s, s, s, s);
-    const c = o.col ? this.hue(o.col) : [1, 1, 1]; gl.uniform4f(u.tint, c[0], c[1], c[2], o.a ?? 1); gl.uniform4f(u.o, o.glow || 0, o.mode || 0, o.slide || 0, o.every || 1); if (o.alt) gl.uniform3f(u.alt, ...this.hue(o.alt)); gl.drawElements(gl.TRIANGLES, q.n, gl.UNSIGNED_SHORT, 0);
+    const c = o.col ? this.hue(o.col) : [1, 1, 1]; gl.uniform4f(u.tint, c[0], c[1], c[2], o.a ?? 1); 
+    if (k) { const [size, bump, shine] = this.STUFF[k], z = size * (o.grain || 1); if (this.worn !== k) { this.worn = k; gl.activeTexture(gl.TEXTURE0 + 5); gl.bindTexture(gl.TEXTURE_2D, this.skins[k]); } gl.uniform4f(u.tx, 1 / z, bump * (o.bump ?? 1), o.shine ?? shine, 1); gl.uniform2f(u.slip, (o.slide || 0) % z, o.turn ? 1 : 0); gl.uniformMatrix3fv(u.rot, false, [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]]); }
+    gl.uniform4f(u.o, o.glow || 0, o.mode || 0, o.slide || 0, o.every || 1); if (o.alt) gl.uniform3f(u.alt, ...this.hue(o.alt)); gl.drawElements(gl.TRIANGLES, q.n, gl.UNSIGNED_SHORT, 0);
   },
 };
 // Repeatable "random" number for a whole number, so scenery stays put

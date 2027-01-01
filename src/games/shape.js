@@ -18,8 +18,8 @@ function figure(x, arms, sw, w) { // traces the person shape, centred between th
 }
 function paintWall(arms, col) { // sw is 100 in this picture; 640 x 560, shoulders at 320,240
   const c = document.createElement('canvas'), q = 1.6; c.width = 640 * q; c.height = 560 * q; const x = c.getContext('2d'); x.scale(q, q);
-  x.fillStyle = col; x.beginPath(); x.roundRect(6, 6, 628, 548, 30); x.fill(); x.strokeStyle = '#0000001f'; x.lineWidth = 5; x.beginPath();
-  for (let r = 0; r < 8; r++) { x.moveTo(6, r * 70 + 6); x.lineTo(634, r * 70 + 6); for (let i = 0; i < 6; i++) { const bx = i * 128 + (r % 2) * 64; x.moveTo(bx, r * 70 + 6); x.lineTo(bx, r * 70 + 76); } } x.stroke();
+  x.fillStyle = col; x.beginPath(); x.roundRect(6, 6, 628, 548, 30); x.fill(); if (World.pics.brick) { x.save(); x.clip(); grain(x, 'brick', 6, 6, 628, 548, 1.09, .8); x.restore(); } else { x.strokeStyle = '#0000001f'; x.lineWidth = 5; x.beginPath();
+  for (let r = 0; r < 8; r++) { x.moveTo(6, r * 70 + 6); x.lineTo(634, r * 70 + 6); for (let i = 0; i < 6; i++) { const bx = i * 128 + (r % 2) * 64; x.moveTo(bx, r * 70 + 6); x.lineTo(bx, r * 70 + 76); } } x.stroke(); }
   x.strokeStyle = '#fff'; x.lineWidth = 9; x.beginPath(); x.roundRect(6, 6, 628, 548, 30); x.stroke();
   x.save(); x.beginPath(); x.roundRect(10, 10, 620, 540, 26); x.clip(); x.translate(320, 240); x.strokeStyle = x.fillStyle = '#fff'; figure(x, arms, 100, 66); x.globalCompositeOperation = 'destination-out'; figure(x, arms, 100, 52); x.restore(); return c;
 }

@@ -1,11 +1,18 @@
 // ---- The home screen: shelves of game posters. Point at one and it lifts, its neighbors make room, and the whole room becomes that game ----
 const Art = {
-  url: {}, img: {}, ready: false, layer: [], top: 0, now: undefined, token: 0,
+  url: {}, img: {}, sets: {}, skinned: false, ready: false, layer: [], top: 0, now: undefined, token: 0,
   async load(get) {
     const buf = await get(), n = new DataView(buf).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), blob = (o, l, type) => URL.createObjectURL(new Blob([new Uint8Array(buf, 4 + n + o, l)], { type }));
+    // Surfaces for the 3D worlds go to the graphics chip one at a time, so nothing stutters
+    const skins = Object.keys(list).filter(k => k.startsWith('tex/')), sets = Object.keys(list).filter(k => k.startsWith('set/')); for (const k of sets) { this.sets[k.slice(4)] = blob(...list[k], 'image/jpeg'); delete list[k]; }
+    // Photographed fruit, balls and cups take the place of the drawn ones. Each is twice as fine as the game needs
+    for (const k of Object.keys(list).filter(k => k.startsWith('prop/'))) { const im = new Image(), src = blob(...list[k], 'image/webp'), name = k.slice(5); delete list[k]; im.onload = () => { const c = document.createElement('canvas'); c.width = Math.round(im.width * .75); c.height = Math.round(im.height * .75); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); c.half = im.width / 4; SPR[name] = c; URL.revokeObjectURL(src); }; im.src = src; }
+    (async () => { const jobs = skins.map(k => [k, blob(...list[k], 'image/png')]); for (const k of skins) delete list[k]; for (const [k, src] of jobs) { const im = new Image(); await new Promise(ok => { im.onload = im.onerror = ok; im.src = src; }); URL.revokeObjectURL(src); while (!World.ready) await new Promise(ok => setTimeout(ok, 100)); if (im.width) World.texture(k.slice(4), im); await new Promise(ok => setTimeout(ok, 16)); } this.skinned = true; })();
     await Promise.all(Object.entries(list).map(([id, [a, al, b, bl]]) => { const im = this.img[id] = new Image(); im.src = blob(a, al, 'image/webp'); this.url[id] = blob(b, bl, 'image/jpeg'); return new Promise(ok => { im.onload = ok; im.onerror = ok; }); }));
     const css = 'position:fixed;left:0;top:0;width:100%;height:100%;opacity:0;transition:opacity .55s ease,transform 7s ease-out;transform:scale(1.09);background-size:cover;background-position:center;pointer-events:none;will-change:opacity,transform', before = document.getElementById('people'); for (let i = 0; i < 2; i++) { const d = document.createElement('div'); d.style.cssText = css; d.setAttribute('aria-hidden', 'true'); before.parentNode.insertBefore(d, before); this.layer.push(d); } this.ready = true;
   },
+  // The photographed set for a place, once it has arrived; until then the painted one is shown
+  shots: {}, place(id) { const src = this.sets[id]; if (!src) return null; let im = this.shots[id]; if (!im) { for (const k in this.shots) if (Object.keys(this.shots).length > 3) delete this.shots[k]; im = this.shots[id] = new Image(); im.onload = () => { im.ok = true; }; im.src = src; } return im.ok ? im : null; },
   // Fades to a game's world (an id), a plain color ('#…'), or nothing
   show(id, low) {
     const key = id === null ? null : id + (low || ''); if (!this.ready || key === this.now) return; this.now = key; const t = ++this.token, a = this.layer[this.top], b = this.layer[1 - this.top]; if (id === null) { a.style.opacity = 0; return; }

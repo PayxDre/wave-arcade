@@ -4,6 +4,7 @@ let balls, wait, net, n;
 const rule = () => [{ fly: 2.1, gap: 1.9, far: [.9, 1.35], big: 1.25 }, { fly: 1.6, gap: 1.35, far: [1.1, 1.75], big: 1 }, { fly: 1.2, gap: 1, far: [1.2, 1.95], big: .9 }][lvl()];
 const home = p => [clamp(reach(p).x, 200, W - 200), 175];
 function ball(x, y, r, a, gold) {
+  const pic = SPR[gold ? 'ballGold' : 'ball']; if (pic) { g.save(); g.translate(x, y); g.rotate(a); stamp(pic, r / 100); g.restore(); return; }
   circle(x, y, r, gold ? '#ffd21f' : '#fff'); g.save(); g.beginPath(); g.arc(x, y, r, 0, TAU); g.clip(); g.translate(x, y); g.rotate(a);
   const patch = (px, py, q) => { g.beginPath(); for (let i = 0; i < 5; i++) g.lineTo(px + Math.cos(i * TAU / 5) * q, py + Math.sin(i * TAU / 5) * q); g.closePath(); g.fill(); };
   g.fillStyle = g.strokeStyle = gold ? '#b36b00' : '#20222e'; g.lineWidth = r * .07; patch(0, 0, r * .36);
@@ -47,7 +48,7 @@ GAMES.push({
     g.strokeStyle = '#ffffff' + (net > .1 ? '66' : '2e'); g.lineWidth = 3; g.beginPath(); const w = Math.sin(T / 30) * net * 12;
     for (let x = 30; x < W; x += 64) { g.moveTo(x, 130); g.lineTo(x + w, 1000); } for (let y = 130; y < 1000; y += 64) { g.moveTo(24, y); g.lineTo(W - 24, y + w); } g.stroke();
     g.strokeStyle = '#fff'; g.lineWidth = 24; g.lineJoin = 'round'; g.beginPath(); g.moveTo(18, 1010); g.lineTo(18, 142); g.lineTo(W - 18, 142); g.lineTo(W - 18, 1010); g.stroke();
-    for (const p of players) { const [x, y] = home(p), k = clamp(1 - (stateT - p.kickT) * 4, 0, 1); g.save(); g.translate(x, y); g.fillStyle = INK; g.fillRect(-62, 14, 124, 26); circle(0, 0, 50 + k * 14, '#e33b3b'); circle(0, 8, 32 + k * 10, INK); circle(-17, -32, 9, '#fff'); circle(17, -32, 9, '#fff'); circle(-17, -31, 4, INK); circle(17, -31, 4, INK); g.restore(); }
+    for (const p of players) { const [x, y] = home(p), k = clamp(1 - (stateT - p.kickT) * 4, 0, 1); g.save(); g.translate(x, y); if (SPR.kicker) { stamp(SPR.kicker, .56 + k * .12); g.restore(); continue; } g.fillStyle = INK; g.fillRect(-62, 14, 124, 26); circle(0, 0, 50 + k * 14, '#e33b3b'); circle(0, 8, 32 + k * 10, INK); circle(-17, -32, 9, '#fff'); circle(17, -32, 9, '#fff'); circle(-17, -31, 4, INK); circle(17, -31, 4, INK); g.restore(); }
     for (const b of balls) {
       if (b.out) { ball(b.x, b.y, b.r, b.a, b.gold); continue; }
       const k = clamp(b.t / b.fly, 0, 1), col = b.gold ? '#ffd21f' : COLORS[b.p.i];

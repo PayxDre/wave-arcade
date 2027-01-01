@@ -2,10 +2,10 @@
 {
 const LANE = 1.75, HALF = 1.25;
 const ZONES = [
-  { name: 'Jungle', top: '#2f9bea', low: '#c9f2d6', land: '#4fa85a', land2: '#459a50', path: '#c99a5b', path2: '#bd8d4f', set: ['palm', 'tree', 'fern', 'tree', 'palm', 'rock'], sun: '#fff2c0' },
-  { name: 'Desert ruins', top: '#4a9be0', low: '#ffe2ad', land: '#eac07a', land2: '#e2b56c', path: '#d8a565', path2: '#cb9756', set: ['cactus', 'column', 'rock', 'cactus', 'column', 'column'], sun: '#ffd27a' },
-  { name: 'Ice peaks', top: '#3c6fd1', low: '#e6f3ff', land: '#eef6ff', land2: '#dfecfb', path: '#9ec6ea', path2: '#8fb9e0', set: ['pine', 'pine', 'rock', 'pine', 'peak', 'pine'], sun: '#ffffff' },
-  { name: 'Sunset beach', top: '#5a3fa8', low: '#ffb08a', land: '#e8b27e', land2: '#dfa672', path: '#b4703f', path2: '#a76436', set: ['palm', 'palm', 'rock', 'fern', 'palm', 'cactus'], sun: '#ffcf8a' },
+  { name: 'Jungle', tex: ['grass', 'dirt'], top: '#2f9bea', low: '#c9f2d6', land: '#4fa85a', land2: '#459a50', path: '#c99a5b', path2: '#bd8d4f', set: ['palm', 'tree', 'fern', 'tree', 'palm', 'rock'], sun: '#fff2c0' },
+  { name: 'Desert ruins', tex: ['sand', 'stone'], top: '#4a9be0', low: '#ffe2ad', land: '#eac07a', land2: '#e2b56c', path: '#d8a565', path2: '#cb9756', set: ['cactus', 'column', 'rock', 'cactus', 'column', 'column'], sun: '#ffd27a' },
+  { name: 'Ice peaks', tex: ['sand', 'ice'], top: '#3c6fd1', low: '#e6f3ff', land: '#eef6ff', land2: '#dfecfb', path: '#9ec6ea', path2: '#8fb9e0', set: ['pine', 'pine', 'rock', 'pine', 'peak', 'pine'], sun: '#ffffff' },
+  { name: 'Sunset beach', tex: ['sand', 'planks'], top: '#5a3fa8', low: '#ffb08a', land: '#e8b27e', land2: '#dfa672', path: '#b4703f', path2: '#a76436', set: ['palm', 'palm', 'rock', 'fern', 'palm', 'cactus'], sun: '#ffcf8a' },
 ];
 const REGION = 260;
 let dist, speed, rows, nextAt, last, effort, stumble, zoneSeen;
@@ -55,8 +55,8 @@ GAMES.push({
     const two = players.length > 1, z = dist / REGION, i = Math.floor(z), k = clamp((z - i - .8) / .2, 0, 1), a = ZONES[i % 4], b = ZONES[(i + 1) % 4], M = n => mix3(a[n], b[n], k), px = two ? 0 : players[0].rx, c = World.cam;
     Object.assign(c, { x: ease(c.x, px * .55, .15), y: (many() ? 3.4 + players.length * .42 : two ? 4 : 3.1) + players[0].jy * (two ? 0 : .22), z: many() ? 3.4 + players.length * 1.75 : two ? 8.2 : 5.6, pitch: -.2, yaw: 0, roll: two ? 0 : lerp(c.roll, -px * .012, .1), fov: 58 + (speed - 9) * .9 });
     World.sky = { top: M('top'), low: M('low'), sun: [.35, .42, -.8], glow: M('sun') }; World.fog = [38, 105]; World.look();
-    World.put('box', 0, -.12, -60, { s: [160, .1, 80], col: M('land'), alt: M('land2'), mode: 5, slide: -dist, every: 9 });
-    const z1 = sq(); for (const x of players.map(cx)) { World.put('box', x, -.09, -60, { s: [2.75 * z1, .1, 80], col: M('path'), alt: M('path2'), mode: 5, slide: -dist, every: 4 }); for (const s of [-1, 1]) World.put('box', x + s * 2.8 * z1, .02, -60, { s: [.12, .1, 80], col: '#fff6dc', alt: '#e8d5b0', mode: 2, slide: -dist, every: 4 }); }
+    World.put('box', 0, -.12, -60, { s: [160, .1, 80], col: M('land'), alt: M('land2'), tex: a.tex[0], mode: 5, slide: -dist, every: 9 });
+    const z1 = sq(); for (const x of players.map(cx)) { World.put('box', x, -.09, -60, { s: [2.75 * z1, .1, 80], col: M('path'), alt: M('path2'), tex: a.tex[1], mode: 5, slide: -dist, every: 4 }); for (const s of [-1, 1]) World.put('box', x + s * 2.8 * z1, .02, -60, { s: [.12, .1, 80], col: '#fff6dc', alt: '#e8d5b0', mode: 2, slide: -dist, every: 4 }); }
     for (let n = 0; n < 7; n++) { const q = hash(n + 70), x = (n - 3) * 30 + q * 10 - px * 3; World.put('ball', x, -6, -98 - q * 8, { s: [20 + q * 10, 13 + hash(n + 5) * 9, 8], col: mix3(a.land, b.land, k).map((v, i) => lerp(v, World.hue(M('low'))[i], .55)) }); }
     if (quality3D === 1) { const s0 = Math.floor(dist / 1.9); for (let n = s0 - 1; n < s0 + 12; n++) for (const s of [-1, 1]) { const h = hash(n * 3 + s * 7), w2 = players.length * 3.1 * z1 - .1; if (h > .25) { World.put('tuft', s * (w2 + h * 5.2), 0, dist - n * 1.9 - h, { s: .7 + hash(n) * .5, ry: h * 6, col: mix3(a.land2, b.land2, k) }); } if (h < .5) World.put('bloom', s * (w2 + .3 + hash(n + 9) * 4.4), 0, dist - n * 1.9, { s: .8 + h, ry: h * 9, col: ['#ffffff', '#ffd75e', '#ff8fc0', '#b79bff'][Math.abs(n) % 4] }); } }
     const n0 = Math.floor(dist / 5); for (let n = n0 - 1; n < n0 + 21; n++) for (const s of [-1, 1]) { const h = hash(n * 2 + s), h2 = hash(n * 5 + s * 3), zone = ZONES[Math.floor((n * 5 + hash(n) * 40) / REGION) % 4], kind = zone.set[Math.floor(h * 6)], big = kind === 'peak' ? 3.4 : 1.05 + h2 * .75; World.put(kind, s * ((players.length * 3.1 * z1 + 2.3) + h2 * 8 + (kind === 'peak' ? 14 : 0)), 0, dist - n * 5 - h * 3, { s: big, ry: h * 6.28 }); }
