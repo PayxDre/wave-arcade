@@ -57,10 +57,12 @@ GAMES.push({
     World.sky = { top: M('top'), low: M('low'), sun: [.35, .42, -.8], glow: M('sun') }; World.fog = [38, 105]; World.look();
     World.put('box', 0, -.12, -60, { s: [160, .1, 80], col: M('land'), alt: M('land2'), mode: 5, slide: -dist, every: 9 });
     const z1 = sq(); for (const x of players.map(cx)) { World.put('box', x, -.09, -60, { s: [2.75 * z1, .1, 80], col: M('path'), alt: M('path2'), mode: 5, slide: -dist, every: 4 }); for (const s of [-1, 1]) World.put('box', x + s * 2.8 * z1, .02, -60, { s: [.12, .1, 80], col: '#fff6dc', alt: '#e8d5b0', mode: 2, slide: -dist, every: 4 }); }
+    for (let n = 0; n < 7; n++) { const q = hash(n + 70), x = (n - 3) * 30 + q * 10 - px * 3; World.put('ball', x, -6, -98 - q * 8, { s: [20 + q * 10, 13 + hash(n + 5) * 9, 8], col: mix3(a.land, b.land, k).map((v, i) => lerp(v, World.hue(M('low'))[i], .55)) }); }
+    if (quality3D === 1) { const s0 = Math.floor(dist / 1.9); for (let n = s0 - 1; n < s0 + 12; n++) for (const s of [-1, 1]) { const h = hash(n * 3 + s * 7), w2 = players.length * 3.1 * z1 - .1; if (h > .25) { World.put('tuft', s * (w2 + h * 5.2), 0, dist - n * 1.9 - h, { s: .7 + hash(n) * .5, ry: h * 6, col: mix3(a.land2, b.land2, k) }); } if (h < .5) World.put('bloom', s * (w2 + .3 + hash(n + 9) * 4.4), 0, dist - n * 1.9, { s: .8 + h, ry: h * 9, col: ['#ffffff', '#ffd75e', '#ff8fc0', '#b79bff'][Math.abs(n) % 4] }); } }
     const n0 = Math.floor(dist / 5); for (let n = n0 - 1; n < n0 + 21; n++) for (const s of [-1, 1]) { const h = hash(n * 2 + s), h2 = hash(n * 5 + s * 3), zone = ZONES[Math.floor((n * 5 + hash(n) * 40) / REGION) % 4], kind = zone.set[Math.floor(h * 6)], big = kind === 'peak' ? 3.4 : 1.05 + h2 * .75; World.put(kind, s * ((players.length * 3.1 * z1 + 2.3) + h2 * 8 + (kind === 'peak' ? 14 : 0)), 0, dist - n * 5 - h * 3, { s: big, ry: h * 6.28 }); }
     for (let n = 0; n < 5; n++) { const q = hash(Math.floor(n + 40)); World.put('cloud', (n - 2) * 34 + q * 14 - px * 2, 22 + q * 9, -95, { s: 4.5 + q * 3, glow: .5 }); }
     for (const o of rows) {
-      const at = o.d - dist; if (at > 100) continue; const zz = -at;
+      const at = o.d - dist; if (at > 100 || at < -2.6 && o.k !== 'coin') continue; const zz = -at;
       for (const p of players) {
         const x = cx(p); if (o.who?.[p.i]?.done && ['coin', 'gem'].includes(o.k)) continue; const front = zz > .8;
         if (o.k === 'coin') World.put('coin', x + o.x * z1, o.y + Math.sin(stateT * 4 + o.d) * .06, zz, { ry: stateT * 4 + o.d * .3, s: 1.15, front, glow: .25 });

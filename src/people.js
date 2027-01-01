@@ -75,5 +75,6 @@ function snapMenus() {
   photos = { dash: [0, 1, 2, 3].map(i => { const s = Math.sin(i * TAU / 4) * .5, m = madePose(95, 62, 34, [[-.75, .55 + s], [.75, .55 - s]]); m.j[27].y -= Math.max(0, s) * 50; m.j[28].y -= Math.max(0, -s) * 50; return P3.photo(190, 190, [{ pose: m, look: LOOKS[3], shirt: COLORS[0], o: {} }]); }), quick: [one([[-.6, -1.55], [.6, -1.55]], 11, '#e0457b', 40, 100), one([[-1.95, 0], [1.95, 0]], 16, '#7c3aed', 40, 72), one([[-1.6, -.9], [1.6, -.9]], 12, '#0ea5b7', 40, 90), one([[-.6, -1.55], [.75, 1.35]], 14, '#e0457b', 40, 100)], mirror: [2, 13, 20, 6, 7, 17].map((l, i) => one([[-1, .5], [1, .5]], l, ['#e0457b', '#7c3aed', '#f97316'][i % 3], 58, 118)) };
 }
 // A head and shoulders picture of each character for the picking screen, made when first needed
+const portrait = p => { const l = looksNow()[p.i]; if (!P3.ready) return null; if (faces[l]) return faces[l]; if (!Sculpt.ready(LOOKS[l])) { Sculpt.want(LOOKS[l]); return null; } return faceOf(l); };
 const faces = {}; const faceOf = l => { if (!P3.ready) return null; return faces[l] ||= P3.photo(150, 130, [{ pose: madePose(75, LOOKS[l].toy ? 104 : 96, LOOKS[l].toy ? 42 : 62, [[-.9, 1], [.9, 1]]), look: LOOKS[l], shirt: '#8b7bd8', o: {} }]); };
 const showPhoto = (list, i) => { const c = list[Math.floor(i) % list.length]; g.drawImage(c, -c.w / 2, -c.h / 2, c.w, c.h); };

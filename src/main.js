@@ -55,8 +55,8 @@ function note() {
 const logLines = n => (save.log || []).slice(-n).reverse().map(e => [`${e.g}: ${['no vote', 'FUN', 'NOT FUN'][e.r]}, ${e.n === 1 ? '1 player' : e.n + ' players'}, ${e.l}, score ${e.s}, ${e.st} of 3 stars`, `${e.sum}. Screen ${e.d}/s, tracking ${e.t}/s, delay ${e.lag} ms, out of view ${e.away} s`]);
 function report() {
   set('report'); game = null; const w = Math.min(330, W * .24), copy = navigator.clipboard && self.isSecureContext; let said = '';
-  tiles.push(tile(W * .97 - w / 2, 95, w, 130, hub, label('All games', 46, w), { col: '#1c7a45' }));
-  if (copy) tiles.push(tile(W * .03 + w / 2, 95, w, 130, () => { navigator.clipboard.writeText('Wave Arcade report\n' + logLines(30).map(l => l.join('\n  ')).join('\n')).then(() => { said = 'Copied!'; }, () => { said = 'Click me with a mouse'; }); }, label(() => said || 'Copy the text', 46, w), { col: '#4a1f5c', stay: true }));
+  tiles.push(tile(W * .97 - w / 2, 95, w, 130, hub, label('All games', 46, w), { col: '#7c5cff' }));
+  if (copy) tiles.push(tile(W * .03 + w / 2, 95, w, 130, () => { navigator.clipboard.writeText('Wave Arcade report\n' + logLines(30).map(l => l.join('\n  ')).join('\n')).then(() => { said = 'Copied!'; }, () => { said = 'Click me with a mouse'; }); }, label(() => said || 'Copy the text', 46, w), { col: '#2a1458', stay: true }));
 }
 function votes() { // big enough to choose by hand, and out of the way of the main buttons
   if (W < 1250) return; const mine = entry; [[-1, 1, 'Fun!', '#1c7a45'], [1, 2, 'Not fun', '#9f1239']].forEach(([s, r, say, col]) => tiles.push(tile(W / 2 + s * Math.min(690, W / 2 - 130), 690, 190, 176, () => { mine.r = r; keep(); sfx.pass(); }, () => {
@@ -134,7 +134,7 @@ function update(dt) {
     if (L()) gatherTiles(); if (stateT < J()) { const n = ready2(); if (n) { newcomers = newcomers.filter(q => q !== n); addPlayer(n.f); if (L()) stateT = Math.min(stateT, L() - 6); } else if (L() && gathering() && newcomers.some(n => n.up)) stateT = Math.min(stateT, L() - 2); } if (L() && !gathering() && lastCount === 9) lastCount = 8;
     if (players.length > 1 && gone && stateT < J()) { switchT += dt; if (switchT > 5) { players = players.filter(p => now() - p.seen < 1500); if (!players.length) players = [player(0)]; players[0].i = 0; switchT = 0; } } else switchT = 0;
     if (!sorted && !missing() && players.length > 1 && players.some((p, i) => i && p.vb.x < players[i - 1].vb.x)) players.sort((a, b) => a.vb.x - b.vb.x).forEach((p, i) => { p.i = i; }); // number everyone from left to right
-    if (missing()) stateT = Math.min(stateT, L() ? Math.max(1.6, L() - 3) : 1.6); const n = 3 - Math.floor(stateT - J()); if (stateT > J() && n !== lastCount && n > 0) { lastCount = n; sfx.tick(); } if (stateT > J() + 3) start();
+    if (missing()) stateT = Math.min(stateT, L() ? Math.max(1.6, L() - 3) : 1.6); const n = 3 - Math.floor(stateT - J()); if (stateT > J() && n !== lastCount && n > 0) { lastCount = n; sfx.tick(); tiles = []; } if (stateT > J() + 3) start();
   } else if (state === 'play') {
     if (players.some(p => p.cross && now() - p.cross > 1000)) { togglePause(); return; }
     if (comeAndGo(dt)) { music.sync(false); return; } if (watchStop(dt)) return;
@@ -143,7 +143,7 @@ function update(dt) {
   } else if (state === 'over') {
     if (result.shown < result.stars && stateT > .6 + result.shown * .45) sfx.star(result.shown++);
     const more = party && party.i < party.order.length; if (more && stateT > 9) { join(party.order[party.i]); return; }
-    if (stateT > 2.2 && !tiles.length) { const w = Math.min(330, W * .4); for (const [i, s, f, col] of [[-1, more ? () => 'Next game: ' + Math.ceil(9 - stateT) : 'Play again', more ? () => join(party.order[party.i]) : () => { if (party) { party.i = 0; party.wins = Array(MOST).fill(0); party.stars = 0; join(party.order[0]); } else join(); }, '#7c5cff'], [1, 'All games', hub, '#2a1458']]) tiles.push(tile(W / 2 + i * (w / 2 + 14), 868, w, 140, f, label(s, 46, w), { col })); votes(); uiT = 0; }
+    if (stateT > 2.2 && !tiles.length) { const w = Math.min(330, W * .4); for (const [i, s, f, col] of [[-1, more ? () => 'Next game: ' + Math.ceil(9 - stateT) : 'Play again', more ? () => join(party.order[party.i]) : () => { if (party) { party.i = 0; party.wins = Array(MOST).fill(0); party.stars = 0; join(party.order[0]); } else join(); }, '#7c5cff'], [1, 'All games', hub, '#2a1458']]) tiles.push(tile(W / 2 + i * (w / 2 + 14), 908, w, 116, f, label(s, 44, w), { col })); votes(); uiT = 0; }
   }
 }
 // Start tracking afresh: both hands on, everyone found again, and the camera engine restarted
@@ -196,7 +196,7 @@ function draw(T) {
   if (state === 'join') {
     if (gathering() && !missing()) drawGather(T);
     else if (missing()) { fit(two ? (many() ? 'Everyone, step into view' : 'Both players, step into view') : 'Stand in the center, in view of the camera', 200, 80); if (two) fit(players.filter(p => !away(p)).length + ' of ' + players.length + ' found. Stand side by side', 290, 54, '#ffe45c'); cameraMap(W / 2, 350, Math.min(760, W * .6)); }
-    else if (stateT > J()) text(clamp(3 - Math.floor(stateT - J()), 1, 3), W / 2, 480, 300);
+    else if (stateT > J()) { const q = stateT - J(), f = q % 1, k = popOut(f * 3.2), n = clamp(3 - Math.floor(q), 1, 3); g.save(); g.translate(W / 2, 480); g.globalAlpha = clamp((1 - f) * 5, 0, 1); circle(0, 0, 210 * k, ['#ff5d73', '#ffb400', '#3ecf6b'][3 - n]); ring(0, 0, 210 + f * 130, '#ffffff' + Math.round((1 - f) * 150).toString(16).padStart(2, '0'), 12); g.scale(k, k); plainAt(n, 0, 10, 290, '#ffffff'); g.restore(); }
     else if (lesson) drawLearn(T);
     else if (lessonOf()) { heading((party ? 'Game ' + (party.i + 1) + ' of ' + party.order.length + ': ' : '') + game.title, 84, 104, W / 2, W * .62); note4(lessonOf()[0], 178, 46, '#ffe45c'); coach(watchOnly() && game.coach ? game.coach() : recapList(), T); note4(game.tip(), 905, 44); }
     else { if (party) fit('Game ' + (party.i + 1) + ' of ' + party.order.length, 70, 50, '#ffe45c'); const w = Math.min(760, W * .42); glass(W / 2 - w / 2, 130, w, 650); game.icon(W / 2, 330, 1.5, T); heading(game.title, 536, 104, W / 2, w - 60); fit(lineOf(game), 640, 48, '#fff', W / 2, w - 60); fit(game.tip(), 712, 40, '#ffe45c', W / 2, w - 60); }
@@ -208,14 +208,14 @@ function draw(T) {
   }
   if (state === 'pick') drawPick(T); if (state === 'write' && ink) drawWrite(T);
   if (state === 'report') {
-    heading('Your last rounds', 74, 82, W / 2, W * .42); note4('Take a photo of this screen to share it', 150, 32); const rows = (save.log || []).slice(-6).reverse(), w = Math.min(1500, W * .94), x = W / 2 - w / 2; if (!rows.length) fit('Play a game first!', 500, 70);
+    heading('Your last rounds', 74, 82, W / 2, W * .42); words('Take a photo of this screen to share it', W / 2, 150, 32, '#ffffffc8', 'center'); const rows = (save.log || []).slice(-6).reverse(), w = Math.min(1500, W * .94), x = W / 2 - w / 2; if (!rows.length) fit('Play a game first!', 500, 70);
     rows.forEach((e, i) => { const y = 205 + i * 124, q = GAMES.find(q => q.title === e.g); glass(x, y, w, 112, { r: 30 }); if (q) { g.save(); g.translate(x + 66, y + 56); g.scale(.4, .4); q.icon(0, 0, 1, T); g.restore(); } words(e.g, x + 130, y + 38, 40, '#fff', 'left', w * .3); words(e.sum, x + 130, y + 80, 26, '#cdbbe8', 'left', w * .36); for (let k = 0; k < 3; k++) star(x + w * .44 + k * 40, y + 38, 15, k < e.st ? '#ffd21f' : '#ffffff30'); words('Score ' + e.s, x + w * .44 - 16, y + 80, 28, '#fff', 'left', w * .2); if (e.r) chip(e.r === 1 ? 'Fun' : 'Not fun', x + w * .655, y + 40, 28, e.r === 1 ? '#1c9a4a' : '#b3172f'); words((e.n === 1 ? '1 player' : e.n + ' players') + ', ' + e.l, x + w * .625, y + 82, 24, '#cdbbe8', 'left', w * .17); words(`Screen ${e.d}/s, tracking ${e.t}/s`, x + w - 28, y + 38, 26, '#fff', 'right', w * .2); words(`Delay ${e.lag} ms, unseen ${e.away} s`, x + w - 28, y + 80, 26, '#cdbbe8', 'right', w * .2); });
   }
   if (state === 'over') {
     if (!P3.ready) { g.fillStyle = INK + 'a0'; g.fillRect(0, 0, W, H); }
     podium(); stage(T);
-    for (let i = 0; i < 3; i++) { const on = i < result.shown, k = on ? 1 + .3 * Math.max(0, 1 - (stateT - .6 - i * .45) * 4) : 1; star(W / 2 + (i - 1) * 88, 722, 32 * k, on ? '#ffd21f' : '#ffffff38', '#00000000'); }
-    fit(party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? 'Rounds won: ' + players.map(p => nameOf(p) + ' ' + party.wins[p.i]).join(', ') : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 782, 36, '#ffffff'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 965, 34, '#bdf4ff');
+    for (let i = 0; i < 3; i++) { const on = i < result.shown, k = on ? 1 + .3 * Math.max(0, 1 - (stateT - .6 - i * .45) * 4) : 1; star(W / 2 + (i - 1) * 74, 772, 27 * k, on ? '#ffd21f' : '#ffffff38', '#00000000'); }
+    fit(now() < notice[1] ? notice[0] : party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? 'Rounds won: ' + players.map(p => nameOf(p) + ' ' + party.wins[p.i]).join(', ') : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 822, 32, '#ffffff'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 965, 34, '#bdf4ff');
   }
   if (paused) { g.fillStyle = '#150830ec'; g.fillRect(0, 0, W, H); heading('Stop or play?', 120, 120); speedDots(); }
   drawGuide(); drawTiles(T); if (state !== 'play' && state !== 'join' || paused || lost || state === 'join' && tiles.some(t => t.in)) { if (state !== 'write') drawHands(T); } if (state !== 'write') drawGrip(); drawConfetti();
@@ -227,7 +227,7 @@ const swell = p => 1 + .34 * Math.max(0, 1 - (stateT - (p.scoredAt ?? -9)) * 3.4
 function scoreboard(T) {
   const n = players.length, lead = Math.max(...players.map(p => p.score)), small = n > 2, h = small ? 78 : 92; for (const p of players) {
     const s = String(tally3(p)), i = players.indexOf(p), size = small ? 50 : 62, sw2 = swell(p); g.font = size + 'px Fredoka, sans-serif'; const w = h + Math.max(size * 1.15, g.measureText(s).width) + 38, x = small ? scoreAt(p) - w / 2 : i ? W - 34 - w : 34, y = 24; g.save(); g.translate(x + w / 2, y + h / 2); g.scale(1 + (sw2 - 1) * .5, 1 + (sw2 - 1) * .5); if (away(p)) g.globalAlpha = .45; softShadow(-w / 2, -h / 2, w, h, 6, .5); g.fillStyle = COLORS[p.i]; rounded(-w / 2, -h / 2, w, h, h / 2); g.fill();
-    circle(-w / 2 + h / 2, 0, h / 2 - 7, '#ffffff'); const L3 = looksNow()[p.i], f = P3.ready && Sculpt.ready(LOOKS[L3]) ? faceOf(L3) : null; if (f) { g.save(); g.beginPath(); g.arc(-w / 2 + h / 2, 0, h / 2 - 7, 0, TAU); g.clip(); g.drawImage(f, -w / 2 + h / 2 - h * .62, -h * .52, h * 1.24, h * 1.075); g.restore(); } g.fillStyle = '#1c0f38'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = size + 'px Fredoka, sans-serif'; g.fillText(s, h / 2 - 8, size * .05); if (n > 1 && lead > 0 && p.score === lead && !game.team) star(w / 2 - 6, -h / 2 + 8, 15, '#ffffff', '#1c0f38'); g.restore();
+    circle(-w / 2 + h / 2, 0, h / 2 - 7, '#ffffff'); const f = portrait(p); if (f) { g.save(); g.beginPath(); g.arc(-w / 2 + h / 2, 0, h / 2 - 7, 0, TAU); g.clip(); g.drawImage(f, -w / 2 + h / 2 - h * .62, -h * .52, h * 1.24, h * 1.075); g.restore(); } g.fillStyle = '#1c0f38'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = size + 'px Fredoka, sans-serif'; g.fillText(s, h / 2 - 8, size * .05); if (n > 1 && lead > 0 && p.score === lead && !game.team) star(w / 2 - 6, -h / 2 + 8, 15, '#ffffff', '#1c0f38'); g.restore();
     if (away(p)) { const k = column(p); note4(nameOf(p) + ', step into the center', 860, 38, COLORS[p.i], clamp(k, 260, W - 260)); } }
   const c = Math.max(0, Math.ceil(timeLeft)), hot = c <= 10, r = 48, pulse = hot && c > 0 ? 1 + .16 * Math.max(0, 1 - (c - timeLeft) * 3) : 1; g.save(); g.translate(W / 2, 70); g.scale(pulse, pulse); circle(0, 0, r + 7, '#140830a6'); g.strokeStyle = '#ffffff33'; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); g.strokeStyle = hot ? '#ff5d73' : '#ffffff'; g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, r, -TAU / 4, -TAU / 4 + TAU * clamp(timeLeft / SECONDS, 0, 1)); g.stroke(); g.font = '46px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = hot ? '#ff8d9c' : '#ffffff'; g.fillText(c > 99 ? clock2(c) : c, 0, 3, 76); g.restore();
 }
@@ -252,7 +252,7 @@ function guide(dt) { // one calm message at a time, and only once a problem has 
 }
 function drawGuide() {
   if (hint) { const [p, s, way] = hint, t = (players.length > 1 ? nameOf(p) + ': ' : '') + s; g.font = '50px Fredoka, sans-serif'; const w = Math.min(W - 60, g.measureText(t).width + (way ? 200 : 80)), y = 830; g.fillStyle = INK + 'e0'; g.beginPath(); g.roundRect(W / 2 - w / 2, y - 48, w, 96, 48); g.fill(); g.strokeStyle = COLORS[p.i]; g.lineWidth = 6; g.stroke(); fit(t, y + 2, 50, '#fff', W / 2, w - (way ? 170 : 50)); if (way) { const x = W / 2 + way * (w / 2 - 48) + Math.sin(now() / 150) * 8 * way; g.fillStyle = COLORS[p.i]; g.beginPath(); g.moveTo(x + way * 26, y); g.lineTo(x - way * 16, y - 28); g.lineTo(x - way * 16, y + 28); g.fill(); } }
-  if (now() < notice[1]) { const y = state === 'play' && game.noticeY || 940; g.font = '54px Fredoka, sans-serif'; const w = Math.min(g.measureText(notice[0]).width + 70, W - 30); if (state === 'play') { g.fillStyle = '#1a0b2ecc'; g.beginPath(); g.roundRect(W / 2 - w / 2, y - 42, w, 84, 42); g.fill(); } fit(notice[0], y, 54, '#7be04a'); }
+  if (now() < notice[1] && state !== 'over') { const y = state === 'play' && game.noticeY || 940; g.font = '54px Fredoka, sans-serif'; const w = Math.min(g.measureText(notice[0]).width + 70, W - 30); if (state === 'play') { g.fillStyle = '#1a0b2ecc'; g.beginPath(); g.roundRect(W / 2 - w / 2, y - 42, w, 84, 42); g.fill(); } fit(notice[0], y, 54, '#7be04a'); }
 }
 function tags() { for (const p of players) if (p.vb) { const c = reach(p); const y = clamp(c.y - c.sw * (cartoon ? 2.75 : 1.75), 226, 900), z = many() ? 32 : 40; note4(nameOf(p), y, z, COLORS[p.i], c.x, 400); } }
 let prev = now(), showStats = false;

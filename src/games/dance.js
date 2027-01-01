@@ -24,7 +24,7 @@ GAMES.push({
     if (phase === 'dance') {
       const beat = 1 - (music.beat() % 1 + 1) % 1; for (let i = 0; i < 6; i++) { g.globalAlpha = .1 + (i % 2 ? beat : 1 - beat) * .13; g.fillStyle = ['#ffd21f', '#35e0ff', '#7be04a'][i % 3]; const x = W * (i + .5) / 6, s = Math.sin(lights * 1.6 + i) * 260; g.beginPath(); g.moveTo(x - 20, 0); g.lineTo(x + 20, 0); g.lineTo(x + s + 170, H); g.lineTo(x + s - 170, H); g.fill(); } g.globalAlpha = 1;
       fit('Dance!', 210, 100 + beat * 16, '#fff');
-      for (const p of players) { const c = reach(p), w = Math.min(300, W / players.length - 50), k = clamp((p.energy - .5) / 2.2, 0, 1) || 0, x = clamp(c.x, w / 2 + 30, W - w / 2 - 30); g.fillStyle = INK; g.beginPath(); g.roundRect(x - w / 2 - 8, 912, w + 16, 46, 23); g.fill(); g.fillStyle = k > .7 ? '#7be04a' : COLORS[p.i]; g.beginPath(); g.roundRect(x - w / 2, 920, Math.max(30, w * k), 30, 15); g.fill(); }
+      for (const p of players) { const c = reach(p), w = Math.min(300, W / players.length - 50), k = clamp((p.energy - .5) / 2.2, 0, 1) || 0, x = clamp(c.x, w / 2 + 30, W - w / 2 - 30); gauge(x - w / 2, 920, w, k, k > .7 ? '#7be04a' : COLORS[p.i]); }
     } else {
       g.fillStyle = '#7fe3ff'; g.globalAlpha = .3; g.fillRect(0, 0, W, H); g.globalAlpha = 1; g.fillStyle = '#e8fbff'; const drop = Math.min(1, t * 5);
       g.beginPath(); g.moveTo(0, 0); for (let i = 0; i <= 24; i++) { g.lineTo(W * i / 24, (i % 2 ? 40 + (i * 37 % 60) : 12) * drop); } g.lineTo(W, 0); g.fill(); fit('Freeze!', 230, 170, '#fff');

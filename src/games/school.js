@@ -20,7 +20,7 @@ const plain = (s, size, col = INK) => { g.font = size + 'px Fredoka, sans-serif'
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', WORDS = { A: 'alien', B: 'bear', C: 'cookie', D: 'duck', E: 'elephant', F: 'fox', G: 'guitar', H: 'hat', I: 'ice cream', J: 'jump', K: 'kitty', L: 'lion', M: 'monkey', N: 'nose', O: 'octopus', P: 'penguin', Q: 'queen', R: 'robot', S: 'shark', T: 'tiger', U: 'unicorn', V: 'violin', W: 'wave', X: 'x-ray', Y: 'yo-yo', Z: 'zebra' };
 const PICS = { A: 'Alien', B: 'Bear', D: 'Duck', E: 'Elephant', F: 'Fox', K: 'Kitty', M: 'Monkey', P: 'Penguin', R: 'Robot', S: 'Shark', T: 'Tiger', U: 'Unicorn' }, picOf = l => { const i = LOOKS.findIndex(q => q.name === PICS[l]); return i < 0 ? null : faceOf(i); };
 const ALIKE = ['BDPRQ', 'MNWVU', 'OQCGD', 'ILJT', 'EF', 'UVY', 'KXY', 'SZ', 'AVH'], alike = (a, b) => ALIKE.some(s => s.includes(a) && s.includes(b)), names1 = () => players.map(p => save.names[p.i]).filter(Boolean);
-const card = (y, w, h, col) => { g.fillStyle = INK + 'c0'; g.strokeStyle = col; g.lineWidth = 8; g.beginPath(); g.roundRect(W / 2 - w / 2, y, w, h, 34); g.fill(); g.stroke(); };
+const card = (y, w, h, col) => { g.fillStyle = '#2a1458d0'; g.beginPath(); g.roundRect(W / 2 - w / 2, y, w, h, 44); g.fill(); };
 const kidsGame = { noScore: true, noParty: true, kids: true, seconds: 120, tint: '#1a3b2c66' };
 // ---- Letter Hunt ----
 {

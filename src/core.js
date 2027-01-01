@@ -237,7 +237,7 @@ function onPoses({ poses, tops, t, ms, mode }) {
         const j = p.joints[w]; if (j.v > .6 && j.y < p.joints[11 + i].y + p.vb.sw * .5 && j.sp > p.vb.sw * 1.6) { p.both = (p.both || 0) + dt; if (p.both > 1.6) { p.both = 0; save.way = 0; keep(); say2('Both hands are on'); } } return; }
       const a = f.q(w), b = f.q(n), known = t - p.hands[i].t < 150; // fast swings blur, so trust a hand we already had
       if (a[2] < (known ? .2 : .45) || a[0] < -.02 * vw || a[0] > 1.02 * vw || a[1] < -.02 * vh || a[1] > 1.02 * vh) return;
-      let hx = a[0] * .4 + b[0] * .6, hy = a[1] * .4 + b[1] * .6; if (state !== 'play') { const dx = hx - p.vb.x, dy = hy - p.vb.y, k = 1 + clamp((Math.hypot(dx, dy) / p.vb.sw - 1) * menuReach, 0, .35); hx = p.vb.x + dx * k; hy = p.vb.y + dy * k; } // in menus, a stretched arm reaches a little farther than it really does
+      const odd = Math.hypot(b[0] - a[0], b[1] - a[1]) > p.vb.sw * .9 ? 0 : .6; /* fingers that far from the wrist are a misread */ let hx = lerp(a[0], b[0], odd), hy = lerp(a[1], b[1], odd); if (state !== 'play') { const dx = hx - p.vb.x, dy = hy - p.vb.y, k = 1 + clamp((Math.hypot(dx, dy) / p.vb.sw - 1) * menuReach, 0, .35); hx = p.vb.x + dx * k; hy = p.vb.y + dy * k; } // in menus, a stretched arm reaches a little farther than it really does
       moveHand(p, i, ...toWorld(hx, hy), t);
     });
   }
@@ -288,7 +288,7 @@ let drops = [], pops = [], confetti = [], shake = 0, flash = 0;
 let flashedAt = -1e9; const bigFlash = () => { if (calm || now() - flashedAt < 1500) return; flashedAt = now(); flash = .6; }; // never more than one a second
 function splash(x, y, col, n, power = 1) {
   Sound.from(x);
-  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), v = rnd(80, 620) * power; drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, r: rnd(4, 15), col, life: rnd(.4, .95) }); }
+  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), v = rnd(80, 620) * power; drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, r: rnd(4, 15), col, star: i % 4 === 0, life: rnd(.4, .95) }); }
   if (drops.length > 260) drops.splice(0, drops.length - 260);
 }
 function pop(x, y, s, color, size = 60) {
@@ -296,7 +296,7 @@ function pop(x, y, s, color, size = 60) {
   if (players.length > 3) size *= .7;
   g.font = size + 'px Fredoka, sans-serif'; const half = g.measureText(s).width / 2 + 24;
   for (const q of pops) if (q.t < .4 && Math.abs(q.y - y) < 60 && Math.abs(q.x - x) < 220) y -= 64; // stack, do not overlap
-  pops.push({ x: clamp(x, half, Math.max(half, W - half)), y: clamp(y, 170, 900), s, color, size, t: 0 });
+  pops.push({ x: clamp(x, half, Math.max(half, W - half)), y: clamp(y, 370, 900), s, color, size, t: 0 });
 }
 function confettiRain() { for (let i = 0; i < 130; i++) confetti.push({ x: rnd(0, W), y: rnd(-700, -20), v: rnd(230, 480), a: rnd(0, TAU), w: rnd(12, 26), col: pick(['#ffd21f', '#35e0ff', '#ff4f79', '#7be04a', '#fff']) }); }
 function effects(dt) {
@@ -307,8 +307,8 @@ function effects(dt) {
 }
 const circle = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
 const ring = (x, y, r, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); };
-function drawDrops() { for (const q of drops) { g.globalAlpha = clamp(q.life * 2.5, 0, 1); circle(q.x, q.y, q.r, q.col); } g.globalAlpha = 1; }
-function drawPops() { for (const q of pops) { g.globalAlpha = clamp((1 - q.t) * 3, 0, 1); text(q.s, q.x, q.y - q.t * 90, q.size * Math.min(1, .5 + q.t * 5), q.color); } g.globalAlpha = 1; }
+function drawDrops() { for (const q of drops) { const k = clamp(q.life * 2.2, 0, 1); g.globalAlpha = k; if (q.star) { g.save(); g.translate(q.x, q.y); g.rotate(q.life * 7); g.fillStyle = q.col; starPath(g, q.r * 1.5 * k, .5); g.fill(); g.restore(); } else circle(q.x, q.y, q.r * (.35 + .65 * k), q.col); } g.globalAlpha = 1; } // sparks shrink as they fade
+function drawPops() { for (const q of pops) { const k = popOut(q.t * 4.2), up = 1 - (1 - q.t) ** 3; g.save(); g.globalAlpha = clamp((1 - q.t) * 3.5, 0, 1); g.translate(q.x, q.y - up * 70); g.rotate((q.lean ??= rnd(-.06, .06)) * k); g.scale(Math.max(.01, k), Math.max(.01, k)); text(q.s, 0, 0, q.size * 1.05, q.color); g.restore(); } g.globalAlpha = 1; }
 function drawConfetti() { for (const q of confetti) { g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.scale(1, Math.cos(q.a * 1.7)); g.fillStyle = q.col; g.fillRect(-q.w / 2, -q.w / 3, q.w, q.w * .66); g.restore(); } }
 // Words over a moving picture: clean letters, a thin dark edge and a soft shadow underneath
 function text(s, x, y, size, col = '#fff', align = 'center') {

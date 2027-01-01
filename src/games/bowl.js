@@ -36,8 +36,8 @@ GAMES.push({
   },
   scene() {
     const c = World.cam, n = players.length, w = wide(), hot = players.find(p => p.lane?.ball && !p.lane.ball.out && n === 1), z = hot ? clamp(hot.lane.ball.z * .16, -1.2, 0) : 0; Object.assign(c, { x: ease(c.x, n === 1 ? (players[0].lane?.aim || 0) * .25 : 0, .1), y: ease(c.y, n > 3 ? 4.6 : n > 1 ? 4.2 : 3.9, .1), z: ease(c.z, (n > 3 ? 7.9 : n > 2 ? 6 : n > 1 ? 4.6 : 3.7) + z, .08), pitch: n > 3 ? -.3 : n > 2 ? -.32 : -.35, yaw: 0, roll: 0, fov: 56 });
-    World.sky = { top: '#1a0838', low: '#4a1a78', sun: [.2, .8, .4], glow: '#ff9ae6' }; World.fog = [30, 70]; World.look(); const put = (...a) => World.put(...a), T = stateT;
-    put('box', 0, -.5, -4, { s: [30, .1, 14], col: '#3a1a5c', alt: '#43206a', mode: 3, every: 2 }); put('box', 0, 3.2, DECK - 3.6, { s: [30, 5, .2], col: '#2a0f4a' });
+    World.sky = { top: '#2a1060', low: '#6a2aa8', sun: [.2, .8, .4], glow: '#ff9ae6' }; World.fog = [30, 70]; World.look(); const put = (...a) => World.put(...a), T = stateT;
+    put('box', 0, -.5, -4, { s: [30, .1, 14], col: '#4c2480', alt: '#5a2d94', mode: 3, every: 2 }); put('box', 0, 3.2, DECK - 3.6, { s: [30, 5, .2], col: '#3d1a70' });
     for (let i = -9; i <= 9; i++) put('ball', i * 1.55, 4.15 + Math.sin(i + T * 2) * .05, DECK - 3.2, { s: .13, col: ['#ff5fb0', '#ffd21f', '#35c9ff', '#7be04a'][(i + 9 + Math.floor(T * 3)) % 4], glow: 1 }); for (let i = -2; i <= 2; i++) put('hoop', i * 5.2, 5.6, DECK - 3.3, { s: 1.2, col: ['#ff5fb0', '#35c9ff', '#ffd21f'][(i + 2) % 3], glow: 1 }); for (const s of [-1, 1]) for (let i = 0; i < 2; i++) put('crowd', s * (n * w / 2 + 5), .3 + Math.abs(Math.sin(T * 5 + i)) * .06, -2.5 - i * 6, { s: 1.1, ry: -s * Math.PI / 2, col: '#b9aee0' });
     for (const p of players) {
       const l = p.lane; if (!l) continue; const x = cx(p), R = rule(), col = COLORS[p.i], ready = !l.ball && l.cool < .2 && l.pins.every(q => q.drop < .05);
