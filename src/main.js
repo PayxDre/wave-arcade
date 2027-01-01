@@ -126,7 +126,7 @@ function update(dt) {
   stateT += dt; for (const t of tiles) if (t.game) t.off = !!blocked(t.game);
   if (state === 'play' && blocked(game)) { hub(); return; }
   if (state === 'hub' && raiser && now() - raisedAt > 900 && !players[0].hands.some(h => fresh(h) && h.y < reach(players[0]).y + 60)) { const f = raiser; players = [player(0)]; players[0].vb = { x: f.x, y: f.y, sw: f.sw }; players[0].rawX = f.x; players[0].rawY = f.y; players[0].at = now() - 60; players[0].seen = now(); raisedAt = 0; raiser = null; sfx.hover(); }
-  if (state === 'pick') pickUpdate(); if (state === 'write') writeUpdate(dt); else if (tiles.length) useTiles(dt);
+  if (state === 'pick') pickUpdate(); if (state === 'write') writeUpdate(dt); else if (state === 'hub' && shelfOn() && uiT > .35 && Sweep.watch(dt, shelfTurn)) { uiT += dt; steady(dt); for (const t of tiles) { t.in = t.arrow === Sweep.side && !!Sweep.side; t.hold = t.in ? Sweep.hold : 0; } grip = null; } else if (tiles.length) useTiles(dt);
   if (state !== 'join') lesson = null;
   if (state === 'join') {
     if (lesson && stateT > J()) lesson = null; if (!lesson && !learned && !gathering() && !missing() && stateT >= L() && stateT < J()) { learned = true; if (teachFirst()) learnStart(); else { speak(lineOf(game)); tiles = tiles.filter(t => t.say === 'Back'); tiles.push(tile(W - 190, 80, 320, 116, () => learnStart(), label('Show me how', 42, 320), { col: '#0b6fae', slow: 1.1, say: 'Show me how' })); } } if (lesson && !missing()) learn(dt);
@@ -208,7 +208,7 @@ function draw(T) {
   }
   if (state === 'pick') drawPick(T); if (state === 'write' && ink) drawWrite(T);
   if (state === 'report') {
-    heading('Your last rounds', 74, 82, W / 2, W * .42); words('Take a photo of this screen to share it', W / 2, 150, 32, '#ffffffc8', 'center'); const rows = (save.log || []).slice(-6).reverse(), w = Math.min(1500, W * .94), x = W / 2 - w / 2; if (!rows.length) fit('Play a game first!', 500, 70);
+    heading('Your last rounds', 74, 82, W / 2, W * .42); words('Take a photo of this screen to share it', W / 2, 150, 32, '#ffffffc8', 'center'); words(`Graphics: ${gfx.chip || 'none'}, detail ${3 - lean}${gfx.notes.length ? ' (' + [...new Set(gfx.notes)].slice(-3).join(', ') + ')' : ''}`, W / 2, 974, 24, '#ffffffa0', 'center', W * .94); const rows = (save.log || []).slice(-6).reverse(), w = Math.min(1500, W * .94), x = W / 2 - w / 2; if (!rows.length) fit('Play a game first!', 500, 70);
     rows.forEach((e, i) => { const y = 205 + i * 124, q = GAMES.find(q => q.title === e.g); glass(x, y, w, 112, { r: 30 }); if (q) { g.save(); g.translate(x + 66, y + 56); g.scale(.4, .4); q.icon(0, 0, 1, T); g.restore(); } words(e.g, x + 130, y + 38, 40, '#fff', 'left', w * .3); words(e.sum, x + 130, y + 80, 26, '#cdbbe8', 'left', w * .36); for (let k = 0; k < 3; k++) star(x + w * .44 + k * 40, y + 38, 15, k < e.st ? '#ffd21f' : '#ffffff30'); words('Score ' + e.s, x + w * .44 - 16, y + 80, 28, '#fff', 'left', w * .2); if (e.r) chip(e.r === 1 ? 'Fun' : 'Not fun', x + w * .655, y + 40, 28, e.r === 1 ? '#1c9a4a' : '#b3172f'); words((e.n === 1 ? '1 player' : e.n + ' players') + ', ' + e.l, x + w * .625, y + 82, 24, '#cdbbe8', 'left', w * .17); words(`Screen ${e.d}/s, tracking ${e.t}/s`, x + w - 28, y + 38, 26, '#fff', 'right', w * .2); words(`Delay ${e.lag} ms, unseen ${e.away} s`, x + w - 28, y + 80, 26, '#cdbbe8', 'right', w * .2); });
   }
   if (state === 'over') {

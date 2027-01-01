@@ -10,3 +10,5 @@ node_modules/
 *.mp4
 publish.sh
 !server/winres/icon.png
+!docs/awake.mp4
+!src/link/awake.mp4

@@ -60,7 +60,7 @@ scenery = (t, bg) => {
 };
 // If the TV struggles, draw at a lower resolution instead of stuttering
 // (declared early because the background needs it)
-let quality = 1, ceiling = 1, slowFor = 0, fineFor = 0, count = 0, since = now(), calmUntil = now() + 3500; try { quality = clamp(+localStorage.waveQuality || .7, .4, 1); } catch { quality = .7; } // start light, sharpen once the TV proves fast enough
+let quality = 1, ceiling = 1, slowFor = 0, fineFor = 0, count = 0, since = now(), calmUntil = now() + 3500; try { quality = clamp(+localStorage.waveQuality || .7, .4, 1); } catch { quality = .7; } try { lean = clamp(Math.round(+localStorage.waveLean || 0), 0, 2); } catch {} // start light, sharpen once the TV proves fast enough
 const fullResize = resize;
 resize = () => { fullResize(); const full = Math.min(devicePixelRatio || 1, 1.5), flat = Math.max(.72, quality); dpr = full * flat; P3.sharp = quality / flat; /* words and buttons stay crisp; only the 3D gets softer on a slow TV */ canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr; };
 addEventListener('resize', () => resize());
@@ -70,8 +70,9 @@ addEventListener('resize', () => resize());
     const fps = count / (T - since) * 1000, change = q => { quality = q; quality3D = q < .62 ? .5 : 1; slowFor = fineFor = 0; calmUntil = T + 2500; resize(); try { localStorage.waveQuality = quality; } catch {} }; stats.draw = fps; count = 0; since = T;
     if (T > calmUntil && !document.hidden) { // ignore the stutter while things load
       slowFor = fps < 45 ? slowFor + 1 : 0; fineFor = fps > 56 ? fineFor + 1 : 0;
-      if (slowFor >= 2 && quality > .42) { ceiling = quality * .97; change(Math.max(.42, quality * clamp(Math.sqrt(fps / 50), .6, .9))); }
-      else if (slowFor >= 4 && fps < 26 && P3.ready && !(state === 'play' && game.needs3D)) { P3.ready = false; $('people').style.display = 'none'; calmUntil = T + 2500; slowFor = 0; } // too slow for 3D: use flat players
+      if (slowFor >= 2 && quality > .42 && !lean) { ceiling = quality * .97; change(Math.max(.42, quality * clamp(Math.sqrt(fps / 50), .6, .9))); }
+      else if (slowFor >= 4 && fps < 34 && lean < 2) { lean++; change(lean > 1 ? .34 : .42); gfx.notes.push('simpler drawing ' + lean); try { localStorage.waveLean = lean; } catch {} } // still slow: leave out surfaces, then use simpler shapes. Never flat characters, and never a game that cannot be picked
+      else if (fineFor > 40 && lean) { lean--; change(.5); try { localStorage.waveLean = lean; } catch {} }
       else if (fineFor > (ceiling === 1 ? 5 : 25) && quality < ceiling) change(Math.min(ceiling, quality * 1.15)); // recover after a passing slowdown
     }
   }
