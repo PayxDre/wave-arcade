@@ -80,6 +80,29 @@ const Tracker = {
     if (this.busy && !this.first && now() - this.sent > 6000) { this.failed(new Error('Tracking stopped responding')); return; }
     if (this.busy || now() - this.sent < this.pace() || video.readyState < 2 || !video.videoWidth || !(now() - (this.signal || -1e9) < 700 ? this.fresh : video.currentTime !== this.last)) return;
     this.busy = true; this.fresh = false; this.last = video.currentTime; this.sent = now(); const t = Math.min(this.sent, this.frameAt || this.sent);
-    try { const bmp = await this.grab(); if (this.frames++ % 30 === 0) this.measure(bmp); if (this.engine) this.engine.send({ bmp, t, n: this.want(), more: this.more ? this.more() : 0 }, [bmp]); } catch (e) { this.busy = false; }
+    try { const shot = this.grab(); Mugs.keep(t); const bmp = await shot; if (this.frames++ % 30 === 0) this.measure(bmp); if (this.engine) this.engine.send({ bmp, t, n: this.want(), more: this.more ? this.more() : 0 }, [bmp]); } catch (e) { this.busy = false; }
+  },
+};
+
+// Small square pictures of the players' faces, taken in turn, flipped like a mirror. take(canvas, x, y, done) gets each one.
+// The area around a head is set aside at the same instant as the picture sent for tracking. Once the exact position is known, the face is cut
+// from that, so it stays centered however fast the person moves
+const Mugs = {
+  at: 0, next: 0, busy: 0, every: 90, asked: -1e9, heads: [], pad: null, big: null, kept: null,
+  keep(t) {
+    const T = performance.now(); this.kept = null; if (T - this.asked > 700 || !this.heads.length || T - this.at < this.every || this.busy && T - this.busy < 1500) return; const h = this.heads[this.next++ % this.heads.length], R = h.s * 2.5, k = 320 / R;
+    if (!this.big) { this.big = document.createElement('canvas'); this.big.width = this.big.height = 320; } const g = this.big.getContext('2d'); g.fillStyle = '#3a3050'; g.fillRect(0, 0, 320, 320);
+    try { const a = Math.max(0, h.x - R / 2), b = Math.max(0, h.y - R / 2), c = Math.min(video.videoWidth, h.x + R / 2), d = Math.min(video.videoHeight, h.y + R / 2); if (c - a < 4 || d - b < 4) return; g.drawImage(video, a, b, c - a, d - b, (a - h.x + R / 2) * k, (b - h.y + R / 2) * k, (c - a) * k, (d - b) * k); this.kept = { t, x: h.x - R / 2, y: h.y - R / 2, k, R }; } catch {}
+  },
+  look(poses, every, take, t) {
+    const T = performance.now(), W = video.videoWidth, H = video.videoHeight, old = this.heads, used = new Set(); this.every = every; this.asked = T; if (!W || !poses.length) { this.heads = []; return; }
+    this.heads = poses.map(p => {
+      const sh = Math.hypot((p[11][0] - p[12][0]) * W, (p[11][1] - p[12][1]) * H), ears = Math.hypot((p[7][0] - p[8][0]) * W, (p[7][1] - p[8][1]) * H), body = Math.min(p[23][2], p[24][2]) > .5 ? Math.hypot((p[11][0] + p[12][0] - p[23][0] - p[24][0]) / 2 * W, (p[11][1] + p[12][1] - p[23][1] - p[24][1]) / 2 * H) * .58 : 0, s = Math.max(sh * 1.02, ears * 2.25, body, 16);
+      const x = (p[0][0] + (p[7][0] + p[8][0]) / 2) / 2 * W, y = (p[0][1] + (p[7][1] + p[8][1]) / 2) / 2 * H - s * .1, o = old.find(o => !used.has(o) && Math.hypot(o.x - x, o.y - y) < s * .9); if (!o) return { x, y, s, n: p[0] }; used.add(o);
+      const k = Math.min(1, .4 + Math.hypot(o.x - x, o.y - y) / s * 6); return { x: o.x + (x - o.x) * k, y: o.y + (y - o.y) * k, s: o.s + (s - o.s) * .12, n: p[0] }; // tiny shakes are calmed, so the face does not jiggle in its frame
+    });
+    const q = this.kept; if (!q || q.t !== t) return; this.kept = null; const cx = q.x + q.R / 2, cy = q.y + q.R / 2, h = this.heads.reduce((a, b) => Math.hypot(b.x - cx, b.y - cy) < Math.hypot(a.x - cx, a.y - cy) ? b : a); if (Math.hypot(h.x - cx, h.y - cy) > q.R / 2 - h.s * .3 || h.n[0] < 0 || h.n[0] > 1 || h.n[1] < 0 || h.n[1] > 1) return;
+    if (!this.pad) { this.pad = document.createElement('canvas'); this.pad.width = this.pad.height = 128; } const c = this.pad, g = c.getContext('2d'), z = 128 / (h.s * q.k); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#3a3050'; g.fillRect(0, 0, 128, 128); g.setTransform(-z, 0, 0, z, 128 + (h.x - h.s / 2 - q.x) * q.k * z, -(h.y - h.s / 2 - q.y) * q.k * z); g.drawImage(this.big, 0, 0);
+    this.at = T; this.busy = take.length > 3 ? T : 0; take(c, h.n[0], h.n[1], () => { this.busy = 0; });
   },
 };

@@ -12,7 +12,7 @@ const ping = () => ({ ping: now() });
 function heard(m) {
   if (m.phones !== undefined) { phones = m.phones; offset = clock = null; pings = []; if (phones) told = 0; showLink(); return; }
   const T = now(); if (num(m.pong) && num(m.at)) { pings.push({ rtt: T - m.pong, off: (T + m.pong) / 2 - m.at }); if (pings.length > 12) pings.shift(); const best = pings.reduce((a, b) => b.rtt < a.rtt ? b : a); clock = best.rtt < 40 ? best.off : null; return; } // a slow reply says little about the clock
-  if (!usable(m)) return;
+  if (m.face) takeFace(m.face); if (!usable(m)) return;
   // Until the clock is known, line the two up using the fastest messages seen
   const gap = T - m.t; offset = offset === null || gap < offset || Math.abs(gap - offset) > 3000 ? gap : offset + .02; lastPose = T;
   size = m.size; light = +m.light || 0; tracking = true; if (!phones) { phones = 1; showLink(); }
@@ -30,9 +30,9 @@ function unpackPose(buf) {
 // Anything could be on the other end, so accept only well-formed positions
 const num = x => typeof x === 'number' && isFinite(x);
 const usable = m => num(m.t) && Array.isArray(m.size) && m.size.length === 2 && m.size.every(x => num(x) && x > 15 && x < 9000) && Array.isArray(m.poses) && m.poses.length < 8 && m.poses.every(p => Array.isArray(p) && p.length === KEYS.length * 4 && p.every(num));
-setInterval(() => { if (told !== wantNow() + wantMore() * 10 && link.send({ n: wantNow(), more: wantMore(), ...ping() })) told = wantNow() + wantMore() * 10; }, 100);
+setInterval(() => { const k = wantNow() + wantMore() * 10 + wantFaces() * 100; if (told !== k && link.send({ n: wantNow(), more: wantMore(), face: wantFaces(), ...ping() })) told = k; }, 100);
 const health = () => ({ fps: Math.round(stats.draw || 0), lag: Math.round(stats.lag), quality: Math.round(quality * 100) });
-setInterval(() => { if (phones && pings.length < 8) link.send(ping()); }, 250); setInterval(() => link.send({ n: wantNow(), more: wantMore(), ...ping() }), 2000);
+setInterval(() => { if (phones && pings.length < 8) link.send(ping()); }, 250); setInterval(() => link.send({ n: wantNow(), more: wantMore(), face: wantFaces(), ...ping() }), 2000);
 self.restartTracking = () => link.send({ n: wantNow(), more: wantMore(), reset: 1 });
 let entering = false;
 function enterGame() { if (state === 'home') { $('home').hidden = true; opening(); } }

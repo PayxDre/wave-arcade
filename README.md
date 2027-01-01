@@ -29,7 +29,7 @@ A laptop or desktop with a webcam works too: open the same address in Chrome or 
 Open `karaoke.html` on a computer or TV connected to a speaker, and scan its code with up to five phones. Each phone is a microphone with autotune, echo, harmony and other voices. Play a YouTube karaoke video, your own music file, or the free practice song. Voices go straight to that screen and are never recorded.
 
 ## Privacy
-The phone finds your body position itself and sends only joint positions to the TV. Video is never sent or saved. The tracking library's usage reports are blocked. Pairing uses the public [PeerJS](https://peerjs.com) service, which sees the four-letter code and network addresses, not video or movement. You can run your own: see `src/site/config.js`.
+The phone finds your body position itself and sends joint positions to the TV. Video is never sent or saved. While somebody plays as "Me", the character with a live face, the phone also sends small pictures of the faces it sees straight to the TV. They replace one another on screen, are never saved, never go through the backup relay, and stop as soon as nobody is "Me". The tracking library's usage reports are blocked. Pairing uses the public [PeerJS](https://peerjs.com) service, which sees the four-letter code and network addresses, not video or movement. You can run your own: see `src/site/config.js`.
 
 ## Older TVs
 Some TVs, many from before 2022, cannot connect straight to a phone. `relay/` is a small optional backup that runs on Cloudflare's free plan and passes joint positions along. Deploy it with `npx wrangler deploy`, then put its address in `src/site/config.js`. Without it, those TVs can use HDMI or the desktop program.

@@ -32,3 +32,4 @@ function link() {
   const beat = setInterval(() => { if (!current()) { clearInterval(beat); return; } if (linked && now() - heardAt > 7000) again(100); }, 1000);
 }
 function send(m) { if (linked && !conn && sock?.readyState === 1) { if (sock.bufferedAmount < 4000) sock.send(JSON.stringify(m)); return; } if (linked && m.poses && fast?.readyState === 'open') { if (fast.bufferedAmount < 1500) fast.send(pack(m)); return; } const d = conn?.dataChannel; if (linked && d?.readyState === 'open' && d.bufferedAmount < 4000) conn.send(m); }
+const sendFace = m => { const d = conn?.dataChannel; if (linked && d?.readyState === 'open' && d.bufferedAmount === 0) conn.send(m); }; // straight to the TV or not at all: never through the backup relay

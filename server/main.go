@@ -1,5 +1,5 @@
 // Wave Arcade link: serves the game on the home network and passes body
-// positions from the phone to the TV. Video never leaves the phone.
+// positions from the phone to the TV, and small face pictures while someone plays as themselves. Nothing is saved.
 package main
 
 import (

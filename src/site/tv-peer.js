@@ -22,7 +22,7 @@ const link = {
       if (this.conn && now() - this.heardAt < 6000 && !(c.metadata && c.metadata.key === this.key)) { c.send({ busy: 1 }); setTimeout(() => c.close(), 800); return; }
       if (this.conn) { const old = this.conn; old.send({ bye: 1 }); setTimeout(() => old.close(), 500); } // newest phone wins
       this.conn = c; this.heardAt = now(); heard({ phones: 1 }); c.send({ key: this.key, ...ping() });
-      const take = m => { if (this.conn === c && m && typeof m === 'object') { this.viaRelay = false; this.heardAt = now(); if (m.poses || m.pong !== undefined) heard(m); } };
+      const take = m => { if (this.conn === c && m && typeof m === 'object') { this.viaRelay = false; this.heardAt = now(); if (m.poses || m.pong !== undefined || m.face) heard(m); } };
       // Positions use a lane that never resends: an old position is worthless, and waiting for one causes a hitch
       try { const f = c.peerConnection.createDataChannel('fast', { negotiated: true, id: 200, ordered: false, maxRetransmits: 0 }); f.binaryType = 'arraybuffer'; f.onmessage = e => { if (e.data instanceof ArrayBuffer) take(unpackPose(e.data)); }; } catch (e) { console.warn('No fast lane', e); }
       c.on('data', take); c.on('close', () => this.drop(c));

@@ -24,8 +24,8 @@ for (const [n, k] of Object.entries({ Bunny: .22, Panda: .34, Bear: .3, Frog: .4
 // The order on the picking screen
 const CAST = ['Kitty', 'Puppy', 'Bunny', 'Panda', 'Bear', 'Fox', 'Tiger', 'Elephant', 'Monkey', 'Frog', 'Duck', 'Penguin', 'Shark', 'Dino', 'Dragon', 'Unicorn', 'Skeleton', 'Robot', 'Alien', 'Pumpkin', 'Astronaut', 'Royal', 'Ava', 'Marcus', 'Leo', 'Zoe'].map(n => LOOKS.findIndex(l => l.name === n));
 // Draws a player in 3D where the device can, or as a flat cartoon where it cannot
-const drawBody = (pose, look, shirt, T, o = {}) => { if (P3.ready) P3.add(pose, look, shirt, o); else drawFigure(pose, look, shirt, T, o); };
-let tryOn = null; const dressed = {}; const lookOf = p => { const club = inClub(), l = club ? save.club[p.i] : ((tryOn && tryOn[p.i]) ?? save.looks[p.i]) % KID_LOOKS, h = club ? 0 : Math.min(save.hats[p.i] || 0, hatsWon()); return h ? dressed[l + '-' + h] ||= Object.assign({}, LOOKS[l], { hat: h, gear: undefined }) : LOOKS[l]; };
+const drawBody = (pose, look, shirt, T, o = {}) => { if (P3.ready) P3.add(pose, look, shirt, o); else drawFigure(pose, look, shirt, T, o); if (look.me) paintFace(g, pose, look, shirt, o); };
+let tryOn = null; const dressed = {}; const lookOf = p => { const club = inClub(), pick9 = club ? save.club[p.i] : (tryOn && tryOn[p.i]) ?? save.looks[p.i], me9 = pick9 === ME, h9 = club ? 0 : Math.min(save.hats[p.i] || 0, hatsWon()), own = me9 && meOf(p, h9); if (own) return own; const l = me9 ? club ? CLUB_CAST[p.i] : STAND_IN[p.i] : club ? save.club[p.i] : ((tryOn && tryOn[p.i]) ?? save.looks[p.i]) % KID_LOOKS, h = club ? 0 : Math.min(save.hats[p.i] || 0, hatsWon()); return h ? dressed[l + '-' + h] ||= Object.assign({}, LOOKS[l], { hat: h, gear: undefined }) : LOOKS[l]; };
 // A pose is { sw, j: { jointNumber: {x, y} } }
 // The body a character is given. The camera is often unsure of a hand or a leg, and following it blindly makes limbs snap about.
 // So each joint is trusted only while it has been clear for a moment, and otherwise eases to where a body would naturally hold it
@@ -75,6 +75,6 @@ function snapMenus() {
   photos = { dash: [0, 1, 2, 3].map(i => { const s = Math.sin(i * TAU / 4) * .5, m = madePose(95, 62, 34, [[-.75, .55 + s], [.75, .55 - s]]); m.j[27].y -= Math.max(0, s) * 50; m.j[28].y -= Math.max(0, -s) * 50; return P3.photo(190, 190, [{ pose: m, look: LOOKS[3], shirt: COLORS[0], o: {} }]); }), quick: [one([[-.6, -1.55], [.6, -1.55]], 11, '#e0457b', 40, 100), one([[-1.95, 0], [1.95, 0]], 16, '#7c3aed', 40, 72), one([[-1.6, -.9], [1.6, -.9]], 12, '#0ea5b7', 40, 90), one([[-.6, -1.55], [.75, 1.35]], 14, '#e0457b', 40, 100)], mirror: [2, 13, 20, 6, 7, 17].map((l, i) => one([[-1, .5], [1, .5]], l, ['#e0457b', '#7c3aed', '#f97316'][i % 3], 58, 118)) };
 }
 // A head and shoulders picture of each character for the picking screen, made when first needed
-const portrait = p => { const l = looksNow()[p.i]; if (!P3.ready) return null; if (faces[l]) return faces[l]; if (!Sculpt.ready(LOOKS[l])) { Sculpt.want(LOOKS[l]); return null; } return faceOf(l); };
+const portrait = p => { const own = lookOf(p); if (own.cam) return own.cam.card; let l = looksNow()[p.i]; if (l === ME) l = inClub() ? CLUB_CAST[p.i] : STAND_IN[p.i]; if (!P3.ready) return null; if (faces[l]) return faces[l]; if (!Sculpt.ready(LOOKS[l])) { Sculpt.want(LOOKS[l]); return null; } return faceOf(l); };
 const faces = {}; const faceOf = l => { if (!P3.ready) return null; return faces[l] ||= P3.photo(150, 130, [{ pose: madePose(75, LOOKS[l].toy ? 104 : 96, LOOKS[l].toy ? 42 : 62, [[-.9, 1], [.9, 1]]), look: LOOKS[l], shirt: '#8b7bd8', o: {} }]); };
 const showPhoto = (list, i) => { const c = list[Math.floor(i) % list.length]; g.drawImage(c, -c.w / 2, -c.h / 2, c.w, c.h); };

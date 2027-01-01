@@ -36,7 +36,7 @@ function pickScreen(then = null, club = false) {
 }
 const nearby = p => { const C = castNow(), k = C.indexOf(looksNow()[p.i]); for (const d of [1, -1, 2, -2, 3]) Sculpt.want(LOOKS[C[(k + d + C.length * 2) % C.length]]); };
 const wear = (p, l) => { looksNow()[p.i] = l; nearby(p); remember(p); dressAt[p.i] = stateT; sfx.choose(); speak(LOOKS[l].name + (LOOKS[l].quip ? '. ' + LOOKS[l].quip : '')); const c = reach(p); splash(c.x, c.y - c.sw * .5, '#fff', 14, 1.1); };
-const worn = (l, p) => players.some(q => q !== p && looksNow()[q.i] === l), nextLook = (p, d) => { const C = castNow(); let k = C.indexOf(looksNow()[p.i]); do k = (k + d + C.length) % C.length; while (worn(C[k], p)); return C[k]; };
+const worn = (l, p) => l !== ME && players.some(q => q !== p && looksNow()[q.i] === l), nextLook = (p, d) => { const C = castNow(); let k = C.indexOf(looksNow()[p.i]); do k = (k + d + C.length) % C.length; while (worn(C[k], p)); return C[k]; };
 let pickFor = 0;
 // After choosing, people often shuffle about. Shirt colours put each character back on the right person
 function dress() { const free = wardrobe.slice(); for (const p of players) { if (!p.top || !free.length) continue; const d = free.map(w => Math.hypot(...w.top.map((v, i) => v - p.top[i]))), k = d.indexOf(Math.min(...d)); if (d[k] < 55 && players.every(q => q === p || !q.top || Math.hypot(...q.top.map((v, i) => v - free[k].top[i])) >= d[k])) { const o = free[k].o, mine = outfit(p.i), from = players.find(q => q !== p && save.looks[q.i] === o[0]); if (from) putOn(from.i, mine); putOn(p.i, o); free.splice(k, 1); } } }
@@ -254,7 +254,7 @@ function drawGuide() {
   if (hint) { const [p, s, way] = hint, t = (players.length > 1 ? nameOf(p) + ': ' : '') + s; g.font = '50px Fredoka, sans-serif'; const w = Math.min(W - 60, g.measureText(t).width + (way ? 200 : 80)), y = 830; g.fillStyle = INK + 'e0'; g.beginPath(); g.roundRect(W / 2 - w / 2, y - 48, w, 96, 48); g.fill(); g.strokeStyle = COLORS[p.i]; g.lineWidth = 6; g.stroke(); fit(t, y + 2, 50, '#fff', W / 2, w - (way ? 170 : 50)); if (way) { const x = W / 2 + way * (w / 2 - 48) + Math.sin(now() / 150) * 8 * way; g.fillStyle = COLORS[p.i]; g.beginPath(); g.moveTo(x + way * 26, y); g.lineTo(x - way * 16, y - 28); g.lineTo(x - way * 16, y + 28); g.fill(); } }
   if (now() < notice[1] && state !== 'over') { const y = state === 'play' && game.noticeY || 940; g.font = '54px Fredoka, sans-serif'; const w = Math.min(g.measureText(notice[0]).width + 70, W - 30); if (state === 'play') { g.fillStyle = '#1a0b2ecc'; g.beginPath(); g.roundRect(W / 2 - w / 2, y - 42, w, 84, 42); g.fill(); } fit(notice[0], y, 54, '#7be04a'); }
 }
-function tags() { for (const p of players) if (p.vb) { const c = reach(p); const y = clamp(c.y - c.sw * (cartoon ? 2.75 : 1.75), 226, 900), z = many() ? 32 : 40; note4(nameOf(p), y, z, COLORS[p.i], c.x, 400); } }
+function tags() { for (const p of players) if (p.vb) { const c = reach(p); const y = clamp(c.y + c.sw * (lookOf(p).me ? 1.15 : cartoon ? -2.75 : -1.75), 226, 900), z = many() ? 32 : 40; note4(nameOf(p), y, z, COLORS[p.i], c.x, 400); } }
 let prev = now(), showStats = false;
 const gathering = () => state === 'join' && L() > 0 && stateT < L(), coaching = () => state === 'join' && game && lessonOf() && !missing() && stateT <= J() && !gathering();
 function show3D() {
@@ -285,4 +285,4 @@ addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (e.ctrlKey 
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !paused) togglePause(); if (!document.hidden) ac?.resume?.(); });
 try { self.speechSynthesis?.getVoices(); } catch {} // browsers load the voice list only after it is first asked for
-document.fonts.load('40px Fredoka'); { let i = 0; const early = setInterval(() => { if (P3.ready) { clearInterval(early); Sculpt.want(...save.looks.map(l => LOOKS[l])); } else if (++i > 240) clearInterval(early); }, 250); } loop();
+document.fonts.load('40px Fredoka'); { let i = 0; const early = setInterval(() => { if (P3.ready) { clearInterval(early); Sculpt.want(...save.looks.map((l, i) => LOOKS[l === ME ? STAND_IN[i] : l])); } else if (++i > 240) clearInterval(early); }, 250); } loop();

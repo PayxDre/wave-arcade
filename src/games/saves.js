@@ -14,10 +14,11 @@ function ball(x, y, r, a, gold) {
 function seg(px, py, a, b) { const dx = b.x - a.x, dy = b.y - a.y, k = clamp(((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(px - a.x - dx * k, py - a.y - dy * k); }
 function blocked(p, b) {
   const R = (b.r + 42) * aid(p);
-  for (const h of p.hands) if (fresh(h) && seg(b.tx, b.ty, h, { x: h.x + h.vx * .03, y: h.y + h.vy * .03 }) < R) return true;
+  const hang = [0, 1].map(i => resting(p, i, p.hands[i])); // arms just hanging down are not trying to save anything
+  for (const [i, h] of p.hands.entries()) if (!hang[i] && fresh(h) && seg(b.tx, b.ty, h, { x: h.x + h.vx * .03, y: h.y + h.vy * .03 }) < R) return true;
   if (useMouse) return false; const sw = reach(p).sw, head = joint(p, 0);
   if (head && Math.hypot(head.x - b.tx, head.y - b.ty) < sw * .35 + b.r * .7) return true;
-  return [[13, 15], [14, 16]].some(([i, j]) => { const a = joint(p, i), c = joint(p, j); return a && c && Math.min(a.v, c.v) > .4 && seg(b.tx, b.ty, a, c) < R; });
+  return [[13, 15], [14, 16]].some(([i, j], n) => { if (hang[n]) return false; const a = joint(p, i), c = joint(p, j); return a && c && Math.min(a.v, c.v) > .4 && seg(b.tx, b.ty, a, c) < R; });
 }
 GAMES.push({
   id: 'saves', title: 'Super Saves', line: 'Put a hand on the ring to stop the ball', tip: () => 'Gold balls are worth three!', bg: ['#11713d', '#15834a'], tint: '#07341c55', stars: [[10, 20, 32], [18, 36, 55], [25, 52, 82]],

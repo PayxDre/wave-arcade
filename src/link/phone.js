@@ -20,11 +20,13 @@ function aloud(s) { try { const v = speechSynthesis.getVoices().filter(v => v.lo
 // ---- Link to the TV: see phone-ws.js (desktop program) and phone-peer.js (website) ----
 let linked = false, tvs = 0, problem = '';
 /*LINK*/
-let tv = null, more = 0;
-const heard = m => { if (m.reset && Tracker.up) Tracker.boot(Tracker.where).catch(e => Tracker.failed(e)); if (m.n) { want = m.n; more = m.more ? 1 : 0; } if (typeof m.say === 'string') aloud(m.say.slice(0, 160)); if (m.tv) tv = m.tv; if (m.ping !== undefined) send({ pong: m.ping, at: now() }); if (m.tvs !== undefined) tvs = m.tvs; };
+let tv = null, more = 0, faces = 0;
+const heard = m => { if (m.reset && Tracker.up) Tracker.boot(Tracker.where).catch(e => Tracker.failed(e)); if (m.n) { want = m.n; more = m.more ? 1 : 0; } if (m.face !== undefined) faces = m.face ? 1 : 0; if (typeof m.say === 'string') aloud(m.say.slice(0, 160)); if (m.tv) tv = m.tv; if (m.ping !== undefined) send({ pong: m.ping, at: now() }); if (m.tvs !== undefined) tvs = m.tvs; };
 function result({ poses, tops, t, ms, mode }) {
   if (!live) return; const T = now(), r = x => Math.round(x * 1e4) / 1e4; fps += (1000 / Math.max(1, T - lastDone) - fps) * .1; lastDone = T; if (poses.length) { seen = T; const p = poses[0]; box = Math.abs(p[11][0] - p[12][0]); }
   send({ t: Math.round(t * 10) / 10, size: [video.videoWidth, video.videoHeight], light: Math.round(light), ms: Math.round(ms), mode, tops, poses: poses.map(p => KEYS.flatMap(k => p[k].map(r))) });
+  // Faces are sent only while someone on the TV is playing as themselves, and less often if the TV is struggling
+  if (faces) Mugs.look(poses, tv && tv.fps && tv.fps < 24 ? 260 : 75, (c, x, y, done) => c.toBlob(b => { if (!b || b.size > 9000) { done(); return; } const f = new FileReader(); f.onloadend = () => { done(); if (live && faces && typeof f.result === 'string') sendFace({ face: [r(x), r(y), f.result.slice(f.result.indexOf(',') + 1)] }); }; f.readAsDataURL(b); }, 'image/jpeg', .62), t);
   if (!$('rest').hidden) return; const w = over.width = video.videoWidth, h = over.height = video.videoHeight; pen.lineCap = 'round';
   poses.forEach((p, i) => { pen.strokeStyle = ['#ffd21f', '#35e0ff', '#ff6fae', '#7be04a', '#ff8f2e'][i % 5]; pen.lineWidth = h / 70; for (const [a, b] of BONES) if (p[a][2] > .4 && p[b][2] > .4) { pen.beginPath(); pen.moveTo(p[a][0] * w, p[a][1] * h); pen.lineTo(p[b][0] * w, p[b][1] * h); pen.stroke(); } });
 }

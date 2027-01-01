@@ -10,7 +10,8 @@ function link() {
 function linkReset() { viaPost = false; }
 function unlink() { sock?.close(); }
 function send(m) {
-  const s = JSON.stringify(m);
-  if (!viaPost) { if (sock && sock.readyState === 1 && sock.bufferedAmount < 4000) sock.send(s); return; }
+  if (viaPost && face9 && m.poses) { m = { ...m, ...face9 }; if (!posting) face9 = null; } const s = JSON.stringify(m);
+  if (!viaPost) { if (sock && sock.readyState === 1 && sock.bufferedAmount < 12000) sock.send(s); return; }
   if (posting) return; posting = true; fetch('/pose', { method: 'POST', body: s }).then(r => r.json()).then(m => { linked = true; heard(m); }).catch(() => { linked = false; }).finally(() => { posting = false; });
 }
+let face9 = null; const sendFace = m => { if (viaPost) face9 = m; else if (sock && sock.readyState === 1 && sock.bufferedAmount === 0) sock.send(JSON.stringify(m)); }; // only when nothing else is waiting
