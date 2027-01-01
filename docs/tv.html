@@ -13530,28 +13530,163 @@ let SHAPES;
       o.vy -= v * c * (1 + bounce);
     }
     return -v;
-  }, bolt2 = function(x0, y0, x1, y1, col, w, wild) {
-    const n = Math.max(4, Math.round(Math.hypot(x1 - x0, y1 - y0) / 42)), pts = [[x0, y0]], L2 = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L2, ny = (x1 - x0) / L2;
-    for (let i = 1; i < n; i++) {
-      const t = i / n, j = (Math.random() - 0.5) * wild * Math.sin(t * Math.PI);
-      pts.push([lerp(x0, x1, t) + nx * j, lerp(y0, y1, t) + ny * j]);
+  }, spark2 = function(x, y, r, h) {
+    const k2 = (Math.round(h / 15) * 15 % 360 + 360) % 360, c = lights[k2] || (lights[k2] = (() => {
+      const c2 = document.createElement("canvas");
+      c2.width = c2.height = 64;
+      const q = c2.getContext("2d"), f = q.createRadialGradient(32, 32, 1, 32, 32, 32);
+      f.addColorStop(0, "rgba(255,255,255,.98)");
+      f.addColorStop(0.2, `hsla(${k2},100%,78%,.9)`);
+      f.addColorStop(0.5, `hsla(${k2},100%,58%,.34)`);
+      f.addColorStop(1, `hsla(${k2},100%,50%,0)`);
+      q.fillStyle = f;
+      q.fillRect(0, 0, 64, 64);
+      return c2;
+    })());
+    g.drawImage(c, x - r, y - r, r * 2, r * 2);
+  }, bolt2 = function(x0, y0, x1, y1, col, w, wild, forks = 2) {
+    const L2 = Math.hypot(x1 - x0, y1 - y0) || 1, n = clamp(Math.round(L2 / 46), 4, 22), nx = -(y1 - y0) / L2, ny = (x1 - x0) / L2, z = Math.floor(stateT * 20) * 13.7 + ++bn * 91.3, at2 = (i) => {
+      const t = i / n, j = ((hash(z + i) - 0.5) * 0.7 + (hash(z + 50 + Math.floor(i / 3)) - 0.5) * 0.7) * wild * Math.sin(t * Math.PI);
+      return [lerp(x0, x1, t) + nx * j, lerp(y0, y1, t) + ny * j];
+    }, pts = Array.from({ length: n + 1 }, (_, i) => at2(i)), arms = [];
+    for (let f = 0; f < forks && n > 5; f++) {
+      const i = 1 + Math.floor(hash(z + 70 + f) * (n - 2)), s = hash(z + 80 + f) > 0.5 ? 1 : -1, l = L2 * (0.1 + hash(z + 90 + f) * 0.14);
+      let [x, y] = pts[i];
+      const arm = [[x, y]];
+      for (let q = 1; q < 4; q++) {
+        x += (x1 - x0) / L2 * l * 0.3 + nx * s * l * 0.34 + (hash(z + f * 9 + q) - 0.5) * 26;
+        y += (y1 - y0) / L2 * l * 0.3 + ny * s * l * 0.34 + (hash(z + f * 7 + q + 3) - 0.5) * 26;
+        arm.push([x, y]);
+      }
+      arms.push(arm);
     }
-    pts.push([x1, y1]);
     g.lineCap = g.lineJoin = "round";
-    for (const [c, k2, a] of [[col, 5, 0.22], [col, 2.4, 0.55], ["#ffffff", 1, 1]]) {
+    for (const [c, k2, a] of [[col, 6, 0.2], [col, 2.5, 0.55], ["#ffffff", 1, 1]]) {
       g.globalAlpha = a;
       g.strokeStyle = c;
       g.lineWidth = w * k2;
       g.beginPath();
-      pts.forEach((p) => g.lineTo(...p));
+      pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p));
       g.stroke();
+      if (arms.length) {
+        g.lineWidth = w * k2 * 0.5;
+        g.beginPath();
+        for (const arm of arms) arm.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p));
+        g.stroke();
+      }
     }
     g.globalAlpha = 1;
     return pts;
-  }, open2 = function(i) {
+  }, ribbons2 = function(life, passes, put) {
+    var _a2;
+    const runs = {};
+    for (const b of bits) (runs[_a2 = b.id] || (runs[_a2] = [])).push(b);
+    g.lineCap = g.lineJoin = "round";
+    for (const [k2, a] of passes) for (const id in runs) {
+      const R = runs[id];
+      for (let i = 0; i < R.length; ) {
+        let e = i + 1;
+        while (e < R.length && e - i < 7 && R[e].x0 === R[e - 1].x1 && R[e].y0 === R[e - 1].y1) e++;
+        const m = R[i + e >> 1] || R[i], f = 1 - (stateT - m.t) / life;
+        g.globalAlpha = a * clamp(f * 1.6, 0, 1);
+        g.strokeStyle = m.c;
+        g.lineWidth = m.w * k2 * (0.4 + Math.max(0, f) * 0.6);
+        g.beginPath();
+        put(R, i, e);
+        g.stroke();
+        i = e;
+      }
+    }
+    g.globalAlpha = 1;
+  }, wantNext2 = function(dt) {
+    const need = TOYS2[k].slowNext ? 1.5 : 0.75;
+    for (const p of players) {
+      const i = aloft(p);
+      if (i < 0) {
+        p.nextUp = Math.max(0, (p.nextUp || 0) - dt * 2.5);
+        if (!p.nextUp) p.nextDone = false;
+        continue;
+      }
+      p.nextHand = i;
+      if (p.nextDone || since2 < 1.2) continue;
+      if (!p.nextUp) tone(520, 0.1, "sine", 0.25, 1.3);
+      p.nextUp = (p.nextUp || 0) + dt / need;
+      if (p.nextUp >= 1) {
+        const h = p.hands[i], at2 = { p, x: hx(h), y: hy(h) };
+        for (const q of players) {
+          q.nextDone = true;
+          q.nextUp = 0;
+        }
+        p.nextUp = 0.01;
+        open2(k + 1, at2);
+        return true;
+      }
+    }
+    return false;
+  }, drawNext2 = function(T) {
+    for (const p of players) if (p.nextUp > 0.04 && !p.nextDone) {
+      const h = p.hands[p.nextHand || 0], x2 = clamp(hx(h), 80, W - 80), y2 = Math.max(90, hy(h));
+      circle(x2, y2, 62, "#14083090");
+      dial(x2, y2, 62, p.nextUp, COLORS[p.i], 15);
+      arrow9(x2, y2, 28, "#ffffff");
+    }
+    if (useMouse) return;
+    const big = since2 > 14 ? 1 + Math.sin(T / 260) * 0.06 : 0.8, x = W - 104, y = 838;
+    g.save();
+    g.translate(x, y);
+    g.scale(big, big);
+    g.fillStyle = "#140830a8";
+    rounded(-84, -140, 168, 250, 38);
+    g.fill();
+    person(-16, -48, 0.6, "#ffd21f", waving(T));
+    arrow9(54, -66, 15, "#ffe45c");
+    g.font = "44px Fredoka, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = "#ffffff";
+    g.fillText("Next", 0, 72);
+    g.restore();
+  }, drawToys2 = function(T) {
+    bn = 0;
+    const o = old9;
+    if (o && (o.t += drawStep / 0.6) >= 1) old9 = null;
+    if (!old9) {
+      TOYS2[k].draw(T);
+      return;
+    }
+    const e = 1 - (1 - o.t) ** 2, R = e * Math.hypot(W, 1e3), keep2 = [k, bits, S2], all = () => {
+      g.beginPath();
+      g.arc(o.x, o.y, Math.max(1, R), 0, TAU);
+    };
+    g.save();
+    all();
+    g.rect(W + 50, -50, -W - 100, 1100);
+    g.clip("evenodd");
+    [k, bits, S2] = [o.k, o.bits, o.S];
+    TOYS2[k].draw(T);
+    [k, bits, S2] = keep2;
+    g.restore();
+    g.save();
+    all();
+    g.clip();
+    TOYS2[k].draw(T);
+    g.restore();
+    g.globalAlpha = 1 - o.t;
+    ring(o.x, o.y, R, "#ffffff", 12);
+    ring(o.x, o.y, R * 0.97, o.c, 30);
+    g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 18; i++) {
+      const a = i / 18 * TAU + o.t * 1.4;
+      spark2(o.x + Math.cos(a) * R, o.y + Math.sin(a) * R, 54 * (1 - o.t) + 10, i * 20);
+    }
+    g.globalCompositeOperation = "source-over";
+    g.globalAlpha = 1;
+  }, open2 = function(i, by) {
+    if (state === "play" && S2 && TOYS2[k] && since2 > 0.3) old9 = { k, bits, S: S2, t: 0, x: by ? by.x : W / 2, y: by ? by.y : 500, c: by ? COLORS[by.p.i] : "#ffffff" };
     k = (i + TOYS2.length) % TOYS2.length;
     since2 = 0;
     bits = [];
+    S2 = null;
     for (const p of players) {
       p.clap0 = void 0;
       p.push = [];
@@ -13562,7 +13697,7 @@ let SHAPES;
     }
     TOYS2[k].init();
     tried.add(k);
-    speak(TOYS2[k].name + ". " + TOYS2[k].say);
+    speak(TOYS2[k].name + ". " + TOYS2[k].say + (tried.size < 3 && !useMouse ? " Put one hand up for the next one!" : ""));
     sfx.gold();
     for (const p of players) p.score = tried.size;
     buttons2();
@@ -13570,7 +13705,7 @@ let SHAPES;
     tiles = [tile(W - 125, 90, 210, 120, () => open2(k + 1), label("Next", 54, 210), { col: "#be185d", stay: true, slow: 1.3 })];
     focus = -1;
   };
-  var hit = hit2, bolt = bolt2, open = open2, buttons = buttons2;
+  var hit = hit2, spark = spark2, bolt = bolt2, ribbons = ribbons2, wantNext = wantNext2, drawNext = drawNext2, drawToys = drawToys2, open = open2, buttons = buttons2;
   let k, since2, bits, S2, tried;
   const hx = (h) => {
     var _a2;
@@ -13612,6 +13747,36 @@ let SHAPES;
     }
     return out2;
   };
+  const thick = () => lean ? 0.55 : 1;
+  const lights = {};
+  let bn = 0;
+  const films = {};
+  const bubble = (h) => {
+    const k2 = Math.round(h / 20) * 20;
+    return films[k2] || (films[k2] = (() => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 192;
+      const q = c.getContext("2d"), f = q.createRadialGradient(66, 62, 9, 96, 96, 95);
+      f.addColorStop(0, "#ffffff50");
+      f.addColorStop(0.7, `hsla(${k2},90%,75%,.14)`);
+      f.addColorStop(0.9, `hsla(${k2 + 50},95%,78%,.5)`);
+      f.addColorStop(1, `hsla(${k2},95%,82%,.85)`);
+      q.fillStyle = f;
+      q.beginPath();
+      q.arc(96, 96, 95, 0, TAU);
+      q.fill();
+      q.strokeStyle = "#ffffffd8";
+      q.lineWidth = 8;
+      q.lineCap = "round";
+      q.beginPath();
+      q.arc(96, 96, 73, 3.6, 4.5);
+      q.stroke();
+      q.beginPath();
+      q.arc(96, 96, 76, 0.6, 0.9);
+      q.stroke();
+      return c;
+    })());
+  };
   const NOTES = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26], chime = (i, len2 = 0.6, v = 0.3) => tone(262 * 2 ** (NOTES[(i % 12 + 12) % 12] / 12), len2, "triangle", v);
   const TOYS2 = [
     {
@@ -13650,9 +13815,14 @@ let SHAPES;
       },
       draw(T) {
         for (const q of pairs()) bolt2(hx(q.a), hy(q.a), hx(q.b), hy(q.b), q.self ? q.col : "#8fd8ff", q.self ? 5 : 7, 60 + Math.hypot(hx(q.a) - hx(q.b), hy(q.a) - hy(q.b)) * 0.16);
+        g.globalCompositeOperation = "lighter";
         for (const q of hands()) {
-          circle(q.x, q.y, 26 + Math.random() * 8, "#bff4ff66");
-          circle(q.x, q.y, 12, "#fff");
+          const v = Math.min(1, Math.hypot(q.vx, q.vy) / 1600);
+          spark2(q.x, q.y, 84 + v * 60 + Math.sin(stateT * 31 + q.x) * 8, 195);
+          spark2(q.x, q.y, 40, 50);
+        }
+        g.globalCompositeOperation = "source-over";
+        for (const q of hands()) {
           if (oneHand()) bolt2(q.x, q.y, q.x + rnd(-160, 160), q.y + rnd(-160, 160), COLORS[q.p.i], 3, 50);
           if (S2.storm > 0.5) bolt2(q.x + rnd(-120, 120), -20, q.x, q.y, COLORS[q.p.i], 8, 150);
         }
@@ -13779,17 +13949,8 @@ let SHAPES;
       },
       draw() {
         for (const o of bits) {
-          const q = g.createRadialGradient(o.x - o.r * 0.3, o.y - o.r * 0.35, o.r * 0.1, o.x, o.y, o.r);
-          q.addColorStop(0, "#ffffff50");
-          q.addColorStop(0.75, `hsla(${o.h},90%,75%,.14)`);
-          q.addColorStop(1, `hsla(${o.h},95%,80%,.75)`);
-          circle(o.x, o.y, o.r, q);
-          g.strokeStyle = "#ffffffd0";
-          g.lineWidth = 5;
-          g.lineCap = "round";
-          g.beginPath();
-          g.arc(o.x, o.y, o.r * 0.76, 3.6, 4.5);
-          g.stroke();
+          const w = 1 + Math.sin(o.p * 3) * 0.035, r = o.r * Math.min(1, 0.3 + (o.age || 0) * 4);
+          g.drawImage(bubble(o.h), o.x - r * w, o.y - r / w, r * 2 * w, r * 2 / w);
         }
         text(S2.n + " popped", W / 2, 135, 50, "#ffe45c");
       }
@@ -13803,26 +13964,18 @@ let SHAPES;
       update(dt) {
         for (const q of hands()) {
           const l = q.h.pen;
-          if (l && stateT - l.t < 0.2 && Math.hypot(q.x - l.x, q.y - l.y) > 7) bits.push({ x0: l.x, y0: l.y, x1: q.x, y1: q.y, t: stateT, c: hue(stateT * 60 + q.p.i * 72 + q.i * 36), w: clamp(34 - Math.hypot(q.vx, q.vy) * 8e-3, 9, 32) });
-          if (!l || stateT - l.t > 0.2 || Math.hypot(q.x - l.x, q.y - l.y) > 7) q.h.pen = { x: q.x, y: q.y, t: stateT };
+          if (l && stateT - l.t < 0.2 && Math.hypot(q.x - l.x, q.y - l.y) > 13) bits.push({ id: q.p.i * 2 + q.i, x0: l.x, y0: l.y, x1: q.x, y1: q.y, t: stateT, c: hue(stateT * 60 + q.p.i * 72 + q.i * 36), w: clamp(34 - Math.hypot(q.vx, q.vy) * 8e-3, 9, 32) });
+          if (!l || stateT - l.t > 0.2 || Math.hypot(q.x - l.x, q.y - l.y) > 13) q.h.pen = { x: q.x, y: q.y, t: stateT };
           else l.t = stateT;
         }
-        bits = bits.filter((b) => stateT - b.t < 6).slice(-900);
+        bits = bits.filter((b) => stateT - b.t < 6).slice(-Math.round(520 * thick()));
       },
       draw() {
-        g.lineCap = "round";
-        for (const [k2, a] of [[2.6, 0.16], [1, 0.95]]) for (const b of bits) {
-          const f = 1 - (stateT - b.t) / 6;
-          g.globalAlpha = a * Math.min(1, f * 1.6);
-          g.strokeStyle = b.c;
-          g.lineWidth = b.w * k2 * (0.4 + f * 0.6);
-          g.beginPath();
-          g.moveTo(b.x0, b.y0);
-          g.lineTo(b.x1, b.y1);
-          g.stroke();
-        }
-        g.globalAlpha = 1;
-        for (const q of hands()) circle(q.x, q.y, 16, "#fff");
+        ribbons2(6, [[2.6, 0.17], [1, 0.95]], (R, i, e) => {
+          g.moveTo(R[i].x0, R[i].y0);
+          for (let n = i; n < e; n++) g.lineTo(R[n].x1, R[n].y1);
+        });
+        for (const q of hands()) spark2(q.x, q.y, 58, stateT * 60 + q.p.i * 72 + q.i * 36);
       }
     },
     { name: "Snowfall", say: "Hold out your arms and catch the snow. Then shake it off!", init() {
@@ -13948,20 +14101,28 @@ let SHAPES;
         o.y = (o.y + o.vy * dt + 1e3) % 1e3;
       }
     }, draw() {
+      const sets = {};
       for (const o of bits) {
-        const v = Math.hypot(o.vx, o.vy);
-        g.strokeStyle = hue(o.c + v * 0.12, 70);
-        g.lineWidth = o.r;
-        g.lineCap = "round";
+        const v = Math.hypot(o.vx, o.vy), k2 = Math.round((o.c + v * 0.12) / 30) % 12 * 10 + Math.round(o.r / 2.6);
+        (sets[k2] || (sets[k2] = [])).push(o);
+      }
+      g.lineCap = "round";
+      for (const k2 in sets) {
+        g.strokeStyle = hue(Math.floor(k2 / 10) * 30, 70);
+        g.lineWidth = k2 % 10 * 2.6;
         g.beginPath();
-        g.moveTo(o.x, o.y);
-        g.lineTo(o.x - o.vx * 0.035 - 0.1, o.y - o.vy * 0.035);
+        for (const o of sets[k2]) {
+          g.moveTo(o.x, o.y);
+          g.lineTo(o.x - o.vx * 0.04 - 0.1, o.y - o.vy * 0.04);
+        }
         g.stroke();
       }
+      g.globalCompositeOperation = "lighter";
       for (const q of hands()) {
-        circle(q.x, q.y, 34, COLORS[q.p.i] + "50");
-        circle(q.x, q.y, 14, "#fff");
+        spark2(q.x, q.y, 110 + Math.sin(stateT * 5) * 12, 270);
+        spark2(q.x, q.y, 46, 200);
       }
+      g.globalCompositeOperation = "source-over";
     } },
     { name: "Fireworks", say: "Throw your hands up to launch rockets", init() {
       bits = [];
@@ -13987,7 +14148,8 @@ let SHAPES;
           if (Math.random() < 0.8) bits.push({ x: o.x, y: o.y, vx: rnd(-30, 30), vy: rnd(20, 90), c: 40, life: 0.4, max: 0.4, r: 4 });
           if (o.fuse < 0 || o.y < 150) {
             bits.splice(bits.indexOf(o), 1);
-            const n = 64, shape2 = Math.floor(rnd(0, 3));
+            bits.push({ x: o.x, y: o.y, vx: 0, vy: 0, c: o.c, life: 0.22, max: 0.22, r: 95 });
+            const n = Math.round(64 * thick()), shape2 = Math.floor(rnd(0, 3));
             for (let i = 0; i < n; i++) {
               const a = i / n * TAU, k2 = shape2 === 0 ? rnd(120, 520) : shape2 === 1 ? 400 : 300 + 170 * Math.cos(a * 5);
               bits.push({ x: o.x, y: o.y, vx: Math.cos(a) * k2, vy: Math.sin(a) * k2, c: o.c + rnd(-18, 18), life: rnd(0.9, 1.5), max: 1.5, r: rnd(4, 8) });
@@ -14001,13 +14163,15 @@ let SHAPES;
           o.vy *= 1 - dt * 1.4;
         }
       }
-      bits = bits.filter((o) => o.rocket || o.life > 0).slice(-900);
+      bits = bits.filter((o) => o.rocket || o.life > 0).slice(-Math.round(620 * thick()));
     }, draw() {
+      g.globalCompositeOperation = "lighter";
       for (const o of bits) {
         g.globalAlpha = o.rocket ? 1 : clamp(o.life / o.max * 1.6, 0, 1);
-        circle(o.x, o.y, o.rocket ? 11 : o.r, hue(o.c + 360, o.rocket ? 80 : 66));
+        spark2(o.x, o.y, o.rocket ? 30 : o.r * 2.7, o.c + 360);
       }
       g.globalAlpha = 1;
+      g.globalCompositeOperation = "source-over";
     } },
     { name: "Balloon keep-up", say: "Work together. Do not let them touch the ground!", init() {
       bits = [];
@@ -14082,6 +14246,11 @@ let SHAPES;
     } },
     { name: "Paint splat", say: "Swing your arms to throw paint at the wall", init() {
       bits = [];
+      const c = document.createElement("canvas");
+      c.width = Math.round(W / 2);
+      c.height = 500;
+      S2 = { wall: c, pen: c.getContext("2d") };
+      S2.pen.scale(0.5, 0.5);
     }, update(dt) {
       for (const q of hands()) {
         const v = Math.hypot(q.vx, q.vy);
@@ -14093,23 +14262,37 @@ let SHAPES;
           tone(rnd(160, 240), 0.12, "sine", 0.3, 0.5);
         }
       }
-      bits = bits.slice(-85);
+      while (bits.length && (stateT - bits[0].t > 2.2 || bits.length > 14)) {
+        const b = bits.shift(), q = S2.pen;
+        S2.dry = (S2.dry || 0) + 1;
+        if (S2.dry % 6 === 0) {
+          q.globalCompositeOperation = "destination-out";
+          q.globalAlpha = 0.09;
+          q.fillRect(0, 0, W, 1e3);
+          q.globalAlpha = 1;
+          q.globalCompositeOperation = "source-over";
+        }
+        this.blob(b, q, 9);
+      }
     }, draw() {
-      for (const b of bits) {
-        const k2 = Math.min(1, (stateT - b.t) * 9);
-        g.fillStyle = b.c;
-        g.beginPath();
-        g.arc(b.x, b.y, b.r * k2, 0, TAU);
+      if (S2.dry) g.drawImage(S2.wall, 0, 0, W, 1e3);
+      for (const b of bits) this.blob(b, g, stateT - b.t);
+    }, blob(b, g2, age) {
+      {
+        const k2 = popOut(Math.min(1, age * 5));
+        g2.fillStyle = b.c;
+        g2.beginPath();
+        g2.arc(b.x, b.y, b.r * k2, 0, TAU);
         for (const [a, d, r] of b.d) {
           const x = b.x + Math.cos(b.a + a) * b.r * d * k2, y = b.y + Math.sin(b.a + a) * b.r * d * k2;
-          g.moveTo(x, y);
-          g.arc(x, y, b.r * r, 0, TAU);
+          g2.moveTo(x, y);
+          g2.arc(x, y, b.r * r, 0, TAU);
         }
-        g.fill();
-        const l = b.drip * Math.min(1, (stateT - b.t) * 0.5);
-        g.beginPath();
-        g.roundRect(b.x - b.r * 0.13, b.y, b.r * 0.26, b.r + l, b.r * 0.13);
-        g.fill();
+        g2.fill();
+        const l = b.drip * Math.min(1, age * 0.5);
+        g2.beginPath();
+        g2.roundRect(b.x - b.r * 0.13, b.y, b.r * 0.26, b.r + l, b.r * 0.13);
+        g2.fill();
       }
     } },
     {
@@ -14122,7 +14305,7 @@ let SHAPES;
       update(dt) {
         S2.roar -= dt;
         for (const q of hands()) {
-          const v = Math.hypot(q.vx, q.vy), n = v > 900 ? 5 : 2;
+          const v = Math.hypot(q.vx, q.vy), n = v > 900 ? 3 : 1;
           for (let i = 0; i < n; i++) bits.push({ x: q.x + rnd(-30, 30), y: q.y + rnd(-16, 16), vx: q.vx * 0.28 + rnd(-70, 70), vy: q.vy * 0.22 - rnd(220, 620), r: rnd(20, 40) * (1 + Math.min(1.3, v / 1600)), life: 1, blue: q.p.i % 2 });
           if (v > 1500 && S2.roar < 0) {
             S2.roar = 0.3;
@@ -14136,15 +14319,15 @@ let SHAPES;
           o.vx *= 1 - dt * 2;
           o.vy -= 260 * dt;
         }
-        bits = bits.filter((o) => o.life > 0).slice(-420);
+        bits = bits.filter((o) => o.life > 0).slice(-Math.round(150 * thick()));
       },
       draw() {
         g.save();
         g.globalCompositeOperation = "lighter";
         for (const o of bits) {
-          const k2 = o.life, c = o.blue ? k2 > 0.6 ? "#9fe8ff" : k2 > 0.3 ? "#3a8cff" : "#5a2ad0" : k2 > 0.6 ? "#ffd35a" : k2 > 0.3 ? "#ff7a1f" : "#c0261a";
-          g.globalAlpha = Math.min(0.26, k2 * 0.4);
-          circle(o.x, o.y, o.r * (0.35 + k2 * 0.85), c);
+          const k2 = o.life;
+          g.globalAlpha = Math.min(0.62, k2 * 0.8);
+          spark2(o.x, o.y, o.r * (0.75 + k2 * 0.8), o.blue ? k2 > 0.8 ? 195 : k2 > 0.45 ? 210 : 255 : k2 > 0.8 ? 45 : k2 > 0.45 ? 22 : 5);
         }
         g.globalAlpha = 1;
         g.restore();
@@ -14239,13 +14422,13 @@ let SHAPES;
       update(dt) {
         S2.t -= dt;
         if (S2.t < 0) {
-          S2.t = 0.07;
+          S2.t = lean ? 0.16 : 0.11;
           for (const p of players) {
             const q = poseOf(p);
             if (q) bits.push({ j: [[15, 13, 11, 12, 14, 16], [11, 23, 25, 27], [12, 24, 26, 28], [23, 24]].map((L2) => L2.map((i) => q.j[i] && [q.j[i].x, q.j[i].y]).filter(Boolean)), head: [q.j.head.x, q.j.head.y], w: q.sw, t: stateT, c: stateT * 90 + p.i * 120 });
           }
         }
-        bits = bits.filter((b) => stateT - b.t < 1.5).slice(-70);
+        bits = bits.filter((b) => stateT - b.t < 1.5).slice(-Math.round(26 * thick()));
       },
       draw() {
         g.save();
@@ -14258,13 +14441,12 @@ let SHAPES;
           g.strokeStyle = hue(b.c);
           g.lineWidth = b.w * 0.2;
           const cx = b.head[0], cy = b.head[1] + b.w * 1.4, P = ([x, y]) => [cx + (x - cx) * z, cy + (y - cy) * z];
-          for (const L2 of b.j) {
-            g.beginPath();
-            L2.forEach((v) => g.lineTo(...P(v)));
-            g.stroke();
-          }
+          g.beginPath();
+          for (const L2 of b.j) L2.forEach((v, i) => i ? g.lineTo(...P(v)) : g.moveTo(...P(v)));
           const h = P(b.head);
-          ring(h[0], h[1], b.w * 0.55 * z, hue(b.c), b.w * 0.16);
+          g.moveTo(h[0] + b.w * 0.55 * z, h[1]);
+          g.arc(h[0], h[1], b.w * 0.55 * z, 0, TAU);
+          g.stroke();
         }
         g.restore();
         g.globalAlpha = 1;
@@ -14360,37 +14542,31 @@ let SHAPES;
       update(dt) {
         for (const q of hands()) {
           const x = q.x - W / 2, y = q.y - 540, l = q.h.pen;
-          if (l && stateT - l.t < 0.2 && Math.hypot(x - l.x, y - l.y) > 9) bits.push({ a: [l.x, l.y], b: [x, y], t: stateT, c: stateT * 50 + q.p.i * 90 + q.i * 45, w: clamp(30 - Math.hypot(q.vx, q.vy) * 8e-3, 8, 28) });
-          if (!l || stateT - l.t > 0.2 || Math.hypot(x - l.x, y - l.y) > 9) q.h.pen = { x, y, t: stateT };
+          if (l && stateT - l.t < 0.2 && Math.hypot(x - l.x, y - l.y) > 15) bits.push({ id: q.p.i * 2 + q.i, x0: l.x, y0: l.y, x1: x, y1: y, t: stateT, c: hue(stateT * 50 + q.p.i * 90 + q.i * 45), w: clamp(30 - Math.hypot(q.vx, q.vy) * 8e-3, 8, 28) });
+          if (!l || stateT - l.t > 0.2 || Math.hypot(x - l.x, y - l.y) > 15) q.h.pen = { x, y, t: stateT };
           else l.t = stateT;
         }
-        bits = bits.filter((b) => stateT - b.t < 4.5).slice(-170);
+        bits = bits.filter((b) => stateT - b.t < 4.5).slice(-Math.round(130 * thick()));
       },
       draw() {
         g.save();
         g.translate(W / 2, 540);
         g.rotate(stateT * 0.12);
-        g.lineCap = "round";
-        for (const b of bits) {
-          const f = 1 - (stateT - b.t) / 4.5;
-          g.globalAlpha = Math.min(1, f * 1.5);
-          g.strokeStyle = hue(b.c);
-          g.lineWidth = b.w * (0.4 + f * 0.6);
-          g.beginPath();
-          for (let i = 0; i < 8; i++) {
-            const a = i * TAU / 8, co = Math.cos(a), si = Math.sin(a), m = i % 2 ? -1 : 1;
-            g.moveTo(b.a[0] * m * co - b.a[1] * si, b.a[0] * m * si + b.a[1] * co);
-            g.lineTo(b.b[0] * m * co - b.b[1] * si, b.b[0] * m * si + b.b[1] * co);
+        ribbons2(4.5, [[1, 1]], (R, i, e) => {
+          for (let n = 0; n < 6; n++) {
+            const a = n * TAU / 6, co = Math.cos(a), si = Math.sin(a), m = n % 2 ? -1 : 1, to = (x, y) => [x * m * co - y * si, x * m * si + y * co];
+            g.moveTo(...to(R[i].x0, R[i].y0));
+            for (let q = i; q < e; q++) g.lineTo(...to(R[q].x1, R[q].y1));
           }
-          g.stroke();
-        }
+        });
         g.restore();
         g.globalAlpha = 1;
-        for (const q of hands()) circle(q.x, q.y, 14, "#fff");
+        for (const q of hands()) spark2(q.x, q.y, 50, stateT * 50 + q.p.i * 90 + q.i * 45);
       }
     },
     {
       name: "Butterflies",
+      slowNext: true,
       say: "Hold your hands still and they will land. Clap to scatter them!",
       init() {
         bits = Array.from({ length: 24 }, (_, i) => ({ x: rnd(0, W), y: rnd(100, 900), vx: 0, vy: 0, c: [28, 200, 320, 265, 50, 150][i % 6] + rnd(-10, 10), s: rnd(0, 6), z: rnd(0.75, 1.25), shy: 0 }));
@@ -14769,7 +14945,7 @@ let SHAPES;
           o.x += o.vx * dt;
           o.y += o.vy * dt;
         }
-        bits = bits.filter((o) => o.life > 0 && o.y < 1060).slice(-330);
+        bits = bits.filter((o) => o.life > 0 && o.y < 1060).slice(-Math.round(240 * thick()));
       },
       draw() {
         const q = S2.p * (calm ? 0 : 7), x = W / 2 + rnd(-q, q), glow = S2.blow > 0 ? 1 : S2.p;
@@ -14799,14 +14975,43 @@ let SHAPES;
           g.stroke();
         }
         g.globalAlpha = 1;
-        for (const o of bits) {
-          circle(o.x, o.y, o.r, hue(o.c + 10, 54));
-          circle(o.x, o.y, o.r * 0.55, "#ffe08a");
+        if (glow > 0.15) {
+          g.globalCompositeOperation = "lighter";
+          g.globalAlpha = glow * 0.7;
+          spark2(x, 560, 190 + glow * 120, 20);
         }
+        for (const o of bits) {
+          g.globalAlpha = Math.min(1, o.life);
+          spark2(o.x, o.y, o.r * 1.9, o.c);
+        }
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = "source-over";
         gauge(W / 2 - 220, 118, 440, S2.p, S2.p > 0.9 ? "#ff4f3a" : "#ff9a1f", 30);
       }
     }
   ];
+  let old9 = null;
+  const aloft = (p) => {
+    if (!p.joints || !p.vb || now() - p.seen > 400) return -1;
+    const n = joint(p, 0), sw = reach(p).sw, up2 = (i) => {
+      const w = joint(p, 15 + i), e = joint(p, 13 + i), s = joint(p, 11 + i);
+      return n && w && s && !armOff(i) && w.v > 0.35 && w.y < n.y - sw * 0.42 && (!e || e.v < 0.3 || e.y < s.y + sw * 0.2) && Math.hypot(p.hands[i].vx, p.hands[i].vy) < sw * 2.6;
+    }, down = (i) => {
+      const w = joint(p, 15 + i), s = joint(p, 11 + i);
+      return armOff(i) || !w || !s || w.v < 0.35 || w.y > s.y + sw * 0.35;
+    };
+    return up2(0) && down(1) ? 0 : up2(1) && down(0) ? 1 : -1;
+  };
+  const arrow9 = (x, y, r, col) => {
+    g.strokeStyle = col;
+    g.lineWidth = r * 0.42;
+    g.lineCap = g.lineJoin = "round";
+    g.beginPath();
+    g.moveTo(x - r * 0.4, y - r * 0.75);
+    g.lineTo(x + r * 0.45, y);
+    g.lineTo(x - r * 0.4, y + r * 0.75);
+    g.stroke();
+  };
   GAMES.push({
     id: "play",
     loose: true,
@@ -14824,11 +15029,14 @@ let SHAPES;
     begin() {
       tried = /* @__PURE__ */ new Set();
       S2 = null;
+      old9 = null;
+      for (const p of players) p.nextUp = 0;
       open2(Math.floor(Math.random() * TOYS2.length));
     },
     update(dt) {
       since2 += dt;
       if (!tiles.length) buttons2();
+      if (wantNext2(dt)) return;
       if (since2 > 3 && !TOYS2[k].joined && Sweep.watch(dt, (d) => open2(k + d), true)) return;
       if (!TOYS2[k]) return;
       TOYS2[k].update(dt);
@@ -14839,9 +15047,10 @@ let SHAPES;
         const q = poseOf(p);
         if (q) drawBody(q, lookOf(p), COLORS[p.i], T);
       }
-      TOYS2[k].draw(T);
+      drawToys2(T);
+      drawNext2(T);
       fit(TOYS2[k].name, 60, 78, "#fff", W / 2, W * 0.5);
-      if (since2 < 6) fit(TOYS2[k].say, 930, 52, "#ffe45c");
+      if (since2 < 6) fit(TOYS2[k].say, 930, 52, "#ffe45c", W / 2, W - 620);
     },
     summary: () => tried.size + " of " + TOYS2.length + " things tried",
     icon(x, y, s, T) {
@@ -17235,12 +17444,12 @@ const partyGame = { ...adultGame, needsBody: true, noScore: true }, badge = (x, 
         const b = q.ball;
         if (b) {
           const k = b.k;
-          put("ball", x + b.x * k + 0.25 * (1 - k), lerp(1.7, TOP + 0.5, k) + Math.sin(k * Math.PI) * 1.25, lerp(-0.5, b.z, k), { s: 0.13, col: "#ffffff", glow: 0.3 });
+          put("ball", x + b.x * k + (n === 1 ? -0.8 : 0.25) * (1 - k), lerp(1.7, TOP + 0.5, k) + Math.sin(k * Math.PI) * 1.25, lerp(-0.5, b.z, k), { s: 0.13, col: "#ffffff", glow: 0.3 });
         }
         if (q.off) put("ball", x + q.off.x + q.off.d * q.off.k * 1.4, TOP + 0.15 + Math.abs(Math.cos(q.off.k * 7)) * 0.55 * (1 - q.off.k), q.off.z - q.off.k * 0.6, { s: 0.13, col: "#ffffff" });
         const m = poseOf(p);
         if (m) {
-          const px = x + q.aim * 0.55;
+          const px = x + q.aim * 0.55 - (n === 1 ? 1.05 : 0);
           World.shadow(px, -0.6, 0.5, 0.012);
           drawBody(inWorld(m, px, 0, -0.6, { crouch: clamp(-(((_a2 = p.mv) == null ? void 0 : _a2.y) || 0) * 0.6, 0, 0.7) }), lookOf(p), col, 0, { back: true });
         }
@@ -19210,7 +19419,9 @@ function drawComing(T) {
   if (useMouse || players.length >= MOST || timeLeft < 5) return;
   for (const n of newcomers) {
     if (!n.good || T - n.good < 1200) continue;
-    const k = asking(n), old = T - n.from > 9e3 && !k, [x0] = screenAt(n), x = clamp(x0, 350, W - 130), y = old ? 890 : 800, z = old ? 0.5 : 0.92;
+    const k = asking(n), old = T - n.good > 4500 && !k, [x0] = screenAt(n), x = clamp(x0, 350, W - (game.id === "play" ? 330 : 130));
+    if (T - n.good > 16e3 && !k) continue;
+    const y = old ? 890 : 800, z = old ? 0.5 : 0.92;
     g.globalAlpha = old ? 0.65 : 1;
     if (!old) {
       g.fillStyle = INK + "d8";
@@ -21122,6 +21333,7 @@ const worn = (l, p) => l !== ME && players.some((q) => q !== p && looksNow()[q.i
   return C[k];
 };
 let pickFor = 0;
+let dressed9 = false;
 function dress() {
   const free = wardrobe.slice();
   for (const p of players) {
@@ -21155,6 +21367,7 @@ function join(q) {
   }, label("Back", 46, 220), { col: "#2a1458", slow: 1.2, say: "Back" })];
   learned = false;
   lesson = null;
+  dressed9 = false;
   stuck = { t: 0, i: 0, on: 0 };
 }
 function start() {
@@ -21164,7 +21377,6 @@ function start() {
   hello = null;
   stopHold = 0;
   slowBy = 1;
-  if (wardrobe.length && !(party == null ? void 0 : party.i)) dress();
   set("play");
   wantPlayers = players.length;
   timeLeft = SECONDS;
@@ -21555,6 +21767,10 @@ function update(dt) {
   } else if (tiles.length) useTiles(dt);
   if (state !== "join") lesson = null;
   if (state === "join") {
+    if (wardrobe.length && !(party == null ? void 0 : party.i) && stateT > 0.7 && stateT < J() && !dressed9 && players.every((p) => p.top)) {
+      dressed9 = true;
+      dress();
+    }
     if (lesson && stateT > J()) lesson = null;
     if (!lesson && !learned && !gathering() && !missing() && stateT >= L() && stateT < J()) {
       learned = true;
@@ -21865,7 +22081,8 @@ function draw(T) {
   if (state === "report") {
     heading("Your last rounds", 74, 82, W / 2, W * 0.42);
     words("Take a photo of this screen to share it", W / 2, 150, 32, "#ffffffc8", "center");
-    words(`Graphics: ${gfx.chip || "none"}, detail ${3 - lean}${gfx.notes.length ? " (" + [...new Set(gfx.notes)].slice(-3).join(", ") + ")" : ""}`, W / 2, 974, 24, "#ffffffa0", "center", W * 0.94);
+    words(`Graphics: ${gfx.chip || "none"}, detail ${3 - lean}${gfx.notes.length ? " (" + [...new Set(gfx.notes)].slice(-3).join(", ") + ")" : ""}`, W / 2, 952, 24, "#ffffffa0", "center", W * 0.94);
+    if (self.darkNote) words(darkNote(), W / 2, 984, 24, "#ffffffa0", "center", W * 0.94);
     const rows = (save.log || []).slice(-6).reverse(), w = Math.min(1500, W * 0.94), x = W / 2 - w / 2;
     if (!rows.length) fit("Play a game first!", 500, 70);
     rows.forEach((e, i) => {
@@ -22498,7 +22715,7 @@ addEventListener("keydown", wake);
 addEventListener("mousedown", wake);
 $("go").onclick = wake;
 $("go").focus();
-soundTip = () => ac ? "" : "Press OK on the remote for sound";
+soundTip = () => ac ? "" : "Press OK on the remote for sound and full screen";
 function showCode(address, label2) {
   const q = qrcode(0, "M");
   q.addData(address);
@@ -22675,4 +22892,56 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 self.tvAwake = () => Awake.lock ? "On, by the browser" : Awake.ok ? Awake.el.muted ? "On. Press OK once to make it stronger" : "On" : "Not working on this TV";
+let fullAt = -1e9;
+const goFull = () => {
+  const d = document, e = d.documentElement, f = e.requestFullscreen || e.webkitRequestFullscreen;
+  if (!f || d.fullscreenElement || d.webkitFullscreenElement || performance.now() - fullAt < 2e4) return;
+  fullAt = performance.now();
+  try {
+    const p = f.call(e);
+    if (p && p.catch) p.catch(() => {
+    });
+  } catch (e2) {
+  }
+};
+const Dark = { key: performance.now(), tick: performance.now(), hid: 0, froze: 0, gaps: [], note() {
+  const T = performance.now(), m = (T - this.key) / 6e4;
+  if (m > 1 && state === "play") {
+    this.gaps.push(m.toFixed(1));
+    if (this.gaps.length > 5) this.gaps.shift();
+  }
+  this.key = T;
+} };
+addEventListener("keydown", (e) => {
+  Dark.note();
+  if (e.key === "Enter" || e.key === " ") goFull();
+});
+addEventListener("mousedown", () => {
+  Dark.note();
+  goFull();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) Dark.hid++;
+});
+setInterval(() => {
+  const T = performance.now();
+  if (T - Dark.tick > 5e3) Dark.froze++;
+  Dark.tick = T;
+}, 1e3);
+self.darkNote = () => `Screen: ${document.fullscreenElement || document.webkitFullscreenElement ? "full" : "window"}, kept awake ${Awake.lock ? "by the browser" : Awake.ok ? Awake.el.muted ? "by silent video" : "by video with sound" : "not at all"}. Hidden ${Dark.hid}, frozen ${Dark.froze}, pressed after ${Dark.gaps.join(", ") || "no"} minutes`;
+{
+  let t;
+  const hide = () => {
+    document.documentElement.style.cursor = state === "home" ? "" : "none";
+  };
+  addEventListener("mousemove", () => {
+    document.documentElement.style.cursor = "";
+    clearTimeout(t);
+    t = setTimeout(hide, 2500);
+  });
+  setTimeout(hide, 6e3);
+  setInterval(() => {
+    if (!t) hide();
+  }, 5e3);
+}
 </script></body></html>

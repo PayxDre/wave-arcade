@@ -40,7 +40,7 @@ function showLink() { $('state').textContent = phones ? 'Phone connected!' : 'Wa
 // The game starts by itself; TVs only allow sound after a button press
 const wake = () => { if (!ac) { audioOn(); if (state === 'hub' || state === 'pick') { music.song = null; music.start('menu'); } } };
 addEventListener('keydown', wake); addEventListener('mousedown', wake); $('go').onclick = wake; $('go').focus();
-soundTip = () => ac ? '' : 'Press OK on the remote for sound';
+soundTip = () => ac ? '' : 'Press OK on the remote for sound and full screen';
 function showCode(address, label) {
   const q = qrcode(0, 'M'); q.addData(address); q.make(); const n = q.getModuleCount(), c = $('qr'), x = c.getContext('2d'), z = Math.floor(480 / (n + 8)); c.width = c.height = z * (n + 8);
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#1c0826'; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (q.isDark(a, b)) x.fillRect((b + 4) * z, (a + 4) * z, z, z);
