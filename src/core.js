@@ -294,7 +294,7 @@ function splash(x, y, col, n, power = 1) {
 function pop(x, y, s, color, size = 60) {
   Sound.from(x);
   if (players.length > 3) size *= .7;
-  g.font = size + 'px Lilita, sans-serif'; const half = g.measureText(s).width / 2 + 24;
+  g.font = size + 'px Fredoka, sans-serif'; const half = g.measureText(s).width / 2 + 24;
   for (const q of pops) if (q.t < .4 && Math.abs(q.y - y) < 60 && Math.abs(q.x - x) < 220) y -= 64; // stack, do not overlap
   pops.push({ x: clamp(x, half, Math.max(half, W - half)), y: clamp(y, 170, 900), s, color, size, t: 0 });
 }
@@ -310,11 +310,12 @@ const ring = (x, y, r, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.begi
 function drawDrops() { for (const q of drops) { g.globalAlpha = clamp(q.life * 2.5, 0, 1); circle(q.x, q.y, q.r, q.col); } g.globalAlpha = 1; }
 function drawPops() { for (const q of pops) { g.globalAlpha = clamp((1 - q.t) * 3, 0, 1); text(q.s, q.x, q.y - q.t * 90, q.size * Math.min(1, .5 + q.t * 5), q.color); } g.globalAlpha = 1; }
 function drawConfetti() { for (const q of confetti) { g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.scale(1, Math.cos(q.a * 1.7)); g.fillStyle = q.col; g.fillRect(-q.w / 2, -q.w / 3, q.w, q.w * .66); g.restore(); } }
+// Words over a moving picture: clean letters, a thin dark edge and a soft shadow underneath
 function text(s, x, y, size, col = '#fff', align = 'center') {
-  g.font = size + 'px Lilita, sans-serif'; g.textAlign = align; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.strokeStyle = soft ? '#1a0b2e80' : INK; g.lineWidth = size * (soft ? .1 : .17); if (soft) g.strokeText(s, x, y + size * .035); else g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y);
+  g.font = size + 'px Fredoka, sans-serif'; g.textAlign = align; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  if (!soft) { g.fillStyle = '#1408305c'; g.fillText(s, x, y + size * .07); g.strokeStyle = '#1c0b3ab0'; g.lineWidth = Math.max(4, size * .085); g.strokeText(s, x, y); } g.fillStyle = col; g.fillText(s, x, y);
 }
-function fit(s, y, size, col, x = W / 2, max = W * .92) { g.font = size + 'px Lilita, sans-serif'; text(s, x, y, Math.min(size, size * max / g.measureText(s).width), col); }
+function fit(s, y, size, col, x = W / 2, max = W * .92) { g.font = size + 'px Fredoka, sans-serif'; text(s, x, y, Math.min(size, size * max / g.measureText(s).width), col); }
 function star(x, y, r, col, line = INK) { g.save(); g.translate(x, y); g.lineJoin = 'round'; g.lineWidth = r * .3; g.strokeStyle = line; starPath(g, r, .5); g.stroke(); g.fillStyle = col; g.fill(); g.restore(); }
 function drawHands(T, bladed) {
   for (const p of players) for (const h of p.hands) {

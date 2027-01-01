@@ -355,6 +355,7 @@ func main() {
 	tv.HandleFunc("/", only("/", page("tv.html")))
 	tv.HandleFunc("/setup", page("setup.html"))
 	tv.HandleFunc("/people.bin", page("people.bin"))
+	tv.HandleFunc("/art.bin", page("art.bin"))
 	tv.HandleFunc("/info", info)
 	tv.HandleFunc("/awake.mp4", awake)
 	tv.HandleFunc("/tv", tvSocket)

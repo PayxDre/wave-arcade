@@ -51,9 +51,9 @@ link.start(); showLink();
 // Redrawing a full screen background every frame is heavy for a TV, so it sits on its own layer and is painted once
 let backKey = ''; const back = $('back'), liveScenery = scenery; sceneLag = .05;
 scenery = (t, bg) => {
-  g.clearRect(0, 0, W, H);
+  g.clearRect(0, 0, W, H); if (artUp()) return;
   // In menus the tiles are painted here too, except one that is being chosen
-  const menu = (state === 'hub' || state === 'over') && !paused && uiT > .3, hot = i => tiles[i].in || tiles[i].hold > 0 || focus === i || state === 'over'; let sign = '';
+  const menu = state === 'over' && !paused && uiT > .3, hot = i => tiles[i].in || tiles[i].hold > 0 || focus === i || state === 'over'; let sign = '';
   tiles.forEach((q, i) => { q.still = menu && !hot(i); if (q.still) sign += i + ','; });
   const key = [bg, sceneFor(), game && game.id, innerWidth, innerHeight, quality, state, sign, sign && [menuKey(), tiles.map(t => t.off), dayDone(), starTotal(), save.level, save.people, save.way, (save.log || []).length > 0, JSON.stringify(save.stars)]].join(); if (key === backKey) return; backKey = key;
   const k = sign ? dpr : clamp(dpr, .5, 1); back.width = innerWidth * k; back.height = innerHeight * k; const main = g; g = back.getContext('2d'); g.setTransform(S * k, 0, 0, S * k, 0, 0); liveScenery(4, bg); if (sign) drawTiles(now(), q => q.still); g = main;
@@ -80,5 +80,6 @@ addEventListener('resize', () => resize());
 
 resize();
 
+Art.load(() => fetch(ART_URL).then(r => r.arrayBuffer())).catch(e => console.warn('No posters', e));
 P3.load(() => fetch(PEOPLE_URL).then(r => r.arrayBuffer())).catch(e => console.warn('Flat players instead', e));
-drawPeople = T => { const cover = World.on ? 'hidden' : 'visible'; if (back.style.visibility !== cover) back.style.visibility = cover; const coached = coaching(); if (!coached && state !== 'hub' && state !== 'over' && state !== 'report' && state !== 'pick' && state !== 'write' && !gathering() && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); };
+drawPeople = T => { const cover = World.on || artUp() ? 'hidden' : 'visible'; if (back.style.visibility !== cover) back.style.visibility = cover; const coached = coaching(); if (!coached && state !== 'hub' && state !== 'over' && state !== 'report' && state !== 'pick' && state !== 'write' && !gathering() && !(game && game.ownPeople && state === 'play')) for (const p of players) drawPerson(p, T); };

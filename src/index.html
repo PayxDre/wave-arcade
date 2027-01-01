@@ -3,15 +3,15 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:; worker-src blob:; connect-src blob: data:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src blob: mediastream:">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Wave Arcade</title>
 <style>
-@font-face{font-family:Lilita;src:url(data:font/woff2;base64,@@FONT@@)}
+@font-face{font-family:Fredoka;src:url(data:font/woff2;base64,@@FONT@@)}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#5b1a8c;color:#fff;font:18px/1.45 system-ui,sans-serif}
 video{position:fixed;left:0;top:0;transform-origin:0 0;max-width:none;display:none;filter:brightness(.62) saturate(.8)}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #home{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:20px;gap:14px;background:linear-gradient(#1b0b3a66,#1b0b3acc)}
-h1{font:400 clamp(48px,min(9.4vw,17vh),140px)/.9 Lilita,sans-serif;margin:0;color:#fff;text-shadow:0 .05em 0 #3d1470,0 .1em 0 #22093f}
+h1{font:400 clamp(48px,min(9.4vw,17vh),140px)/.9 Fredoka,sans-serif;margin:0;color:#fff;text-shadow:0 .05em 0 #3d1470,0 .1em 0 #22093f}
 #home p{margin:0;max-width:34em;text-wrap:balance}
 #msg{min-height:1.5em;font-weight:600}
-button,select{font:400 22px Lilita,sans-serif;min-height:52px;border:0;border-radius:28px;padding:10px 28px;background:#fff;color:#4a1f5c;cursor:pointer}
+button,select{font:400 22px Fredoka,sans-serif;min-height:52px;border:0;border-radius:28px;padding:10px 28px;background:#fff;color:#4a1f5c;cursor:pointer}
 button.main{font-size:32px;padding:18px 52px;border-radius:40px;background:linear-gradient(#ffe88f,#ffd21f 55%,#ffb91a);color:#3a1200;box-shadow:0 8px 0 #b97f00,0 16px 30px rgba(13,4,38,.4)}
 button.main:active{transform:translateY(4px);box-shadow:0 2px 0 #b98a00}button:disabled{opacity:.6;cursor:wait}
 button.plain{background:none;color:#fff;text-decoration:underline;font-size:20px}
@@ -30,7 +30,7 @@ button.plain{background:none;color:#fff;text-decoration:underline;font-size:20px
 <div id="bar"><select id="cams" aria-label="Camera" hidden></select><button id="hub">All games</button><button id="pause">Pause</button><button id="music">Music off</button><button id="mute">Sounds off</button><button id="full">Full screen</button></div>
 <script type="text/plain" id="worker">@@WORKER@@</script>
 <script type="text/plain" id="d-BUNDLE">@@BUNDLE@@</script><script type="text/plain" id="d-LOADER">@@LOADER@@</script>
-<script type="text/plain" id="d-WASM">@@WASM@@</script><script type="text/plain" id="d-MODEL">@@MODEL@@</script><script type="text/plain" id="d-FULL">@@FULL@@</script><script type="text/plain" id="d-PEOPLE">@@PEOPLE@@</script>
+<script type="text/plain" id="d-ART">@@ART@@</script><script type="text/plain" id="d-WASM">@@WASM@@</script><script type="text/plain" id="d-MODEL">@@MODEL@@</script><script type="text/plain" id="d-FULL">@@FULL@@</script><script type="text/plain" id="d-PEOPLE">@@PEOPLE@@</script>
 <script>
 @@GAME@@
 </script></body></html>
