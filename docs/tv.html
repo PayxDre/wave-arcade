@@ -4884,14 +4884,17 @@ function placing(p) {
   if (b.y + b.sw * 0.9 > vh) return ["Step back, or tilt the camera down", 0];
   return null;
 }
+const placeMid = (p) => p.even ? p.even.at + p.even.y + (p.vb.y - p.even.at) * p.even.k : p.vb.y;
 function frameView(dt) {
   const [vw, vh] = vid();
   if (!vw) return;
   const base = Math.max(W / vw, H / vh), live = players.filter((p) => p.vb && now() - p.seen < 3e3);
   let s = base, cx = vw / 2, cy = vh / 2;
+  evenOut(dt);
+  const midY = (p) => placeMid(p);
   if (live.length === players.length || players.length > 2 && live.length) {
-    const x0 = Math.min(...live.map((p) => p.vb.x - p.vb.sw * 2.7)), x1 = Math.max(...live.map((p) => p.vb.x + p.vb.sw * 2.7));
-    const y0 = Math.min(...live.map((p) => p.vb.y - p.vb.sw * 2.5)), y1 = Math.max(...live.map((p) => p.vb.y + p.vb.sw * 1.7));
+    const x0 = Math.min(...live.map((p) => p.vb.x - sizeOf(p) * 2.7)), x1 = Math.max(...live.map((p) => p.vb.x + sizeOf(p) * 2.7));
+    const y0 = Math.min(...live.map((p) => midY(p) - sizeOf(p) * 2.5)), y1 = Math.max(...live.map((p) => midY(p) + sizeOf(p) * 1.7));
     s = clamp(Math.min(W / (x1 - x0), H / (y1 - y0)), base, base * 2.6);
     cx = (x0 + x1) / 2;
     cy = (y0 + y1) / 2;
@@ -4907,6 +4910,38 @@ function frameView(dt) {
   video.style.transform = `matrix(${-z},0,0,${z},${(vw - view.x) * z},${-view.y * z})`;
 }
 const toWorld = (x, y) => [(x - view.x) * view.s, (y - view.y) * view.s];
+function evenOut(dt) {
+  const live = cartoon && !useMouse ? players.filter((p) => p.vb && now() - p.seen < 3e3) : [], k9 = 1 - Math.exp(-dt * (settled ? 3 : 1.4));
+  const most9 = view.s ? 138 / view.s : 1e9;
+  if (live.length < 2 && !(live[0] && live[0].vb.sw > most9 * 1.06)) {
+    for (const p of players) {
+      if (p.even) {
+        p.even.k = lerp(p.even.k, 1, k9);
+        p.even.y = lerp(p.even.y, 0, k9);
+        if (Math.abs(p.even.k - 1) < 0.01) p.even = null;
+      }
+    }
+    return 0;
+  }
+  const mid = Math.exp(live.reduce((a, p) => a + Math.log(p.vb.sw), 0) / live.length), want = live.map((p) => mid * Math.min(1, most9 / mid) * clamp(p.vb.sw / mid, 0.4, 2.5) ** 0.2), stand = live.map((p) => {
+    var _a2, _b, _c;
+    return (_c = (_b = (_a2 = p.mv) == null ? void 0 : _a2.base) == null ? void 0 : _b.y) != null ? _c : p.vb.y;
+  }), n = live.length, floor = Math.min(stand.reduce((a, b) => a + b, 0) / n + 3.75 * want.reduce((a, b) => a + b, 0) / n, view.s ? view.y + 985 / view.s : 1e9);
+  live.forEach((p, i) => {
+    const k = want[i] / p.vb.sw, y = floor - 3.75 * want[i] - stand[i], e = p.even;
+    if (!e) p.even = { k, y, at: stand[i] };
+    else {
+      e.k = lerp(e.k, k, k9);
+      e.y = lerp(e.y, y, k9);
+      e.at = lerp(e.at, stand[i], k9);
+    }
+  });
+  return Math.max(...want);
+}
+const placeOn = (p, x, y) => {
+  const e = p.even;
+  return e && p.vb ? toWorld(p.vb.x + (x - p.vb.x) * e.k, e.at + e.y + (y - e.at) * e.k) : toWorld(x, y);
+}, sizeOf = (p) => p.vb.sw * (p.even ? p.even.k : 1);
 const USED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 let menuReach = 0.3, upSeen = -1e9;
 function onPoses({ poses, tops, t, ms, mode }) {
@@ -5048,7 +5083,7 @@ function onPoses({ poses, tops, t, ms, mode }) {
         hx = p.vb.x + dx * k;
         hy = p.vb.y + dy * k;
       }
-      moveHand(p, i, ...toWorld(hx, hy), t);
+      moveHand(p, i, ...placeOn(p, hx, hy), t);
     });
   }
 }
@@ -5083,8 +5118,8 @@ const sliceSpeed = (p) => [1.7, 2.5, 3][lvl()] * clamp(useMouse ? 260 : reach(p)
 const lane = (p) => Math.max(0, players.indexOf(p)) - (players.length - 1) / 2, column = (p) => W * (0.5 + lane(p) / players.length), many = () => players.length > 2;
 function reach(p) {
   if (useMouse || !p.vb) return { x: column(p), y: 560, sw: Math.min(230, W / 7) };
-  const [x, y] = toWorld(p.vb.x, p.vb.y);
-  return { x, y, sw: p.vb.sw * view.s };
+  const [x, y] = placeOn(p, p.vb.x, p.vb.y);
+  return { x, y, sw: sizeOf(p) * view.s };
 }
 function spot(p, dx, dy, edge = 110) {
   const c = reach(p);
@@ -5110,8 +5145,8 @@ function joint(p, i) {
   var _a2;
   const j = (_a2 = p.joints) == null ? void 0 : _a2[i];
   if (!j) return null;
-  const [x, y] = j.rx === void 0 ? toWorld(j.x, j.y) : toWorld(j.rx, j.ry);
-  return { x, y, v: j.v, z: (j.z || 0) * view.s };
+  const [x, y] = j.rx === void 0 ? placeOn(p, j.x, j.y) : placeOn(p, j.rx, j.ry);
+  return { x, y, v: j.v, z: (j.z || 0) * view.s * (p.even ? p.even.k : 1) };
 }
 function glide(dt) {
   const k = 1 - Math.exp(-dt * 110), T = now(), near = (o, tx, ty, far) => {
@@ -5802,16 +5837,16 @@ const Sound = {
     for (const q of list) if (!this.bank[this.key(...q)] && !this.queue.some((w) => this.key(...w) === this.key(...q))) this.queue.push(q);
     if (!this.busy) {
       this.busy = true;
-      const step2 = () => {
+      const step = () => {
         const q = this.queue.shift();
         if (!q || !ac) {
           this.busy = false;
           return;
         }
         this.get(...q);
-        setTimeout(step2, 24);
+        setTimeout(step, 24);
       };
-      setTimeout(step2, 60);
+      setTimeout(step, 60);
     }
   }
 };
@@ -6634,7 +6669,7 @@ const GEAR = {
     }
   }
 };
-function solid(make2, detail = 1) {
+function solid(make, detail = 1) {
   let thin = false;
   const face = (a, b, c) => {
     const p = P[a], u = sub(P[b], p), v2 = sub(P[c], p), n = cross(u, v2);
@@ -6813,8 +6848,8 @@ function solid(make2, detail = 1) {
       }
     };
   }
-  make2(api);
-  if (make2.shade) {
+  make(api);
+  if (make.shade) {
     const G = 0.15, key = (x, y, z) => (x + 60 << 14) + (y + 60 << 7) + z + 60, full = /* @__PURE__ */ new Set(), dirs = [];
     for (let i = 0; i < 20; i++) {
       const y = 1 - 2 * (i + 0.5) / 20, q = Math.sqrt(1 - y * y), a = i * 2.4;
@@ -6976,7 +7011,7 @@ const TOY = { shL: [0.6, 0.85, 0], elL: [1.5, 0.85, 0], wrL: [2.35, 0.85, 0], hp
 const WHITE = "#f4f4f4", INKY = "#241a33", mixHex = (a, b, k) => a.map((v, i) => lerp(v, b[i], clamp(k, 0, 1)));
 function toy(o) {
   const K = o.kind === void 0 ? 6 : o.kind, CL = 9;
-  const make2 = (a) => {
+  const make = (a) => {
     const H2 = a.hex, S2 = a.soft, sk = H2(o.skin), up2 = H2(o.top || o.skin), low = H2(o.belly || o.skin), far = (p, x, y, z2) => Math.hypot(p[0] - x, p[1] - y, p[2] - z2), bend2 = (p) => [2, 0, S2(-1, 0.55, p[1])];
     const [cx, cy, tum, hip] = o.body || [0.6, 0.5, 0.62, 0.58], shirt = o.wear !== "none", coat = o.coat || ((p) => {
       const k = o.belly ? S2(0.35, 0.75, 1 - Math.hypot(p[0] / (tum * 0.85), (p[1] + 0.3) / 0.95)) * S2(0.1, 0.35, p[2]) : 0;
@@ -7108,10 +7143,10 @@ function toy(o) {
       o.ears(a, z, put);
     }
   };
-  make2.eyeLine = o.eye && o.eye.y || 1.98;
-  make2.lip = [0, o.grin ? o.grin[0] : o.smile ? o.smile[0] - 0.02 : 1.52, 0.8];
-  make2.shade = true;
-  return make2;
+  make.eyeLine = o.eye && o.eye.y || 1.98;
+  make.lip = [0, o.grin ? o.grin[0] : o.smile ? o.smile[0] - 0.02 : 1.52, 0.8];
+  make.shade = true;
+  return make;
 }
 const both = (f) => [-1, 1].forEach(f), whisk = (a, z, col = "#ffffff", y = 1.66) => both((s) => [-0.08, 0.06, 0.2].forEach((k) => a.limb([[s * 0.42, y + k * 0.4, z(s * 0.42, y) + 0.02, 0.014], [s * 0.85, y + k, 0.78, 0.013], [s * 1.25, y + k * 1.9, 0.55, 6e-3]], col, 6, 12)));
 const TOYS = {
@@ -7537,7 +7572,7 @@ const World = {
       this.mesh[k] = upload(q);
       this.mesh[k].r = far / 8e3;
       if (/^(crowd|cheer|fans)/.test(k)) this.mesh[k].unit = 0.62;
-      if (q.i.length > 240 && k !== "dome" && k !== "stars") this.mesh[k].lite = upload(lit2(k, solid(f, k === "pin" ? 0.62 : 0.45)));
+      if (q.i.length > 240 && !["dome", "stars", "biscuit", "chips"].includes(k)) this.mesh[k].lite = upload(lit2(k, solid(f, k === "pin" ? 0.62 : 0.45)));
     }
     this.skins = {};
     for (const k of ["fur", "cloth", "scales"]) if (this.pics[k]) this.texture(k, this.pics[k]);
@@ -7736,13 +7771,13 @@ const World = {
     const c = o.col ? this.hue(o.col) : [1, 1, 1];
     gl.uniform4f(u.tint, c[0], c[1], c[2], (_c = o.a) != null ? _c : 1);
     if (k) {
-      const [size2, bump2, shine2] = this.STUFF[k], z2 = size2 * (o.grain || 1);
+      const [size2, bump, shine2] = this.STUFF[k], z2 = size2 * (o.grain || 1);
       if (this.worn !== k) {
         this.worn = k;
         gl.activeTexture(gl.TEXTURE0 + 5);
         gl.bindTexture(gl.TEXTURE_2D, this.skins[k]);
       }
-      gl.uniform4f(u.tx, 1 / z2, bump2 * ((_d = o.bump) != null ? _d : 1), (_e = o.shine) != null ? _e : shine2, 1);
+      gl.uniform4f(u.tx, 1 / z2, bump * ((_d = o.bump) != null ? _d : 1), (_e = o.shine) != null ? _e : shine2, 1);
       gl.uniform2f(u.slip, (o.slide || 0) % z2, o.turn ? 1 : 0);
       gl.uniformMatrix3fv(u.rot, false, [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]]);
     }
@@ -8194,7 +8229,8 @@ function sense(p, t, dt) {
   }
   m.age += dt;
   const b = m.base, young = m.age < 0.6, off = Math.abs(cy - b.y) / sw;
-  b.y += (cy - b.y) * Math.min(1, dt * (young ? 6 : off > 0.22 ? 0.14 : 0.9));
+  m.tall = b.y - cy > sw * 0.2 ? (m.tall || 0) + dt : 0;
+  b.y += (cy - b.y) * Math.min(1, dt * (young || m.tall > 0.62 ? 6 : off > 0.22 ? 0.14 : 0.9));
   b.x += (cx - b.x) * Math.min(1, dt * (young ? 6 : 0.05));
   const y0 = m.y;
   m.x = (cx - b.x) / sw;
@@ -11626,9 +11662,9 @@ let SHAPES;
         foe.late -= dt;
         const go2 = foe.aim - foe.x;
         if (foe.late < 0) {
-          const v = R.foe * Math.max(0.85, 1.6 - rally * 0.09) * dt, step2 = clamp(go2, -v, v);
-          foe.x += step2;
-          foe.legs += Math.abs(step2) * 5 + dt * 2;
+          const v = R.foe * Math.max(0.85, 1.6 - rally * 0.09) * dt, step = clamp(go2, -v, v);
+          foe.x += step;
+          foe.legs += Math.abs(step) * 5 + dt * 2;
         }
         if (ball2.t >= ball2.fly && !ball2.past) {
           if (Math.abs(ball2.b[0] - foe.x) < R.reach) toPlayer2([ball2.b[0], 1.1, FAR]);
@@ -12416,157 +12452,44 @@ let SHAPES;
   });
 }
 {
-  let make2 = function(n) {
-    const L2 = LEVELS2[n % LEVELS2.length];
-    return { n, L: L2, c: [], m: L2.m.map((w) => ({ ...w, u: 0, v: 0, fired: 0, px: w.x })), got: 0, lost: 0, events: [] };
-  }, bump2 = function(c, x0, y0, x1, y1, vx, vy, bounce = 0.12) {
-    const dx = x1 - x0, dy = y1 - y0, k = clamp(((c.x - x0) * dx + (c.y - y0) * dy) / (dx * dx + dy * dy || 1), 0, 1), nx = c.x - x0 - dx * k, ny = c.y - y0 - dy * k, d = Math.hypot(nx, ny);
-    if (d >= R || d < 1e-6) return false;
-    const a = nx / d, b = ny / d;
-    c.x += a * (R - d);
-    c.y += b * (R - d);
-    const rv = (c.vx - vx) * a + (c.vy - vy) * b;
-    if (rv < 0) {
-      c.vx -= rv * a * (1 + bounce);
-      c.vy -= rv * b * (1 + bounce);
-    }
-    return true;
-  }, step2 = function(S3, ctl, dt) {
-    S3.m.forEach((w, i) => {
-      const u = ctl[i] || 0, was = w.u;
-      w.u += (u - w.u) * Math.min(1, dt * (w.t === "cart" ? 12 : 9));
-      w.v = (w.u - was) / dt;
-      if (w.t === "cart") {
-        w.px = w.x + w.u * w.go;
-      }
-      if (w.t === "spring") {
-        w.fired = Math.max(0, w.fired - dt);
-        if (u > 0.5 && !w.held) {
-          w.fired = 0.22;
-          let n = 0;
-          for (const c of S3.c) if (Math.abs(c.x - w.x) < 1.25 && c.y < w.y + 1 && c.y > w.y - 0.2) {
-            c.vx = w.vx + (w.x - c.x) * 0.55;
-            c.vy = w.vy;
-            c.y += 0.1;
-            n++;
-          }
-          S3.events.push({ e: "spring", i, n });
-        }
-        w.held = u > 0.5;
-      }
-    });
-    for (const c of S3.c) {
-      c.t += dt;
-      c.vy -= G * dt;
-      for (const w of S3.m) if (w.t === "fan" && w.u > 0.02) {
-        const l = Math.hypot(...w.d), ax = w.d[0] / l, ay = w.d[1] / l, rx = c.x - w.x, ry = c.y - w.y, al = rx * ax + ry * ay, ac2 = Math.abs(rx * ay - ry * ax);
-        if (al > 0 && al < w.len && ac2 < w.hw) {
-          const f = w.f * w.u * (1 - al / w.len * 0.5);
-          c.vx += ax * f * dt;
-          c.vy += (ay * f + w.u * 2.5) * dt;
-        }
-      }
-      c.x += c.vx * dt;
-      c.y += c.vy * dt;
-      c.a -= c.vx * dt / R;
-      for (const q of S3.L.lines || []) bump2(c, ...q, 0, 0);
-      for (const w of S3.m) {
-        if (w.t === "tilt") {
-          const a = -w.u * 0.52, h = w.l / 2, x = Math.cos(a) * h, y = Math.sin(a) * h, om = -w.v * 0.52;
-          bump2(c, w.x - x, w.y - y, w.x + x, w.y + y, -(c.y - w.y) * om, (c.x - w.x) * om);
-        }
-        if (w.t === "trap" && w.u < 0.5) {
-          const x = Math.cos(w.a) * w.l / 2, y = Math.sin(w.a) * w.l / 2;
-          bump2(c, w.x - x, w.y - y, w.x + x, w.y + y, 0, 0);
-        }
-        if (w.t === "spring") {
-          if (!w.fired) {
-            bump2(c, w.x - 1.15, w.y, w.x + 1.15, w.y, 0, 0, 0);
-            if (c.y < w.y + 0.8 && Math.abs(c.x - w.x) < 1.3) {
-              c.vx *= 1 - Math.min(1, dt * 5);
-              c.vx += (w.x - c.x) * dt * 6;
-            }
-            bump2(c, w.x - 1.2, w.y, w.x - 1.4, w.y + 0.75, 0, 0);
-            bump2(c, w.x + 1.2, w.y, w.x + 1.4, w.y + 0.75, 0, 0);
-          }
-        }
-        if (w.t === "cart" && Math.abs(c.x - w.px) < BOX + 0.2 && c.y < w.y + 1.15 && c.y > w.y - 0.3 && c.vy < 0) {
-          c.done = true;
-          S3.events.push({ e: c.k === "burnt" ? "bad" : "good", c, x: w.px, y: w.y + 1, i: S3.m.indexOf(w) });
-        }
-      }
-      for (const [x, y, k] of S3.L.boxes) {
-        if (!c.done && Math.abs(c.x - x) < BOX && c.y < y + 1 && c.y > y - 0.3 && c.vy < 0.5) {
-          c.done = true;
-          S3.events.push({ e: k === "any" || k === c.k ? "good" : "bad", c, x, y: y + 1 });
-        } else if (!c.done) {
-          bump2(c, x - BOX, y, x - BOX - 0.12, y + 1.05, 0, 0);
-          bump2(c, x + BOX, y, x + BOX + 0.12, y + 1.05, 0, 0);
-        }
-      }
-      if (!c.done && (c.y < -0.7 || c.t > 22 || Math.abs(c.x) > 10)) {
-        c.done = true;
-        S3.events.push({ e: c.k === "burnt" ? "gone" : "lost", c, x: clamp(c.x, -7, 7), y: 0.3 });
-      }
-    }
-    for (let i = 0; i < S3.c.length; i++) for (let j = i + 1; j < S3.c.length; j++) {
-      const a = S3.c[i], b = S3.c[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
-      if (d < R * 2 && d > 1e-6) {
-        const k = (R * 2 - d) / 2 / d;
-        a.x -= dx * k;
-        a.y -= dy * k;
-        b.x += dx * k;
-        b.y += dy * k;
-      }
-    }
-    S3.c = S3.c.filter((c) => !c.done);
-  }, control2 = function(w, i) {
-    const p = who(i), m = p.mv;
-    if (!m) return 0;
-    const easy = sitting() || oneHand();
-    if (w.t === "tilt") return oneHand() ? clamp(m.steer * 1.3, -1, 1) : clamp(m.bank * 1.5, -1, 1);
-    if (w.t === "cart") return clamp(m.steer * 1.15, -1, 1);
-    if (w.t === "spring") return now() - m.jumped < 160 || easy && lifted(p) ? 1 : 0;
-    if (w.t === "trap") return m.y < -0.26 || easy && lifted(p) ? 1 : 0;
-    if (w.t === "fan") {
-      const h = joint(p, save.way === 2 ? 15 : 16), c = reach(p), up2 = oneHand() && h ? (c.y - h.y) / c.sw : m.lift;
-      return clamp((up2 + 0.75) / 1.6, 0, 1);
-    }
-    return 0;
-  }, load2 = function(n) {
-    S2 = make2(n);
-    bag = [];
-    since2 = 0;
-    wait = 2.4;
-    clear2 = 0;
-    intro = 3;
-    acc = 0;
-    used = /* @__PURE__ */ new Set();
-    speak(levelSay());
+  let jumps2 = function(p) {
+    const m = p.mv;
+    if (!m) return false;
+    if (m.y < -0.18) p.low9 = now();
+    const up2 = p.low9 && now() - p.low9 < 800 && m.y > -0.06;
+    if (up2) p.low9 = 0;
+    return now() - m.jumped < 250 || up2 || easy() && lifted(p) || idle > 8 && (p.energy || 0) > 1.7;
+  }, next92 = function(first) {
+    want = pick(pair);
+    off = vel = 0;
+    flip = 0;
+    go9("call");
+    if (first) t = -0.6;
+  }, load92 = function(n) {
+    level = n;
+    pair = PAIRS[n % PAIRS.length].slice();
+    if (n > 1 && Math.random() < 0.5) pair.reverse();
+    ate = 0;
+  }, cookieAt92 = function() {
+    const k = clamp(t, 0, 1);
+    if (phase === "call" || phase === "jump") return [SIT[0], SIT[1], 0];
+    if (phase === "fly") return [...arc(SIT, [0, TRAY + R + 0.1], clamp(t / 1.05, 0, 1), 2.6), t * 9];
+    if (phase === "tip") return [...onTray(), -off * 1.7];
+    if (phase === "roll") return [...arc(from, [basketX(side), 0.55], clamp(t / 0.6, 0, 1), 0.7), -side * t * 7];
+    if (phase === "eat") return t < 0.35 ? [basketX(side), 0.55, 0] : [...arc([basketX(side), 0.55], [MUNCH[0], MUNCH[1] - 0.7], clamp((t - 0.35) / 0.7, 0, 1), 2.4), t * 8];
+    if (phase === "oops") return t < 0.7 ? [basketX(side), 0.55, 0] : [...arc([basketX(side), 0.55], [0, TRAY + R + 0.1], clamp((t - 0.7) / 0.8, 0, 1), 1.2), t * 6];
+    return null;
   };
-  var make = make2, bump = bump2, step = step2, control = control2, load = load2;
-  const KINDS2 = { choc: { col: "#b9732f", dot: "#4a2412", name: "Chocolate" }, pink: { col: "#ff86b7", dot: "#ffffff", name: "Pink" }, mint: { col: "#6fdcae", dot: "#1f7a55", name: "Mint" }, burnt: { col: "#3a3436", dot: "#141012", name: "Burnt" } };
-  const LEVELS2 = [
-    { name: "Tip the tray", say: "Tilt your arms like a seesaw", pipes: [[0, 8.4]], kinds: ["choc", "pink"], m: [{ t: "tilt", x: 0, y: 5.4, l: 4.6 }], boxes: [[-5, 0.3, "choc"], [5, 0.3, "pink"]] },
-    { name: "Catch them all", say: "Step side to side to move the cart", pipes: [[-5, 8.4], [0, 8.4], [5, 8.4]], kinds: ["choc", "pink", "mint"], m: [{ t: "cart", x: 0, y: 0.3, go: 6.2 }], boxes: [] },
-    { name: "Spring time", say: "Jump to launch the cookies", pipes: [[-5.2, 8.4]], kinds: ["choc"], m: [{ t: "spring", x: -5.2, y: 1.2, vx: 4.15, vy: 9.4 }], boxes: [[4.6, 2.6, "choc"]] },
-    { name: "Big wind", say: "Arms low for near, arms high for far", pipes: [[-6, 8.4]], kinds: ["choc", "pink"], m: [{ t: "fan", x: -7.6, y: 5.4, d: [1, 0.12], f: 40, len: 9, hw: 1.9 }], boxes: [[-5.6, 0.3, "choc"], [3.4, 0.3, "pink"]] },
-    { name: "Trapdoor", say: "Duck to open the trapdoor", pipes: [[-6, 8.4]], kinds: ["pink", "choc"], lines: [[-7.4, 6.6, -1.8, 5.2], [0.8, 4.55, 4.2, 3.7], [7.9, 4.6, 7.9, 1.4]], m: [{ t: "trap", x: -0.5, y: 4.87, l: 2.7, a: -0.24 }], boxes: [[1.5, 0.3, "choc"], [6.6, 0.3, "pink"]] },
-    { name: "Double tip", say: "One tilt moves both trays", pipes: [[0, 8.4]], kinds: ["choc", "pink"], m: [{ t: "tilt", x: 0, y: 6.6, l: 3.6 }, { t: "tilt", x: 0, y: 3.5, l: 9 }], boxes: [[-6.4, 0.3, "choc"], [6.4, 0.3, "pink"]] },
-    { name: "Watch out, burnt!", say: "Catch the good ones. Dodge the burnt ones", pipes: [[-5.5, 8.4], [-1.8, 8.4], [1.8, 8.4], [5.5, 8.4]], kinds: ["choc", "burnt", "pink", "mint", "burnt"], m: [{ t: "cart", x: 0, y: 0.3, go: 6.4 }], boxes: [] },
-    { name: "Tip and bounce", say: "Tilt, then jump", pipes: [[-1, 8.4]], kinds: ["pink", "choc"], lines: [[-7.7, 4.2, -7.7, 1.2]], m: [{ t: "tilt", x: -1, y: 6, l: 3.8 }, { t: "spring", x: -6, y: 1.2, vx: 4.6, vy: 9.2 }], boxes: [[4.8, 0.3, "pink"], [1.6, 0.3, "choc"]] },
-    { name: "Three ways", say: "A little tilt or a big tilt", pipes: [[-3.4, 8.4]], kinds: ["choc", "pink", "mint"], m: [{ t: "tilt", x: -3.4, y: 6.2, l: 3.4 }, { t: "tilt", x: 1.6, y: 3.5, l: 3.8 }], boxes: [[-7, 0.3, "choc"], [-1.6, 0.3, "mint"], [5.6, 0.3, "pink"]] },
-    { name: "Wind and trap", say: "Raise your arms to blow, duck to drop", pipes: [[-6.2, 8.4]], kinds: ["choc", "pink"], lines: [[3.6, 3.9, 6, 3.2]], m: [{ t: "fan", x: -7.6, y: 6.2, d: [1, 0.1], f: 24, len: 6.5, hw: 1.7 }, { t: "trap", x: 1.4, y: 4.55, l: 4.6, a: -0.24 }], lines2: 1, boxes: [[1.4, 0.3, "choc"], [7, 0.3, "pink"]] },
-    { name: "Mix it up", say: "Tilt your arms. Duck for the trapdoor", pipes: [[0, 8.4]], kinds: ["choc", "pink", "mint"], lines: [[8.45, 4.8, 8.45, 1.4]], m: [{ t: "tilt", x: 0, y: 6.4, l: 3.6 }, { t: "trap", x: 4, y: 3.8, l: 3.7, a: -0.25 }], boxes: [[-4.6, 0.3, "choc"], [3.6, 0.3, "mint"], [7.2, 0.3, "pink"]] },
-    { name: "The big finish", say: "Tilt, then jump. Nearly there!", pipes: [[0, 8.4]], kinds: ["choc", "pink", "mint"], lines: [[7.7, 4.2, 7.7, 1.2], [-7.7, 4.2, -7.7, 1.2]], m: [{ t: "tilt", x: 0, y: 6.2, l: 3.6 }, { t: "spring", x: -5.6, y: 1.2, vx: 3.1, vy: 8.6 }, { t: "spring", x: 5.6, y: 1.2, vx: -3.1, vy: 8.6 }], boxes: [[0, 0.3, "any"]] }
-  ];
-  const R = 0.36, G = 7.2, BOX = 1.15;
-  const drop = (S3, k, i = 0) => {
-    const p = S3.L.pipes[i % S3.L.pipes.length];
-    S3.c.push({ k, x: p[0], y: p[1], vx: 0, vy: -1, a: 0, t: 0 });
+  var jumps = jumps2, next9 = next92, load9 = load92, cookieAt9 = cookieAt92;
+  const TINT = { red: ["#f0303f", "#6a0b16"], green: ["#7ddc4a", "#1f6a14"], purple: ["#9a5cff", "#34107a"], orange: ["#ff9a1f", "#8a3d00"] }, PAIRS = [["red", "green"], ["purple", "orange"], ["green", "purple"], ["orange", "green"]];
+  const SPACE = 2.85, TRAY = 4.55, HALF = 2.2, R = 0.66, BOARD2 = [-6.25, 0.15], SIT = [-5, 0.98], MUNCH = [6.7, 1.75], FULL = 4;
+  let phase, t, n9, level, pair, want, ate, turns, off, vel, tilt, flip, from, side, chew, idle, known, full;
+  const jumper = () => players[turns % players.length], tipper = () => players[(turns + 1) % players.length], easy = () => sitting() || oneHand(), go9 = (p, s) => {
+    phase = p;
+    t = 0;
+    idle = 0;
+    if (s) speak(s);
   };
-  let turn2 = 0, since2 = 0, idle = 0, S2, wait, bag, clear2, munch, chew, crumbs, intro, acc, used;
-  const need = () => 5 + Math.min(3, Math.floor(S2.n / 4)), gapT = () => [3.2, 2.5, 2][lvl()] / pace(), who = (i) => players[(i + turn2) % players.length];
   const lifted = (p) => {
     const n = joint(p, 0);
     return n && [15, 16].some((k, i) => {
@@ -12574,134 +12497,142 @@ let SHAPES;
       return !armOff(i) && w && w.v > 0.2 && w.y < n.y - reach(p).sw * 0.25;
     });
   };
-  const HOW = { tilt: () => oneHand() ? "Lean" : "Tilt your arms", cart: () => sitting() ? "Lean" : "Step", spring: () => sitting() || oneHand() ? "Hand up!" : "Jump!", trap: () => sitting() || oneHand() ? "Hand up!" : "Duck!", fan: () => oneHand() ? "Hand up or down" : "Arms up or down" };
-  const levelSay = () => sitting() || oneHand() ? [...new Set(S2.L.m.map((w) => HOW[w.t]()))].join(". ") : S2.L.say;
+  const leanOf = (p) => {
+    const m = p.mv;
+    if (!m) return 0;
+    const a = oneHand() ? 0 : m.bank * 1.5, b = m.steer * 1.1, more = idle > 8 ? 1.6 : 1;
+    return clamp((Math.abs(a) > 0.2 ? a : Math.abs(b) > 0.3 ? b : a) * more, -1, 1);
+  };
+  const arc = (a, b, k, h) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k) + Math.sin(k * Math.PI) * h];
+  const basketX = (s) => s * SPACE, onTray = () => {
+    const a = -tilt * 0.5;
+    return [Math.cos(a) * off - Math.sin(a) * (R + 0.1), TRAY + Math.sin(a) * off + Math.cos(a) * (R + 0.1)];
+  };
   GAMES.push({
     id: "cookie",
     title: "Cookie Works",
-    line: "Your body runs the cookie machines",
-    tip: () => players.length > 1 ? "You are one team. Take turns!" : "Match each cookie to its box",
+    line: "Jump to shoot it up. Tip it to its color",
+    tip: () => players.length > 1 ? "You are a team. You swap jobs!" : "Jump, then tip. No hurry",
     bg: ["#a8551e", "#bb6426"],
     tint: "#3a1a0655",
-    stars: [[15, 35, 60], [20, 45, 75], [25, 55, 90]],
+    stars: [[8, 20, 36], [10, 26, 46], [12, 32, 56]],
     team: true,
     needsBody: true,
     needs3D: true,
     ownPeople: true,
     big: true,
-    seconds: 120,
-    coach: () => sitting() || oneHand() ? [["Lean to tip and roll", (t) => [HANG, Math.sin(t * 3) * 0.5]], ["Hand up to launch", (t) => [[[-0.4, -1.2 - Math.sin(t * 5) * 0.3], HANG[1]]]]] : [["Tilt the trays", (t) => {
-      const s = Math.sin(t * 2.4) * 0.8;
-      return [[[-1.6, s], [1.6, -s]]];
-    }], ["Jump for springs", (t) => [HANG, 0, -Math.max(0, Math.sin(t * 6)) * 0.6]], ["Duck for trapdoors", (t) => [HANG, 0, 0.5 - 0.5 * Math.cos(t * 4)]], ["Arms up for wind", (t) => {
-      const s = -1.2 + (0.5 + 0.5 * Math.sin(t * 3)) * 2;
-      return [[[-1.1, s], [1.1, s]]];
+    seconds: 150,
+    coach: () => [[easy() ? "Hand up to launch" : "Jump!", (t2) => easy() ? [[[-0.4, -1.2 - Math.sin(t2 * 5) * 0.3], HANG[1]]] : Show.jump(t2)], [oneHand() ? "Lean to tip" : "Tip your arms", (t2) => {
+      const s = Math.sin(t2 * 2.4) * 0.8;
+      return oneHand() ? [HANG, Math.sin(t2 * 3) * 0.5] : [[[-1.6, s], [1.6, -s]]];
     }]],
     begin() {
-      munch = 0;
+      n9 = 0;
+      turns = 0;
+      full = 0;
+      tilt = 0;
       chew = 0;
-      crumbs = [];
-      for (const p of players) Object.assign(p, { fed: 0 });
-      this.cleared = 0;
-      load2(party ? Math.floor(Math.random() * 3) : clamp(save.cookie || 0, 0, LEVELS2.length - 1));
+      known = {};
+      for (const p of players) Object.assign(p, { fed: 0, low9: 0 });
+      load92(0);
+      next92(true);
     },
     update(dt) {
-      intro = Math.max(0, intro - dt);
-      munch = Math.max(0, munch - dt);
-      chew = Math.max(0, chew - dt * 1.4);
-      if (clear2 > 0) {
-        clear2 -= dt;
-        if (clear2 <= 0) load2((S2.n + 1) % LEVELS2.length);
-        return;
-      }
-      wait -= dt;
-      if (wait <= 0 && S2.c.length < 5 && timeLeft > 3) {
-        if (!bag.length) bag = S2.L.kinds.map((k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map((q) => q[1]);
-        drop(S2, bag.pop(), Math.floor(Math.random() * S2.L.pipes.length));
-        wait = gapT();
-        tone(420, 0.08, "sine", 0.2, 1.3);
-      }
-      const ctl = S2.m.map(control2);
-      S2.m.forEach((w, i) => {
-        if (Math.abs(ctl[i]) > 0.4) used.add(i);
-      });
-      acc = Math.min(0.1, acc + dt);
-      while (acc > 1 / 120) {
-        step2(S2, ctl, 1 / 120);
-        acc -= 1 / 120;
-      }
-      const over = S2.events.some((e) => e.e !== "spring" && e.e !== "gone");
-      for (const e of S2.events.splice(0)) {
-        if (e.e === "spring") {
-          if (e.n) sfx.jump();
-          continue;
-        }
-        const a = World.at(e.x, e.y, 0);
-        if (e.e === "good") {
-          S2.got++;
-          const ps = [...new Set((e.i !== void 0 ? [e.i] : S2.m.map((_, i) => i)).map(who))];
-          for (const p of players) {
-            const mine = ps.includes(p);
-            p.chain++;
-            p.best = Math.max(p.best, p.chain);
-            p.score += 2 + (p.chain % 5 === 0 ? 3 : 0);
-            if (mine) p.fed++;
-            mark(p, true);
+      t += dt;
+      chew = Math.max(0, chew - dt);
+      full = Math.max(0, full - dt);
+      flip = Math.max(0, flip - dt * 2.2);
+      const a = jumper(), b = tipper(), aim = phase === "tip" || phase === "call" || phase === "jump" || phase === "fly" ? leanOf(b) : 0;
+      tilt = ease(tilt, phase === "fly" ? aim * 0.25 : aim, 0.2);
+      if (phase === "call" && t > 0.7) go9("jump", (players.length > 1 ? nameOf(a) + ", " : "") + (easy() ? "hand up!" : "jump!"));
+      else if (phase === "jump") {
+        idle += dt;
+        if (jumps2(a)) {
+          known["j" + a.i] = (known["j" + a.i] || 0) + 1;
+          flip = 1;
+          go9("fly");
+          sfx.jump();
+          tone(300, 0.9, "sine", 0.22, 3);
+          const q = World.at(...SIT, 0);
+          splash(q.x, q.y, TINT[want][0], 14, 1.1);
+          mark(a, true);
+        } else if (idle > 7 && Math.floor(idle / 7) !== Math.floor((idle - dt) / 7)) speak((players.length > 1 ? nameOf(a) + ", " : "") + (easy() ? "put your hand up" : "bend down, then jump up"));
+      } else if (phase === "fly" && t > 1.05) {
+        off = vel = 0;
+        go9("tip", (players.length > 1 ? nameOf(b) + ", " : "") + "tip it to " + want + "!");
+        Sound.fx("wood", { f: 330, vol: 0.6 });
+      } else if (phase === "tip") {
+        idle += dt;
+        if (t > 0.5) {
+          if (Math.abs(tilt) > 0.2) vel += tilt * 7 * dt;
+          else {
+            vel *= 1 - Math.min(1, dt * 4);
+            vel -= off * dt * 1.6;
           }
-          sfx.coin(players[0].chain);
-          chew = 1;
-          munch = 0.5;
-          splash(a.x, a.y, KINDS2[e.c.k].col, 14, 0.9);
-          pop(a.x, a.y - 40, players[0].chain % 5 === 0 ? players[0].chain + " in a row!" : pick(["Yum!", "Nom nom!", "Tasty!", "Crunch!"]), "#ffe45c", players[0].chain % 5 === 0 ? 80 : 62);
+          off += vel * dt;
         }
-        if (e.e === "bad") {
-          for (const p of players) {
-            p.chain = 0;
-            p.score = Math.max(0, p.score - 1);
-            mark(p, false);
-          }
-          sfx.miss();
-          pop(a.x, a.y - 40, e.c.k === "burnt" ? "Yuck, burnt!" : "Wrong box!", "#ff9aa5", 66);
-          shake = Math.max(shake, 0.2);
+        if (Math.abs(off) > HALF) {
+          side = Math.sign(off);
+          from = onTray();
+          go9("roll");
+          sfx.whoosh();
+        } else if (idle > 7 && Math.floor(idle / 7) !== Math.floor((idle - dt) / 7)) speak(oneHand() ? "Lean toward the " + want + " basket" : "Hold your arms out and tip them to " + want);
+      } else if (phase === "roll" && t > 0.6) {
+        const q = World.at(basketX(side), 1, 0);
+        if (pair[side < 0 ? 0 : 1] === want) {
+          known["t" + b.i] = (known["t" + b.i] || 0) + 1;
+          go9("eat");
+          sfx.gold();
+          splash(q.x, q.y, TINT[want][0], 22, 1.3);
+          pop(q.x, q.y - 70, pick(["Yes!", "You did it!", "Hooray!"]), "#7be04a", 90);
+        } else {
+          go9("oops", "Oops! That one is " + pair[side < 0 ? 0 : 1] + ". Find " + want + "!");
+          sfx.pad(0);
+          pop(q.x, q.y - 70, "Try again!", "#ffe45c", 76);
         }
-        if (e.e === "lost") {
-          for (const p of players) {
-            p.chain = 0;
-            mark(p, false);
-          }
-          noise(0.12, 1800, 700, 0.3);
-          splash(a.x, a.y, KINDS2[e.c.k].col, 9, 0.6);
+      } else if (phase === "oops" && t > 1.5) {
+        off = vel = 0;
+        go9("tip");
+      } else if (phase === "eat" && t > 1.05 && !this.bit) {
+        this.bit = true;
+        chew = 1.1;
+        n9++;
+        ate++;
+        for (const p of players) {
+          p.score += 2;
+          p.fed++;
+          p.chain++;
+          p.best = Math.max(p.best, p.chain);
+          mark(p, true);
         }
-        if (S2.got >= need() && clear2 <= 0) {
-          clear2 = 2.6;
-          this.cleared++;
-          for (const p of players) p.score += 10;
+        const q = World.at(...MUNCH, 0);
+        noise(0.12, 1800, 500, 0.5);
+        splash(q.x, q.y, "#c98a4b", 16, 1);
+        pop(q.x, q.y - 150, pick(["Yum!", "Nom nom!", "Crunch!", "More!"]), "#ffe45c", 84);
+      } else if (phase === "eat" && t > 2.1) {
+        this.bit = false;
+        if (ate >= FULL) {
+          full = 3.4;
+          for (const p of players) p.score += 5;
+          partyTime();
           sfx.end();
-          confettiRain();
-          speak(pick(["Yum!", "Delicious!", "More cookies!"]));
-          if (!party) {
-            save.cookie = (S2.n + 1) % LEVELS2.length;
-            keep();
-          }
+          go9("full", "Munch is full! Hooray!");
+        } else {
+          if (players.length > 1 && n9 % 2 === 0) turns++;
+          next92();
         }
+      } else if (phase === "full" && t > 3.6) {
+        if (players.length > 1) {
+          turns++;
+        }
+        load92(level + 1);
+        next92();
       }
-      if (over && clear2 <= 0) this.handOver();
-      else if (S2.c.length && (idle += dt) > 8) this.handOver(true);
-    },
-    handOver(stuck2) {
-      idle = 0;
-      if (players.length <= S2.m.length || !stuck2 && (S2.c.some((c) => c.y < 7.4) || ++since2 < 2)) return;
-      since2 = 0;
-      turn2++;
-      used.clear();
-      sfx.hover();
-      const p = who(0);
-      say2(nameOf(p) + "'s turn!", 1800);
     },
     scene() {
-      var _a2, _b;
-      const c = World.cam;
-      Object.assign(c, { x: 0, y: 4.9, z: 12.2, pitch: -0.035, yaw: 0, roll: 0, fov: 46 });
+      var _a2;
+      const c = World.cam, two = players.length > 1, a = jumper(), b = tipper(), T = stateT;
+      Object.assign(c, { x: 0, y: 4.35, z: 11.6, pitch: -0.03, yaw: 0, roll: 0, fov: 46 });
       World.sky = { top: "#ffcf8f", low: "#ffe9c9", sun: [0.3, 0.7, 0.5], glow: "#000000" };
       World.fog = [40, 90];
       World.look();
@@ -12713,101 +12644,106 @@ let SHAPES;
         World.put("hoop", x, 8.2, -5.7, { s: [1.3, 1.3, 1.6], col: "#e9a552" });
         for (let k = 0; k < 8; k++) World.put("box", x + Math.cos(r + k * TAU / 8) * 1.42, 8.2 + Math.sin(r + k * TAU / 8) * 1.42, -5.7, { s: [0.16, 0.16, 0.12], rz: r + k * TAU / 8, col: "#e9a552" });
       }
-      const near = S2.c.some((q) => q.y < 3.2), open2 = clear2 > 0 ? 0.35 + Math.abs(Math.sin(stateT * 11)) * 0.5 : Math.max(near ? 0.45 : 0.12, chew * Math.abs(Math.sin(stateT * 16)) * 0.7), hop = clear2 > 0 ? Math.abs(Math.sin(stateT * 7)) * 0.5 : munch * 0.3, my = 2.3 + hop;
-      World.put("munch", 0, my, -4.1, { s: 1.45, ry: Math.sin(stateT * 0.8) * 0.12 });
-      World.put("ball", 0, my - 0.62, -2.62, { s: [0.92, 0.1 + open2 * 0.75, 0.3], col: "#5a1230" });
-      World.put("ball", 0, my - 0.72 - open2 * 0.4, -2.45, { s: [0.5, 0.06 + open2 * 0.22, 0.2], col: "#ff7d9c" });
-      for (const s of [-1, 1]) World.put("box", s * 0.3, my - 0.56 + open2 * 0.6, -2.42, { s: [0.13, 0.13, 0.06], col: "#ffffff" });
-      World.shadow(0, -3.9, 2, -0.46);
-      for (const p of players) {
-        const q = poseOf(p);
-        if (q) {
-          const x = [[5.4], [-5.2, 5.2], [-5.6, 3.4, 6.2], [-6.2, -3.5, 3.5, 6.2], [-6.4, -3.7, 3, 5.2, 7.4]][players.length - 1][players.indexOf(p)];
-          drawBody(inWorld(q, x, 1.05 + Math.max(0, ((_a2 = p.mv) == null ? void 0 : _a2.y) || 0) * 0.5, -3.1, { back: false, tall: 1.3, crouch: clamp(-(((_b = p.mv) == null ? void 0 : _b.y) || 0) * 0.9, 0, 1) }), lookOf(p), COLORS[p.i], 0);
-          World.put("box", x, 0.3, -3.2, { s: [1.05, 0.72, 0.7], col: "#a8683a", tex: "planks" });
-          World.put("box", x, 1, -3.2, { s: [1.15, 0.06, 0.8], col: COLORS[p.i] });
-        }
+      const open2 = chew > 0 ? 0.25 + Math.abs(Math.sin(T * 14)) * 0.5 : phase === "eat" ? 0.75 : 0.2 + Math.max(0, Math.sin(T * 1.4)) * 0.12, hop = full > 0 ? Math.abs(Math.sin(T * 7)) * 0.6 : chew > 0 ? 0.1 : Math.sin(T * 2) * 0.04, my = MUNCH[1] + hop, mx = MUNCH[0];
+      World.put("munch", mx, my, -1.4, { s: 1.25, ry: -0.18 + Math.sin(T * 0.8) * 0.08 });
+      World.put("ball", mx - 0.08, my - 0.52, -0.14, { s: [0.8, 0.1 + open2 * 0.7, 0.3], col: "#5a1230" });
+      World.put("ball", mx - 0.08, my - 0.62 - open2 * 0.34, 0.02, { s: [0.44, 0.06 + open2 * 0.2, 0.2], col: "#ff7d9c" });
+      World.shadow(mx, -1.2, 1.7, -0.46);
+      const up2 = flip > 0 ? Math.sin(Math.min(1, (1 - flip) * 3) * Math.PI / 2) * (flip > 0.25 ? 1 : flip * 4) : 0, lean2 = lerp(0.13, -0.3, up2), J2 = COLORS[a.i], B = COLORS[b.i];
+      World.put("box", BOARD2[0], BOARD2[1] + 0.1, 0, { s: [1.75, 0.09, 0.62], rz: -lean2, col: J2, tex: "wood" });
+      World.put("roller", BOARD2[0], BOARD2[1] - 0.2, 0, { s: [0.3, 0.3, 0.7], col: "#5b6678", front: true });
+      World.put("post", 0, 0.4, -1, { s: [0.13, TRAY - 0.5, 0.13], col: "#8a6a4a", tex: "wood" });
+      World.put("box", 0, TRAY, 0, { s: [HALF, 0.1, 0.62], rz: -tilt * 0.5, col: B, tex: "wood", front: true });
+      for (const s of [-1, 1]) {
+        const q2 = -tilt * 0.5;
+        World.put("ball", Math.cos(q2) * HALF * s, TRAY + Math.sin(q2) * HALF * s, 0, { s: 0.2, col: TINT[pair[s < 0 ? 0 : 1]][0], front: true });
       }
-      const cookie = (k, x, y, a, s = 1, front = true) => {
-        const q = KINDS2[k];
-        World.put("biscuit", x, y, 0, { s: s * R * 1.12, rz: a, col: q.col, front });
-        World.put("chips", x, y, 0.02, { s: s * R * 1.12, rz: a, col: q.dot, front });
-      };
-      for (const [x, y] of S2.L.pipes) {
-        World.put("post", x, y - 0.1, 0, { s: [0.62, 1.6, 0.62], col: "#8fa3b8", front: true });
-        World.put("post", x, y - 0.22, 0, { s: [0.76, 0.3, 0.76], col: "#6f8399", front: true });
+      World.put("ball", 0, TRAY - 0.12, 0, { s: 0.24, col: "#5b6678", front: true });
+      World.put("box", 0, -0.2, -0.5, { s: [1.05, 0.3, 0.75], col: "#a8683a", tex: "planks", grain: 0.7 });
+      for (const s of [-1, 1]) {
+        const [col, dark] = TINT[pair[s < 0 ? 0 : 1]], hot = phase === "tip" && pair[s < 0 ? 0 : 1] === want, z = hot ? 1 + Math.sin(T * 7) * 0.05 : 1, x = basketX(s), f = { col, tex: "planks", grain: 0.55, front: true, glow: hot ? 0.35 : 0 };
+        World.put("box", x, -0.35, 0, { s: [0.95 * z, 0.1, 0.7], ...f });
+        World.put("box", x, 0.3, -0.7, { s: [1 * z, 0.62 * z, 0.06], ...f });
+        World.put("box", x, 0.12, 0.7, { s: [1 * z, 0.5 * z, 0.06], ...f });
+        for (const e of [-1, 1]) World.put("box", x + e * 1 * z, 0.25, 0, { s: [0.07, 0.6 * z, 0.7], ...f });
+        World.put("biscuit", x, 0.14, 0.84, { s: 0.36, col, front: true });
+        World.put("hoop", x, 0.14, 0.82, { s: [0.44, 0.44, 0.5], col: "#ffffff", front: true });
       }
-      for (const [x0, y0, x1, y1] of S2.L.lines || []) World.put("box", (x0 + x1) / 2, (y0 + y1) / 2, 0, { s: [Math.hypot(x1 - x0, y1 - y0) / 2, 0.09, 0.5], rz: Math.atan2(y1 - y0, x1 - x0), col: "#8a5a30", tex: "wood", front: true });
-      for (const [x, y, k] of S2.L.boxes) this.crate(x, y, k === "any" ? "#a78bfa" : KINDS2[k].col, k, cookie);
-      S2.m.forEach((w, i) => {
-        const col = COLORS[who(i).i];
-        if (w.t === "tilt") {
-          World.put("box", w.x, w.y - 0.12, 0, { s: [w.l / 2, 0.1, 0.5], rz: -w.u * 0.52, col, tex: "wood", front: true });
-          World.put("roller", w.x, w.y - 0.3, 0, { s: [0.26, 0.26, 0.62], col: "#5b6678", front: true });
+      const body = (p, x, y, z, tall, o) => {
+        var _a3;
+        const q2 = poseOf(p);
+        if (q2) {
+          drawBody(inWorld(q2, x, y, z, { back: false, tall, crouch: clamp(-(((_a3 = p.mv) == null ? void 0 : _a3.y) || 0) * 0.9, 0, 1), ...o }), lookOf(p), COLORS[p.i], 0);
+          World.shadow(x, z, 0.8, y + 0.02);
         }
-        if (w.t === "cart") {
-          this.crate(w.px, w.y, col, "any", cookie);
-          for (const s of [-1, 1]) World.put("roller", w.px + s * 0.8, w.y - 0.3, 0, { s: [0.3, 0.3, 0.66], col: "#38404f", front: true });
-        }
-        if (w.t === "spring") {
-          const up2 = w.fired * 3.4;
-          World.put("box", w.x, w.y - 0.1 + up2, 0, { s: [1.2, 0.1, 0.55], col, front: true });
-          for (let k = 0; k < 4; k++) World.put("coil", w.x, w.y - 0.3 - k * 0.28 + up2 * (1 - k / 4), 0, { s: [0.5, 0.5, 0.5], rx: Math.PI / 2, col: "#cfd8e3", front: true });
-          World.put("box", w.x, w.y - 1.35, 0, { s: [1, 0.12, 0.55], col: "#6b7c93", tex: "metal", front: true });
-          for (const s of [-1, 1]) World.put("box", w.x + s * 1.3, w.y + 0.36, 0, { s: [0.06, 0.4, 0.5], rz: -s * 0.26, col: "#6b7c93", tex: "metal", front: true });
-        }
-        if (w.t === "trap") {
-          const o = w.u > 0.5;
-          for (const s of o ? [-1, 1] : [0]) {
-            const h = w.l / 2;
-            if (!o) World.put("box", w.x, w.y - 0.1, 0, { s: [h, 0.1, 0.5], rz: w.a, col, tex: "wood", front: true });
-            else World.put("box", w.x + s * h * 0.98, w.y - s * -Math.sin(w.a) * h - h * 0.46, 0, { s: [0.1, h * 0.48, 0.5], col, front: true });
-          }
-        }
-        if (w.t === "fan") {
-          const a = Math.atan2(w.d[1], w.d[0]);
-          World.put("hoop", w.x, w.y, 0, { s: [1.15, 1.15, 1.5], ry: Math.PI / 2, col, front: true });
-          this.spin = (this.spin || 0) + drawStep * (1 + w.u * 26);
-          for (let k = 0; k < 4; k++) World.put("box", w.x, w.y, 0, { s: [0.05, 0.95, 0.2], rx: this.spin + k * Math.PI / 4, col: "#f4f7fb", front: true });
-          for (let k = 0; k < 9; k++) {
-            const d = (hash(k) + stateT * (1 + w.u * 1.6)) % 1 * w.len * 0.9;
-            World.put("dot", w.x + Math.cos(a) * d, w.y + Math.sin(a) * d + (hash(k + 20) - 0.5) * w.hw * 1.6, 0.3, { s: [0.3 + w.u * 0.5, 0.025, 0.025], col: "#ffffff", a: w.u * 0.7, glow: 1, front: true });
-          }
-        }
-      });
-      for (const q of S2.c) cookie(q.k, q.x, q.y, q.a);
-    },
-    crate(x, y, col, k, cookie) {
-      const f = { col, tex: "planks", grain: 0.5, front: true };
-      World.put("box", x, y - 0.06, 0, { s: [BOX, 0.07, 0.55], ...f });
-      World.put("box", x, y + 0.42, -0.55, { s: [BOX + 0.06, 0.5, 0.05], ...f });
-      World.put("box", x, y + 0.34, 0.55, { s: [BOX + 0.04, 0.4, 0.05], ...f });
-      for (const s of [-1, 1]) World.put("box", x + s * (BOX + 0.06), y + 0.46, 0, { s: [0.06, 0.52, 0.55], rz: -s * 0.11, ...f });
-      if (k !== "any") {
-        World.put("biscuit", x, y + 0.34, 0.68, { s: 0.34, col: KINDS2[k].col, front: true });
-        World.put("chips", x, y + 0.34, 0.7, { s: 0.34, col: KINDS2[k].dot, front: true });
-        World.put("hoop", x, y + 0.34, 0.68, { s: [0.4, 0.4, 0.5], col: "#ffffff", front: true });
+      }, hopA = Math.max(0, ((_a2 = a.mv) == null ? void 0 : _a2.y) || 0) * 1.1 + Math.sin(clamp((1 - flip) * 2.2, 0, 1) * Math.PI) * (flip > 0 ? 1.1 : 0), atBoard = phase === "call" || phase === "jump" || phase === "fly" && t < 0.5;
+      if (two || atBoard) body(a, -7.35, 0.3 + hopA, 0.1, 1.5);
+      if (two || !atBoard) body(b, 0, 0.1, -0.35, 1.55);
+      players.filter((p) => p !== a && p !== b).forEach((p, i) => body(p, [-3.1, 3.1, -4.6][i], -0.45, -3.4, 1.35));
+      const q = cookieAt92();
+      if (q && !(phase === "eat" && this.bit)) {
+        const [x, y, r] = q;
+        World.put("biscuit", x, y, 0.1, { s: R, rz: r, col: TINT[want][0], front: true });
+        World.put("chips", x, y, 0.13, { s: R, rz: r, col: TINT[want][1], front: true });
       }
     },
-    draw() {
+    draw(T) {
       this.scene();
-      const n = need(), w = Math.min(46, 420 / n), y = many() ? 190 : 165;
-      for (let i = 0; i < n; i++) {
-        circle(W / 2 + (i - (n - 1) / 2) * w, y, w * 0.4, i < S2.got ? "#b9732f" : "#00000040");
-        if (i < S2.got) for (const [a, b] of [[-0.12, -0.1], [0.12, 0.05], [-0.05, 0.14]]) circle(W / 2 + (i - (n - 1) / 2) * w + a * w, y + b * w, w * 0.06, "#4a2412");
+      const a = jumper(), b = tipper(), p = phase === "call" || phase === "jump" ? a : phase === "tip" ? b : null, two = players.length > 1, [col] = TINT[want];
+      for (let i = 0; i < FULL; i++) {
+        const x = W / 2 + (i - (FULL - 1) / 2) * 62, y = many() ? 128 : 124;
+        circle(x, y, 25, "#00000038");
+        if (i < ate) cookieAt(x, y, 24);
       }
-      text("Level " + (S2.n + 1), W / 2 - n * w / 2 - 24, y, 38, "#fff", "right");
-      if (clear2 > 0) fit(S2.n + 1 === LEVELS2.length ? "You finished every level!" : "Level " + (S2.n + 1) + " done! +10", 330, 130, "#ffe45c");
-      else if (intro > 0) {
-        fit(S2.L.name, 300, 116);
-        fit(levelSay(), 405, 60, "#ffe45c");
-      } else S2.m.forEach((q, i) => {
-        if (used.has(i)) return;
-        const a = World.at(q.t === "cart" ? q.px : q.x + (q.t === "fan" ? 1.6 : 0), q.y + (q.t === "spring" ? 1.6 : 0.9), 0), p = who(i);
-        text((players.length > 1 ? nameOf(p) + ": " : "") + HOW[q.t](), clamp(a.x, 190, W - 190), a.y - 10 + Math.sin(stateT * 5) * 6, 44, COLORS[p.i]);
-      });
+      if (p) {
+        const jump = p === a && phase !== "tip", word = jump ? easy() ? "HAND UP!" : "JUMP!" : "TIP IT TO " + want.toUpperCase() + "!", bounce = 1 + Math.sin(T / 170) * 0.035, at2 = World.at(-7.35, 3.75, 0), size2 = jump ? 132 : 104;
+        g.font = size2 + "px Fredoka, sans-serif";
+        const ww = g.measureText(word).width, nw = two ? 210 : 0, wx = W / 2 + nw / 2 + (two ? 14 : 0);
+        g.save();
+        g.translate(wx, 208);
+        g.scale(bounce, bounce);
+        text(word, 0, 0, size2, jump ? COLORS[a.i] : col);
+        g.restore();
+        if (two) chip(nameOf(p), wx - ww / 2 - 34 - nw / 2, 208, 54, COLORS[p.i], INK);
+        const y = at2.y - 20 + Math.sin(T / 150) * 14;
+        if (jump) {
+          g.fillStyle = COLORS[p.i];
+          g.strokeStyle = "#ffffff";
+          g.lineWidth = 10;
+          g.lineJoin = "round";
+          g.beginPath();
+          g.moveTo(at2.x - 42, y - 62);
+          g.lineTo(at2.x + 42, y - 62);
+          g.lineTo(at2.x, y);
+          g.closePath();
+          g.stroke();
+          g.fill();
+        } else {
+          const s = pair[0] === want ? -1 : 1, q = World.at(basketX(s), 1.9, 0), yy = q.y - 10 + Math.sin(T / 150) * 16;
+          g.fillStyle = col;
+          g.strokeStyle = "#ffffff";
+          g.lineWidth = 12;
+          g.lineJoin = "round";
+          g.beginPath();
+          g.moveTo(q.x - 52, yy - 76);
+          g.lineTo(q.x + 52, yy - 76);
+          g.lineTo(q.x, yy);
+          g.closePath();
+          g.stroke();
+          g.fill();
+        }
+        if ((known[(jump ? "j" : "t") + p.i] || 0) < 2 || idle > 4) {
+          const x = World.at(-3, 0, 0).x, s = pair[0] === want ? 1 : -1, d = jump ? easy() ? [[[-0.4, -1.2 - Math.sin(T / 200) * 0.3], [0.75, 1.3]]] : Show.jump(T / 1e3) : oneHand() ? [[[-0.75, 1.3], [0.75, 1.3]], -s * 0.55] : [[[-1.5, s * 0.75 * (0.6 + 0.4 * Math.sin(T / 300))], [1.5, -s * 0.75 * (0.6 + 0.4 * Math.sin(T / 300))]]];
+          glass(x - 140, 392, 280, 330, { clear: true, edge: "#ffffff", wide: 7, r: 44 });
+          drawBody(madePose(x, 512, 48, d[0], d[1] || 0, d[2] || 0), LOOKS[16], "#4fae2f", T);
+        }
+      } else if (phase === "full") {
+        text("MUNCH IS FULL!", W / 2, 212, 116, "#ffe45c");
+        if (two) fit("Now swap jobs!", 306, 54, "#ffffff");
+      } else if (phase === "fly") text("Wheee!", W / 2 + 120, 208, 104, "#ffffff");
+      else if (phase === "eat" && t > 1) text("Yum!", W / 2, 208, 112, "#ffe45c");
     },
-    summary: (p) => `${p.fed} cookies sorted, ${GAMES.find((q) => q.id === "cookie").cleared} levels cleared, best streak ${p.best}`,
+    summary: (p) => `${p.fed} cookies for Munch`,
     icon(x, y, k, T) {
       g.save();
       g.translate(x, y);
@@ -12830,8 +12766,7 @@ let SHAPES;
       for (const [a, b] of [[-10, 22], [9, 26], [-3, 40], [12, 41]]) circle(a, b, 4.5, "#4a2412");
       g.restore();
     },
-    peek: () => ({ S: S2, need: need(), clear: clear2, who }),
-    lab: { LEVELS: LEVELS2, make: make2, step: step2, drop, need: (n) => 5 + Math.min(3, Math.floor(n / 4)) }
+    peek: () => ({ phase, want, pair, side: pair && pair[0] === want ? -1 : 1, jumper: jumper().i, tipper: tipper().i, ate, n: n9, level })
   });
 }
 {
@@ -14785,7 +14720,7 @@ let SHAPES;
   }, go2 = function(p) {
     phase = p;
     t = 0;
-    step2 = 0;
+    step = 0;
     if (p === "show") {
       speak("Watch!");
       len2 = 1.3;
@@ -14809,22 +14744,22 @@ let SHAPES;
     }
     if (p === "end") len2 = 2.6;
   }, begin2 = function() {
-    cue(step2);
-    speak(COUNT2[step2] + "!");
+    cue(step);
+    speak(COUNT2[step] + "!");
     for (const p of players) p.go1 = Object.assign({ m: 0, at: 0, shot: null, ding: false });
   }, reveal2 = function() {
     for (const p of players) {
-      const ok = p.got[step2], c = column(p);
+      const ok = p.got[step], c = column(p);
       if (ok) {
         sfx.pass();
         p.score += 2;
         splash(c, 520, COLORS[p.i], 16, 1);
       }
     }
-    if (!players.some((p) => p.got[step2])) sfx.miss();
+    if (!players.some((p) => p.got[step])) sfx.miss();
   };
   var fresh2 = fresh22, begin = begin2, reveal = reveal2;
-  let seq, step2, phase, t, len2, level, name, solved;
+  let seq, step, phase, t, len2, level, name, solved;
   const { POSES, match: match2, points } = SHAPES, EASY = POSES.filter((q) => q[3] < 2), OK = () => [0.4, 0.46, 0.52][lvl()], SHOW = () => [2.1, 1.75, 1.4][lvl()], DO = () => [3.4, 2.9, 2.4][lvl()];
   const stand = (arms, x, y, sw) => {
     const m = madePose(x, y, sw, [[-1, 1], [1, 1]]);
@@ -14861,8 +14796,8 @@ let SHAPES;
       if (phase === "show") {
         if (t < 1.1) return;
         const i = Math.floor((t - 1.1) / SHOW());
-        if (i !== step2 - 1 && i < seq.length) {
-          step2 = i + 1;
+        if (i !== step - 1 && i < seq.length) {
+          step = i + 1;
           cue(i);
           speak(nameOf2(seq[i]));
         }
@@ -14873,7 +14808,7 @@ let SHAPES;
         for (const p of players) {
           const q = p.go1;
           if (!q || away(p)) continue;
-          const m = match2(p, seq[step2][1] && [seq[step2][1], seq[step2][2]]).all;
+          const m = match2(p, seq[step][1] && [seq[step][1], seq[step][2]]).all;
           if (m > q.m && t > 0.35) {
             q.m = m;
             q.shot = poseOf(p) || q.shot;
@@ -14888,12 +14823,12 @@ let SHAPES;
         }
         if (t > DO() || t > 1 && players.every((p) => p.go1.ding || away(p))) {
           for (const p of players) {
-            p.got[step2] = p.go1.ding;
-            p.shots[step2] = p.go1.shot || poseOf(p);
+            p.got[step] = p.go1.ding;
+            p.shots[step] = p.go1.shot || poseOf(p);
             mark(p, p.go1.ding);
           }
           t = 0;
-          if (++step2 >= seq.length) go2("open");
+          if (++step >= seq.length) go2("open");
           else begin2();
         }
       } else if (phase === "open") {
@@ -14904,7 +14839,7 @@ let SHAPES;
       } else if (phase === "reveal") {
         if (t > len2) {
           t = 0;
-          if (++step2 >= seq.length) {
+          if (++step >= seq.length) {
             let all = 0;
             for (const p of players) if (p.got.every(Boolean)) {
               all++;
@@ -14932,15 +14867,15 @@ let SHAPES;
     draw(T) {
       const x = W / 2;
       if (phase === "show") {
-        if (!step2) {
+        if (!step) {
           fit("Watch and remember", 430, 120);
           fit(seq.length + " poses", 550, 80, "#ffe45c");
         } else {
-          const q = seq[step2 - 1], k = (t - 1.1) % SHOW(), hop = Math.max(0, 0.18 - k) * 260;
+          const q = seq[step - 1], k = (t - 1.1) % SHOW(), hop = Math.max(0, 0.18 - k) * 260;
           drawBody(stand([q[1], q[2]], x, 425 - hop, 112), LOOKS[22], "#ff8f2e", T, { key: "teacher" });
           fit(nameOf2(q), 205, 104);
         }
-        this.dots(step2, T);
+        this.dots(step, T);
       }
       if (phase === "close") {
         this.eye(x, 460, 1 - clamp(t * 1.4, 0, 1));
@@ -14949,7 +14884,7 @@ let SHAPES;
       }
       if (phase === "do") {
         this.eye(x, 400, 0);
-        text(step2 + 1, x, 700, 230, "#ffffff");
+        text(step + 1, x, 700, 230, "#ffffff");
         for (const p of players) {
           const c = column(p), d = p.go1 && p.go1.ding;
           circle(c, 900, 34, d ? "#7be04a" : COLORS[p.i] + "60");
@@ -14970,11 +14905,11 @@ let SHAPES;
         fit("Open your eyes!", 740, 140, "#7be04a");
       }
       if (phase === "reveal") {
-        const q = seq[step2], w = Math.min(420, W / players.length);
+        const q = seq[step], w = Math.min(420, W / players.length);
         drawBody(stand([q[1], q[2]], x, 265, 48), LOOKS[22], "#ff8f2e", T, { key: "teacher" });
-        fit(step2 + 1 + ". " + nameOf2(q), 160, 58, "#ffe45c", x + (many() ? 0 : 0), W * 0.4);
+        fit(step + 1 + ". " + nameOf2(q), 160, 58, "#ffe45c", x + (many() ? 0 : 0), W * 0.4);
         for (const p of players) {
-          const c = column(p), s = p.shots[step2], sw = Math.min(78, w / 4.6), ok = p.got[step2];
+          const c = column(p), s = p.shots[step], sw = Math.min(78, w / 4.6), ok = p.got[step];
           if (s) {
             const m = { x: (s.j[11].x + s.j[12].x) / 2, y: (s.j[11].y + s.j[12].y) / 2 }, k = sw / s.sw;
             drawBody(bend(s, (a, b) => [c + (a - m.x) * k, 610 + (b - m.y) * k], k), lookOf(p), COLORS[p.i], T);
@@ -15035,7 +14970,7 @@ let SHAPES;
       ring(0, 0, 92, "#fff", 8);
       g.restore();
     },
-    peek: () => ({ phase, step: step2, seq, t }),
+    peek: () => ({ phase, step, seq, t }),
     stand
   });
 }
@@ -15352,7 +15287,7 @@ const kidsGame = { noScore: true, noParty: true, kids: true, seconds: 120, tint:
     return s[0] === "~" ? curve(P) : P;
   });
   const say = (p) => (players.length > 1 ? nameOf(p) + ", " : "") + (p.word.length > 1 && save.names[p.i] ? `${p.sky.l}` : `Draw the letter ${p.sky.l}`) + ". Follow the star!";
-  const step2 = (p) => {
+  const step = (p) => {
     p.nth++;
     if (p.nth >= p.word.length) {
       p.nth = 0;
@@ -15388,7 +15323,7 @@ const kidsGame = { noScore: true, noParty: true, kids: true, seconds: 120, tint:
         if (q.won) {
           q.won += dt;
           if (q.won > 2) {
-            step2(p);
+            step(p);
             if (hush(1200)) speak(say(p));
           }
           continue;
@@ -17400,7 +17335,7 @@ const plainAt = (s, x, y, size2, col) => {
 };
 {
   const STAN = [[[-0.7, 1.2], [0.9, -1.6]], [[-1.7, -0.3], [1.7, 0.4]], [[-0.55, -1.7], [0.55, -1.7]], [[-1, 0.5], [1, 0.5]], [[-1.7, 0.1], [0.4, 0.3]], [[-0.4, 0.3], [1.7, 0.1]], [[-0.9, -1.6], [0.7, 1.2]], [[-1.1, -0.9], [1.1, 0.7]], [[-1.1, 0.7], [1.1, -0.9]], [[0.4, 0.1], [-0.4, 0.1]]];
-  let lead, phase, t, step2, shots, count2, round3, said;
+  let lead, phase, t, step, shots, count2, round3, said;
   const beat = () => [2, 1.7, 1.4][lvl()] * slowBy2(), slowBy2 = () => players.some(helped) ? 1.35 : 1, snap2 = (p) => {
     const c = reach(p);
     return wristsOf(p).map((h) => h ? [clamp((h.x - c.x) / c.sw, -2, 2), clamp((h.y - c.y) / c.sw, -2.2, 2.2)] : null);
@@ -17411,7 +17346,7 @@ const plainAt = (s, x, y, size2, col) => {
     lead = players.length > 1 ? players[round3 % players.length] : null;
     phase = "intro";
     t = 3;
-    step2 = 0;
+    step = 0;
     shots = [];
     count2 = Math.min(5, 3 + Math.floor(round3 / Math.max(2, players.length)));
     for (const p of players) {
@@ -17466,25 +17401,25 @@ const plainAt = (s, x, y, size2, col) => {
       }
       if (phase === "turn" && t <= 0) {
         phase = "copy";
-        step2 = 0;
+        step = 0;
         t = beat();
         return;
       }
       if (phase === "copy" && t <= 0) {
         for (const p of hereNow()) {
           if (p === lead) continue;
-          const d = gap2(snap2(p), shots[step2]) / Math.min(1.35, aid(p)), n = d < 0.5 ? 2 : d < 0.95 ? 1 : 0;
-          p.marks[step2] = n;
+          const d = gap2(snap2(p), shots[step]) / Math.min(1.35, aid(p)), n = d < 0.5 ? 2 : d < 0.95 ? 1 : 0;
+          p.marks[step] = n;
           p.score += n;
           p.hit4 += n;
           if (n) p.nailed++;
           mark(p, n > 0);
           above(p, n > 1 ? "Perfect!" : n ? "Good!" : "Nope!", n ? void 0 : "#ff9aa5");
         }
-        sfx.pad(step2 % 5);
-        step2++;
+        sfx.pad(step % 5);
+        step++;
         t = beat();
-        if (step2 >= count2) {
+        if (step >= count2) {
           phase = "end";
           t = 4;
           const c = hereNow().filter((p) => p !== lead), worst = Math.min(...c.map((p) => p.hit4)), max = count2 * 2;
@@ -17508,7 +17443,7 @@ const plainAt = (s, x, y, size2, col) => {
       if (phase === "end" && t <= 0) next2();
     },
     draw(T) {
-      const n = count2, w = Math.min(230, W * 0.7 / n), y = 130, live = phase === "lead" ? shots.length : phase === "copy" ? step2 : -1;
+      const n = count2, w = Math.min(230, W * 0.7 / n), y = 130, live = phase === "lead" ? shots.length : phase === "copy" ? step : -1;
       heading(phase === "intro" ? lead ? nameOf(lead) + " leads!" : "Watch Stan!" : phase === "lead" ? lead ? "Strike a pose!" : "Watch!" : phase === "turn" ? "Now copy!" : phase === "copy" ? "Copy it!" : "How was that?", 70, 92);
       for (let i = 0; i < n; i++) {
         const x = W / 2 + (i - (n - 1) / 2) * (w + 14), on2 = i === live;
@@ -17539,7 +17474,7 @@ const plainAt = (s, x, y, size2, col) => {
     drop() {
     },
     stopLong: 2.6,
-    peek: () => ({ phase, t, step: step2, shots, lead: lead && lead.i, count: count2 })
+    peek: () => ({ phase, t, step, shots, lead: lead && lead.i, count: count2 })
   });
 }
 const Stroll = {
@@ -18579,10 +18514,10 @@ const LESSONS = {
     const s = Math.sin(t * 2) * 0.7;
     return [[[-1.7, s], [1.7, -s]]];
   })],
-  cookie: ["Get the cookies to Munch, together.", say5("Tilt the tray", "Hold your arms out and tilt them to roll the cookie.", "side", 0.9, (t) => {
+  cookie: ["Feed Munch, together.", say5("Jump!", "Jump to shoot the cookie up in the sky.", "jump", 0.3), say5("Tip it", "Hold your arms out and tip them, to roll the cookie into the basket of the same color.", "side", 0.7, (t) => {
     const s = Math.sin(t * 2.4) * 0.8;
     return [[[-1.6, s], [1.6, -s]]];
-  }), say5("Jump", "Jump to bounce the springs.", "jump", 0.4), say5("Duck", "Duck to open the trapdoor.", "duck", 0.4)],
+  })],
   cook: ["Finish the dish as fast as you can.", say5("Chop!", "Move your hand up and down to chop.", "swipe", 0.8, (t) => {
     const y = Math.abs(Math.sin(t * 7));
     return [[[-0.7, 0.8], [0.5, -0.3 + y * 1.2]]];
@@ -18635,7 +18570,7 @@ function learnEnd() {
   lastCount = 9;
 }
 function learn(dt) {
-  const l = lesson, step2 = lessonOf()[l.i + 1];
+  const l = lesson, step = lessonOf()[l.i + 1];
   l.t += dt;
   stateT = L() + 0.02;
   if (l.goal) {
@@ -18653,8 +18588,8 @@ function learn(dt) {
   }
   if (l.t > 0.8) {
     for (const p of here2) if (p.tried < 1) {
-      if (step2[3](p)) {
-        p.tried += dt / step2[4];
+      if (step[3](p)) {
+        p.tried += dt / step[4];
         if (p.tried >= 1) {
           p.tried = 1;
           sfx.gold();
@@ -18670,7 +18605,7 @@ function learn(dt) {
     if (got) speak(pick(["Great!", "You got it!", "Perfect!", "That is it!"]));
   } else if (l.t > 9 && !l.again) {
     l.again = 1;
-    speak(step2[1]);
+    speak(step[1]);
   }
 }
 const seat = (p) => {
@@ -18688,13 +18623,13 @@ function drawLearn(T) {
     note4(game.tip(), 780, 40);
     return;
   }
-  const step2 = L2[l.i + 1], w = W * 0.33 - 40;
-  heading(step2[0], 138, 116, W / 2, W * 0.62);
-  words(step2[1], W / 2, 238, 46, "#ffffff", "center", W * 0.92);
+  const step = L2[l.i + 1], w = W * 0.33 - 40;
+  heading(step[0], 138, 116, W / 2, W * 0.62);
+  words(step[1], W / 2, 238, 46, "#ffffff", "center", W * 0.92);
   glass(24, 290, w, 580, { clear: true, r: 56 });
   chip("Watch", 24 + w / 2, 826, 42, "#ffffff", "#2a1458");
   {
-    const d = step2[2](t), m = madePose(24 + w / 2, 480, Math.min(76, w / 6), d[0], d[1] || 0, d[2] || 0);
+    const d = step[2](t), m = madePose(24 + w / 2, 480, Math.min(76, w / 6), d[0], d[1] || 0, d[2] || 0);
     drawBody(m, game.adult ? clubLook("Gym Bro") : LOOKS[12], "#ff6fae", T);
   }
   for (const p of players) {
@@ -20438,9 +20373,9 @@ function drawShelf(T, dt) {
   g.translate((1 - popOut(uiT / 0.5)) * 120 * shelfDir, 0);
   heading(shelfName(), 226, 150, W / 2, W - 520);
   g.restore();
-  const order = [...cards].sort((a, b) => (a === sel) - (b === sel) || a.i - b.i), step2 = Math.min(dt, 1 / 30);
+  const order = [...cards].sort((a, b) => (a === sel) - (b === sel) || a.i - b.i), step = Math.min(dt, 1 / 30);
   for (const t of order) {
-    const s = shelfSprings[_a2 = t.card.id] || (shelfSprings[_a2] = {}), on2 = t === sel, away2 = sel ? t.i - sel.i : 0, near = sel && !on2 ? Math.sign(away2) * (74 / (1 + (Math.abs(away2) - 1) * 0.7)) : 0, k = spring(s, "k", on2 ? 1 : 0, step2), x = spring(s, "x", near, step2), e = popOut((uiT - 0.05 - t.i * 0.05) / 0.5), off = (1 - e) * W * 0.55 * shelfDir, tilt = spring(s, "r", on2 ? Math.sin(T / 700) * 0.012 : (t.i - mid) * 0.034, step2), z = 1 + k * 0.24, drop = (t.i - mid) ** 2 * (n > 5 ? 3.2 : 7) * (1 - k);
+    const s = shelfSprings[_a2 = t.card.id] || (shelfSprings[_a2] = {}), on2 = t === sel, away2 = sel ? t.i - sel.i : 0, near = sel && !on2 ? Math.sign(away2) * (74 / (1 + (Math.abs(away2) - 1) * 0.7)) : 0, k = spring(s, "k", on2 ? 1 : 0, step), x = spring(s, "x", near, step), e = popOut((uiT - 0.05 - t.i * 0.05) / 0.5), off = (1 - e) * W * 0.55 * shelfDir, tilt = spring(s, "r", on2 ? Math.sin(T / 700) * 0.012 : (t.i - mid) * 0.034, step), z = 1 + k * 0.24, drop = (t.i - mid) ** 2 * (n > 5 ? 3.2 : 7) * (1 - k);
     if (e <= 0) continue;
     const im = Art.img[t.card.id], h = t.ch * 780 / 640, w = t.ch * 560 / 640;
     g.save();
@@ -20495,7 +20430,7 @@ function drawShelf(T, dt) {
   }
   for (const t of tiles) {
     if (t.arrow) {
-      const on2 = t.in || tiles[focus] === t, k = spring(t, "k", on2 ? 1 : 0, step2), x = t.x + t.arrow * (k * 10 + (1 - enter) * 120);
+      const on2 = t.in || tiles[focus] === t, k = spring(t, "k", on2 ? 1 : 0, step), x = t.x + t.arrow * (k * 10 + (1 - enter) * 120);
       circle(x, t.y, 50 + k * 12, on2 ? "#ffffff" : "#ffffff38");
       g.strokeStyle = on2 ? "#2a1458" : "#ffffff";
       g.lineWidth = 13;
@@ -20523,7 +20458,7 @@ function drawShelf(T, dt) {
     rounded(a.x - 66, a.y - 52, z.x - a.x + 132, 104, 52);
     g.fill();
     for (const t of bar) {
-      const on2 = t.in || tiles[focus] === t, k = spring(t, "k", on2 ? 1 : 0, step2);
+      const on2 = t.in || tiles[focus] === t, k = spring(t, "k", on2 ? 1 : 0, step);
       g.save();
       g.translate(t.x, t.y);
       g.scale(1 + k * 0.22, 1 + k * 0.22);

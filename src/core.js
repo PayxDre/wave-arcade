@@ -173,13 +173,14 @@ function placing(p) {
 }
 
 // Zooms the camera picture in on the players, so distant players can still reach everything.
+const placeMid = p => p.even ? p.even.at + p.even.y + (p.vb.y - p.even.at) * p.even.k : p.vb.y; // the height of someone's shoulders in the picture, after evening out
 function frameView(dt) {
   const [vw, vh] = vid(); if (!vw) return;
   const base = Math.max(W / vw, H / vh), live = players.filter(p => p.vb && now() - p.seen < 3000);
-  let s = base, cx = vw / 2, cy = vh / 2;
+  let s = base, cx = vw / 2, cy = vh / 2; evenOut(dt); const midY = p => placeMid(p);
   if (live.length === players.length || players.length > 2 && live.length) {
-    const x0 = Math.min(...live.map(p => p.vb.x - p.vb.sw * 2.7)), x1 = Math.max(...live.map(p => p.vb.x + p.vb.sw * 2.7));
-    const y0 = Math.min(...live.map(p => p.vb.y - p.vb.sw * 2.5)), y1 = Math.max(...live.map(p => p.vb.y + p.vb.sw * 1.7));
+    const x0 = Math.min(...live.map(p => p.vb.x - sizeOf(p) * 2.7)), x1 = Math.max(...live.map(p => p.vb.x + sizeOf(p) * 2.7));
+    const y0 = Math.min(...live.map(p => midY(p) - sizeOf(p) * 2.5)), y1 = Math.max(...live.map(p => midY(p) + sizeOf(p) * 1.7));
     s = clamp(Math.min(W / (x1 - x0), H / (y1 - y0)), base, base * 2.6); cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
   }
   const k = 1 - Math.exp(-dt * (settled ? 2.5 : .5));
@@ -190,6 +191,14 @@ function frameView(dt) {
   video.style.transform = `matrix(${-z},0,0,${z},${(vw - view.x) * z},${-view.y * z})`; // mirrored
 }
 const toWorld = (x, y) => [(x - view.x) * view.s, (y - view.y) * view.s];
+// A parent near the camera and a small child behind would be a giant and a dot. On the TV, everyone is brought to nearly the same size,
+// with their feet on the same floor. A smaller person stays a little smaller. Hands, targets and bodies all go through here, so they stay together
+function evenOut(dt) {
+  const live = cartoon && !useMouse ? players.filter(p => p.vb && now() - p.seen < 3000) : [], k9 = 1 - Math.exp(-dt * (settled ? 3 : 1.4)); const most9 = view.s ? 138 / view.s : 1e9; if (live.length < 2 && !(live[0] && live[0].vb.sw > most9 * 1.06)) { for (const p of players) { if (p.even) { p.even.k = lerp(p.even.k, 1, k9); p.even.y = lerp(p.even.y, 0, k9); if (Math.abs(p.even.k - 1) < .01) p.even = null; } } return 0; }
+  const mid = Math.exp(live.reduce((a, p) => a + Math.log(p.vb.sw), 0) / live.length), want = live.map(p => mid * Math.min(1, most9 / mid) * clamp(p.vb.sw / mid, .4, 2.5) ** .2), stand = live.map(p => p.mv?.base?.y ?? p.vb.y), n = live.length, floor = Math.min(stand.reduce((a, b) => a + b, 0) / n + 3.75 * want.reduce((a, b) => a + b, 0) / n, view.s ? view.y + 985 / view.s : 1e9); // nobody fills the screen, and heads stay in the picture
+  live.forEach((p, i) => { const k = want[i] / p.vb.sw, y = floor - 3.75 * want[i] - stand[i], e = p.even; if (!e) p.even = { k, y, at: stand[i] }; else { e.k = lerp(e.k, k, k9); e.y = lerp(e.y, y, k9); e.at = lerp(e.at, stand[i], k9); } }); return Math.max(...want);
+}
+const placeOn = (p, x, y) => { const e = p.even; return e && p.vb ? toWorld(p.vb.x + (x - p.vb.x) * e.k, e.at + e.y + (y - e.at) * e.k) : toWorld(x, y); }, sizeOf = p => p.vb.sw * (p.even ? p.even.k : 1);
 const USED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 
 let menuReach = .3, upSeen = -1e9;
@@ -238,7 +247,7 @@ function onPoses({ poses, tops, t, ms, mode }) {
       const a = f.q(w), b = f.q(n), known = t - p.hands[i].t < 150; // fast swings blur, so trust a hand we already had
       if (a[2] < (known ? .2 : .45) || a[0] < -.02 * vw || a[0] > 1.02 * vw || a[1] < -.02 * vh || a[1] > 1.02 * vh) return;
       const odd = Math.hypot(b[0] - a[0], b[1] - a[1]) > p.vb.sw * .9 ? 0 : .6; /* fingers that far from the wrist are a misread */ let hx = lerp(a[0], b[0], odd), hy = lerp(a[1], b[1], odd); if (state !== 'play') { const dx = hx - p.vb.x, dy = hy - p.vb.y, k = 1 + clamp((Math.hypot(dx, dy) / p.vb.sw - 1) * menuReach, 0, .35); hx = p.vb.x + dx * k; hy = p.vb.y + dy * k; } // in menus, a stretched arm reaches a little farther than it really does
-      moveHand(p, i, ...toWorld(hx, hy), t);
+      moveHand(p, i, ...placeOn(p, hx, hy), t);
     });
   }
 }
@@ -259,7 +268,7 @@ const sliceSpeed = p => [1.7, 2.5, 3][lvl()] * clamp(useMouse ? 260 : reach(p).s
 const lane = p => Math.max(0, players.indexOf(p)) - (players.length - 1) / 2, column = p => W * (.5 + lane(p) / players.length), many = () => players.length > 2;
 function reach(p) { // the player's shoulder centre and shoulder width, in world units
   if (useMouse || !p.vb) return { x: column(p), y: 560, sw: Math.min(230, W / 7) };
-  const [x, y] = toWorld(p.vb.x, p.vb.y); return { x, y, sw: p.vb.sw * view.s };
+  const [x, y] = placeOn(p, p.vb.x, p.vb.y); return { x, y, sw: sizeOf(p) * view.s };
 }
 // A spot beside the player's body, kept on screen and on their own side
 function spot(p, dx, dy, edge = 110) {
@@ -271,7 +280,7 @@ function spot(p, dx, dy, edge = 110) {
   }
   return [clamp(c.x + dx * c.sw, a, b), clamp(c.y + dy * c.sw, 210, 890)];
 }
-function joint(p, i) { const j = p.joints?.[i]; if (!j) return null; const [x, y] = j.rx === undefined ? toWorld(j.x, j.y) : toWorld(j.rx, j.ry); return { x, y, v: j.v, z: (j.z || 0) * view.s }; }
+function joint(p, i) { const j = p.joints?.[i]; if (!j) return null; const [x, y] = j.rx === undefined ? placeOn(p, j.x, j.y) : placeOn(p, j.rx, j.ry); return { x, y, v: j.v, z: (j.z || 0) * view.s * (p.even ? p.even.k : 1) }; }
 // The camera updates 20 to 30 times a second but the screen draws 60, so carry each movement forward in between
 function glide(dt) {
   const k = 1 - Math.exp(-dt * 110), T = now(), near = (o, tx, ty, far) => { if (o.rx === undefined || Math.hypot(tx - o.rx, ty - o.ry) > far) { o.rx = tx; o.ry = ty; } else { o.rx += (tx - o.rx) * k; o.ry += (ty - o.ry) * k; } };

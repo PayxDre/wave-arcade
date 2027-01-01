@@ -9,7 +9,8 @@ function sense(p, t, dt) {
   const m = p.mv ||= freshMoves(), v = p.vb, J = p.joints, sw = v.sw; if (!J || !J[11] || !J[12]) return;
   // Where this player normally stands. It follows slowly, so shuffling about does not throw it off
   const cx = (J[11].x + J[12].x) / 2, cy = (J[11].y + J[12].y) / 2; if (!m.base || m.gap) { m.base = { x: cx, y: cy }; m.age = 0; m.x = m.y = 0; m.gap = false; } m.age += dt; const b = m.base, young = m.age < .6, off = Math.abs(cy - b.y) / sw;
-  b.y += (cy - b.y) * Math.min(1, dt * (young ? 6 : off > .22 ? .14 : .9)); b.x += (cx - b.x) * Math.min(1, dt * (young ? 6 : .05));
+  m.tall = b.y - cy > sw * .2 ? (m.tall || 0) + dt : 0; // nobody hangs in the air: staying this high means they were crouching when we first looked
+  b.y += (cy - b.y) * Math.min(1, dt * (young || m.tall > .62 ? 6 : off > .22 ? .14 : .9)); b.x += (cx - b.x) * Math.min(1, dt * (young ? 6 : .05));
   const y0 = m.y; m.x = (cx - b.x) / sw; m.y = (b.y - cy) / sw; m.vy = lerp(m.vy, (m.y - y0) / dt, .5);
   const h1 = J[23], h2 = J[24], seen = h1.v > .5 && h2.v > .5; m.lean = lerp(m.lean, seen ? clamp((cx - (h1.x + h2.x) / 2) / sw, -1, 1) : 0, .5); m.steer = clamp(m.x + m.lean * .9, -2, 2);
   if (m.y > lerp(.15, .23, clamp(m.run * 2.5, 0, 1)) && m.vy > .7) m.jumped = now(); if (m.y < -.31) m.ducked = now();
