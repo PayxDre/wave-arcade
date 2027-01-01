@@ -23,35 +23,37 @@ function steady(dt) {
 const pointX = h => mapped() && h.cx !== undefined ? h.cx : h.rx ?? h.x, pointY = h => mapped() && h.cx !== undefined ? h.cy : h.ry ?? h.y;
 function mitten(x, y, col, right) { g.save(); g.translate(x, y); if (right) g.scale(-1, 1); g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineJoin = 'round'; g.beginPath(); g.roundRect(-24, -40, 46, 62, 22); g.fill(); g.stroke(); g.beginPath(); g.ellipse(27, -4, 12, 20, .5, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-26, 20, 50, 16, 7); g.fill(); g.restore(); }
 // ---- People who are here but not playing. They join by holding a hand up ----
-let newcomers = [];
+let newcomers = []; const odd = f => { const s = players.filter(p => p.vb && now() - p.seen < 2000).map(p => p.vb.sw); return s.length > 0 && (f.sw > Math.max(...s) * 2.3 || f.sw < Math.min(...s) * .25); }; // far too close, or a picture on the wall
 function notice3(list, T) { // called with every camera picture
-  for (const f of list) { const n = newcomers.find(n => Math.hypot(n.x - f.x, n.y - f.y) < Math.max(n.sw, f.sw) * 1.6), q = f.q(0), up = [f.q(15), f.q(16)].some(w => w[2] > .4 && w[1] < q[1] - f.sw * .1); if (n) Object.assign(n, { x: f.x, y: f.y, sw: f.sw, f, seen: T, up: up ? n.up || T : n.up && T - n.upAt > 900 ? 0 : n.up, upAt: up ? T : n.upAt }); else newcomers.push({ x: f.x, y: f.y, sw: f.sw, f, seen: T, from: T, up: up ? T : 0, upAt: up ? T : 0 }); }
+  for (const f of list) { const n = newcomers.find(n => Math.hypot(n.x - f.x, n.y - f.y) < Math.max(n.sw, f.sw) * 1.6), ok = sittingUp(f) && !odd(f), up = ok && armUp(f); if (n && (!up || Math.hypot(f.x - (n.ax ?? f.x), f.y - (n.ay ?? f.y)) > f.sw * 1.1)) { n.ax = f.x; n.ay = f.y; if (up) n.up = 0; } /* someone running past is not asking */ if (n) n.good = ok ? n.good || T : T - (n.okAt || 0) > 500 ? 0 : n.good; if (n && ok) n.okAt = T; if (n) Object.assign(n, { x: f.x, y: f.y, sw: f.sw, f, seen: T, up: up ? n.up || T : n.up && T - n.upAt > 900 ? 0 : n.up, upAt: up ? T : n.upAt }); else newcomers.push({ x: f.x, y: f.y, sw: f.sw, f, seen: T, from: T, good: ok ? T : 0, okAt: ok ? T : 0, ax: f.x, ay: f.y, up: up ? T : 0, upAt: up ? T : 0 }); }
   newcomers = newcomers.filter(n => T - n.seen < 1300 && !players.some(p => p.vb && now() - p.seen < 400 && Math.hypot(p.vb.x - n.x, p.vb.y - n.y) < Math.max(p.vb.sw, n.sw) * .8));
 }
-const HOLD = 1100, asking = n => n.up ? clamp((now() - n.up) / HOLD, 0, 1) : 0, screenAt = n => toWorld(n.x, n.y);
+const HOLD = 1300, asking = n => n.up ? clamp((now() - n.up) / HOLD, 0, 1) : 0, screenAt = n => toWorld(n.x, n.y);
 const ready2 = () => players.length < MOST && !useMouse ? newcomers.find(n => asking(n) >= 1 && now() - n.seen < 700) : null;
 // ---- Joining and leaving while a game is running ----
 const parked = []; let hello = null, spokeJoin = -1e9;
 const KEEPS = ['score', 'best', 'chain', 'hits', 'cut', 'saved', 'shots', 'froze', 'stops', 'passed', 'walls', 'coins', 'cleared', 'bumps', 'beaten', 'landed', 'dodged', 'kills', 'blasts', 'blocks', 'strikes', 'spares', 'pins', 'throws', 'wins', 'firsts', 'through', 'stars', 'made', 'rounds', 'found', 'drawn', 'fed', 'total', 'reps', 'sips', 'spilled', 'carry', 'stillness', 'sunk', 'flipped', 'nailed', 'lives', 'under', 'walked', 'steady'];
-function leaves(p) {
-  parked.push({ keep: Object.fromEntries(KEEPS.map(k => [k, p[k]])), i: p.i, top: p.top, o: outfit(p.i), at: now(), game }); if (parked.length > 8) parked.shift(); game.drop?.(p); players = players.filter(q => q !== p); say2(nameOf(p) + ' left. Hold a hand up to come back!', 4000); sfx.miss();
+function leaves(p, quiet) {
+  parked.push({ keep: Object.fromEntries(KEEPS.map(k => [k, p[k]])), i: p.i, top: p.top, o: outfit(p.i), at: now(), game }); if (parked.length > 8) parked.shift(); game.drop?.(p); players = players.filter(q => q !== p); if (quiet) return; say2(nameOf(p) + ' left. Hold a hand up to come back!', 4000); sfx.miss();
 }
 function jumpIn(n) {
   const f = n.f, p = player(0), busy = players.map(q => q.i), old = parked.filter(q => q.game === game && now() - q.at < 6e5 && !busy.includes(q.i)).map(q => [f.top && q.top ? Math.hypot(...f.top.map((v, i) => v - q.top[i])) : 70, q]).sort((a, b) => a[0] - b[0])[0], back = old && old[0] < 75 ? old[1] : null; newcomers = newcomers.filter(q => q !== n);
-  p.i = back ? back.i : [0, 1, 2, 3, 4].find(i => !busy.includes(i)); p.vb = { x: f.x, y: f.y, sw: f.sw }; p.rawX = f.x; p.rawY = f.y; p.seen = now(); p.at = now() - 60; p.top = f.top; p.mv = freshMoves(); if (back) parked.splice(parked.indexOf(back), 1);
+  p.i = back ? back.i : [0, 1, 2, 3, 4].find(i => !busy.includes(i)); p.vb = { x: f.x, y: f.y, sw: f.sw }; p.rawX = f.x; p.rawY = f.y; p.seen = now(); p.at = now() - 60; p.top = f.top; p.mv = freshMoves(); p.joined = now(); if (back) parked.splice(parked.indexOf(back), 1);
   const was = players.map(q => [q, Object.fromEntries(KEEPS.map(k => [k, q[k]]))]); players = [...players, p].sort((a, b) => (a.vb?.x || 0) - (b.vb?.x || 0)); wantPlayers = players.length; Object.assign(p, { score: 0, form: .8, best: 0, chain: 0, chainT: -1e9 });
   // The round starts afresh for everyone together, but nobody loses points or time
   if (game.loose) { p.past = []; p.pastT = 0; p.score = players[0] === p ? 1 : players[0].score; } else { game.begin(); if (music.quiet && !['memory', 'dance'].includes(game.id)) music.cut(false); }
   for (const [q, k] of was) for (const x in k) if (k[x] !== undefined) q[x] = k[x]; if (back) for (const x in back.keep) if (back.keep[x] !== undefined) p[x] = back.keep[x]; p.shownFor = undefined; p.goodAt = now(); hello = { p, t: 2.2, back: !!back }; guest = null; sfx.go(); sfx.cheer(); speak((back ? 'Welcome back, ' : 'Hello, ') + nameOf(p) + '!');
 }
-function comeAndGo(dt) { // while playing. Returns true while the game should hold its breath
-  if (hello) { hello.t -= dt; if (hello.t <= 0) { hello = null; startedAt = now(); } return true; }
-  const T = now(), gone = players.filter(p => T - p.seen > 4200); if (gone.length && gone.length < players.length) { gone.forEach(leaves); wantPlayers = players.length; }
-  const n = ready2(); if (n && timeLeft > 4) { jumpIn(n); return true; } return false;
+function comeAndGo(dt) { // while playing. The game never stops for it
+  const T = now(); if (hello) { hello.t -= dt; if (hello.t <= 0) { hello = null; startedAt = T; } }
+  // Someone who joined by mistake and is gone again slips out without any fuss
+  const slip = players.length > 1 && players.find(p => p.joined && T - p.joined < 7000 && T - p.seen > 1400); if (slip) { leaves(slip, true); wantPlayers = players.length; hello = null; }
+  const gone = players.filter(p => T - p.seen > 4200); if (gone.length && gone.length < players.length) { gone.forEach(p => leaves(p)); wantPlayers = players.length; }
+  const n = ready2(); if (n && timeLeft > 4) jumpIn(n); return false;
 }
 function drawComing(T) { // a waving figure over anyone who could join
-  if (hello) { const p = hello.p, k = Math.min(1, (2.2 - hello.t) * 4), c = W / 2; g.fillStyle = INK + 'c8'; g.fillRect(0, 0, W, H); for (let i = 0; i < 12; i++) { g.save(); g.translate(c, 470); g.rotate(i * TAU / 12 + T / 1800); g.fillStyle = COLORS[p.i] + '30'; g.beginPath(); g.moveTo(0, 0); g.lineTo(900, -90); g.lineTo(900, 90); g.fill(); g.restore(); } person(c, 440, 2.5 * k, COLORS[p.i], waving(T)); tickMark(c + 170, 250, 1.7 * k); fit(nameOf(p) + (hello.back ? ' is back!' : ' is playing!'), 900, 100, COLORS[p.i]); return; }
-  if (useMouse || players.length >= MOST || timeLeft < 5) return; for (const n of newcomers) { if (T - n.from < 500) continue; const k = asking(n), old = T - n.from > 9000 && !k, [x0] = screenAt(n), x = clamp(x0, 350, W - 130), y = old ? 890 : 800, z = old ? .5 : .92; g.globalAlpha = old ? .65 : 1; if (!old) { g.fillStyle = INK + 'd8'; g.beginPath(); g.roundRect(x - 108, y - 158, 216, 316, 40); g.fill(); g.strokeStyle = '#ffe45c'; g.lineWidth = 7; g.stroke(); } person(x, y - 6 * z, z * .92, '#ffd21f', k ? UP : waving(T), { ghost: !k, glow: k }); if (!old || k) dial(x, y - 6 * z, 132 * z, k); g.globalAlpha = 1; if (!old && T - spokeJoin > 14000 && hush(2500)) { spokeJoin = T; speak('Want to play? Put your hand up high!'); } }
+  if (hello) { const p = hello.p, k = Math.min(1, (2.2 - hello.t) * 5, hello.t * 5), y = H + 90 - 190 * k, say = nameOf(p) + (hello.back ? ' is back!' : ' is playing!'); g.font = '58px Fredoka, sans-serif'; const w = Math.min(W * .7, g.measureText(say).width + 210); g.fillStyle = COLORS[p.i]; g.strokeStyle = '#ffffff'; g.lineWidth = 7; g.beginPath(); g.roundRect(W / 2 - w / 2, y - 62, w, 124, 62); g.fill(); g.stroke(); person(W / 2 - w / 2 + 78, y - 8, .42, '#ffffff', waving(T)); g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(say, W / 2 + 46, y + 3, w - 170); return; } // a small welcome along the bottom, so nobody's turn is interrupted
+  if (useMouse || players.length >= MOST || timeLeft < 5) return; for (const n of newcomers) { if (!n.good || T - n.good < 1200) continue; const k = asking(n), old = T - n.from > 9000 && !k, [x0] = screenAt(n), x = clamp(x0, 350, W - 130), y = old ? 890 : 800, z = old ? .5 : .92; g.globalAlpha = old ? .65 : 1; if (!old) { g.fillStyle = INK + 'd8'; g.beginPath(); g.roundRect(x - 108, y - 158, 216, 316, 40); g.fill(); g.strokeStyle = '#ffe45c'; g.lineWidth = 7; g.stroke(); } person(x, y - 6 * z, z * .92, '#ffd21f', k ? UP : waving(T), { ghost: !k, glow: k }); if (!old || k) dial(x, y - 6 * z, 132 * z, k); g.globalAlpha = 1; if (!old && T - spokeJoin > 14000 && hush(2500)) { spokeJoin = T; speak('Want to play? Put your hand up high!'); } }
 }
 // ---- Both hands on your head: "I want to stop". It works in every game ----
 let stopHold = 0, stopWho = null; const STOP = () => game && game.stopLong || 1.7;

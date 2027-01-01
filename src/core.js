@@ -176,9 +176,9 @@ function placing(p) {
 const placeMid = p => p.even ? p.even.at + p.even.y + (p.vb.y - p.even.at) * p.even.k : p.vb.y; // the height of someone's shoulders in the picture, after evening out
 function frameView(dt) {
   const [vw, vh] = vid(); if (!vw) return;
-  const base = Math.max(W / vw, H / vh), live = players.filter(p => p.vb && now() - p.seen < 3000);
+  const base = Math.max(W / vw, H / vh), live = players.filter(p => p.vb && now() - p.seen < 3000 && !(p.joined && now() - p.joined < 800 && players.length > 1));
   let s = base, cx = vw / 2, cy = vh / 2; evenOut(dt); const midY = p => placeMid(p);
-  if (live.length === players.length || players.length > 2 && live.length) {
+  if (live.length) {
     const x0 = Math.min(...live.map(p => p.vb.x - sizeOf(p) * 2.7)), x1 = Math.max(...live.map(p => p.vb.x + sizeOf(p) * 2.7));
     const y0 = Math.min(...live.map(p => midY(p) - sizeOf(p) * 2.5)), y1 = Math.max(...live.map(p => midY(p) + sizeOf(p) * 1.7));
     s = clamp(Math.min(W / (x1 - x0), H / (y1 - y0)), base, base * 2.6); cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
@@ -195,12 +195,19 @@ const toWorld = (x, y) => [(x - view.x) * view.s, (y - view.y) * view.s];
 // with their feet on the same floor. A smaller person stays a little smaller. Hands, targets and bodies all go through here, so they stay together
 function evenOut(dt) {
   const live = cartoon && !useMouse ? players.filter(p => p.vb && now() - p.seen < 3000) : [], k9 = 1 - Math.exp(-dt * (settled ? 3 : 1.4)); const most9 = view.s ? 138 / view.s : 1e9; if (live.length < 2 && !(live[0] && live[0].vb.sw > most9 * 1.06)) { for (const p of players) { if (p.even) { p.even.k = lerp(p.even.k, 1, k9); p.even.y = lerp(p.even.y, 0, k9); if (Math.abs(p.even.k - 1) < .01) p.even = null; } } return 0; }
-  const mid = Math.exp(live.reduce((a, p) => a + Math.log(p.vb.sw), 0) / live.length), want = live.map(p => mid * Math.min(1, most9 / mid) * clamp(p.vb.sw / mid, .4, 2.5) ** .2), stand = live.map(p => p.mv?.base?.y ?? p.vb.y), n = live.length, floor = Math.min(stand.reduce((a, b) => a + b, 0) / n + 3.75 * want.reduce((a, b) => a + b, 0) / n, view.s ? view.y + 985 / view.s : 1e9); // nobody fills the screen, and heads stay in the picture
+  const mid = Math.exp(live.reduce((a, p) => a + Math.log(p.vb.sw), 0) / live.length), want = live.map(p => mid * Math.min(1, most9 / mid) * clamp(p.vb.sw / mid, .4, 2.5) ** .2), stand = live.map(p => p.mv?.base?.y ?? p.vb.y), n = live.length, floor = view.s ? clamp(stand.reduce((a, b) => a + b, 0) / n + 3.75 * want.reduce((a, b) => a + b, 0) / n, view.y + 70 / view.s + 5.7 * Math.max(...want), view.y + 985 / view.s) : stand[0] + 3.75 * want[0]; // nobody fills the screen, and heads stay in the picture
   live.forEach((p, i) => { const k = want[i] / p.vb.sw, y = floor - 3.75 * want[i] - stand[i], e = p.even; if (!e) p.even = { k, y, at: stand[i] }; else { e.k = lerp(e.k, k, k9); e.y = lerp(e.y, y, k9); e.at = lerp(e.at, stand[i], k9); } }); return Math.max(...want);
 }
 const placeOn = (p, x, y) => { const e = p.even; return e && p.vb ? toWorld(p.vb.x + (x - p.vb.x) * e.k, e.at + e.y + (y - e.at) * e.k) : toWorld(x, y); }, sizeOf = p => p.vb.sw * (p.even ? p.even.k : 1);
 const USED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 
+// Only someone standing or sitting up, whole head and shoulders in the picture, with an arm clearly raised is asking to play.
+// Small children spend half their time bent over, crawling or lying on the floor, where a hand is easily "above" the head
+function sittingUp(f) {
+  const [vw, vh] = vid(), n = f.q(0), a = f.q(11), b = f.q(12), h1 = f.q(23), h2 = f.q(24), sw = f.sw; if (f.y - n[1] < sw * .3 || Math.abs(n[0] - f.x) > sw * .6 || Math.abs(a[1] - b[1]) > sw * .5) return false; if (n[1] < 4 || n[0] < 4 || n[0] > vw - 4 || f.y > vh * .84) return false;
+  if (Math.min(h1[2], h2[2]) > .5) { const x = (h1[0] + h2[0]) / 2 - f.x, y = (h1[1] + h2[1]) / 2 - f.y; if (y < sw * .7 || Math.abs(x) > y * .7) return false; } return true;
+}
+const armUp = f => { if (!sittingUp(f)) return false; const n = f.q(0); return [[15, 13, 11], [16, 14, 12]].some(([w, e, s]) => { const h = f.q(w), b = f.q(e); return h[2] > .45 && h[1] < n[1] - f.sw * .2 && (b[2] < .35 || b[1] < f.q(s)[1] + f.sw * .45); }); };
 let menuReach = .3, upSeen = -1e9;
 function onPoses({ poses, tops, t, ms, mode }) {
   const T = now(), [vw, vh] = vid(); if (!vw || !view.s) return;
@@ -226,7 +233,7 @@ function onPoses({ poses, tops, t, ms, mode }) {
   const waiting = players.filter(p => !got.has(p) && (!p.vb || T - p.seen > (players.length > 2 ? 2500 : 600))), rest = [...free].sort((a, b) => b.sw - a.sw).slice(0, waiting.length).sort((a, b) => a.x - b.x);
   rest.forEach((f, i) => { if (state !== 'play' || !waiting[i].vb || !f.top || !waiting[i].top || Math.hypot(...f.top.map((v, k) => v - waiting[i].top[k])) < 90) { got.set(waiting[i], f); free.delete(f); } });
   // Someone else in view can join, or take over the menu, by raising a hand. People just watching are ignored
-  others = [...free].filter(f => ![...got.values()].includes(f)); notice3(others, T); const up = others.find(f => { const n = f.q(0), h = [f.q(15), f.q(16)]; return h.some(w => w[2] > .5 && w[1] < n[1] - f.sw * .15); });
+  others = [...free].filter(f => ![...got.values()].includes(f)); notice3(others, T); const up = others.find(armUp);
   if (up) { raisedAt = raisedAt || T; raiser = up; upSeen = T; } else if (T - upSeen > 700) { raisedAt = 0; raiser = null; }
   for (const [p, f] of got) {
     if (t <= (p.at || -1e9) && t > p.at - 3000) continue; // an old position that arrived late
