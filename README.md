@@ -17,7 +17,7 @@ A laptop or desktop with a webcam works too: open the same address in Chrome or 
 
 **If tracking goes wrong:** pause (cross your arms above your head) and choose **Fix tracking**. After each round you can vote Fun or Not fun, and **Report** in the menu shows your last rounds to share.
 
-**Adventures (3D, whole body):** Jungle Dash (run on the spot, jump, duck and step aside), Knockout (boxing: punch, block, duck and dodge), Smash Rally (tennis with a real swing), Star Guardian (beams, a charged blast and a shield), Sky Riders (your arms are the wings), Kitchen Crew (chop, crack, stir, flip and stack), Cookie Works (one person jumps to launch a cookie, the other tips it into the basket of the same color).
+**Adventures (3D, whole body):** Jungle Dash (run on the spot, jump, duck and step aside), Knockout (boxing: punch, block, duck and dodge), Smash Rally (tennis with a real swing), Star Guardian (beams, a charged blast and a shield), Sky Riders (your arms are the wings), Kitchen Crew (chop, crack, stir, flip and stack), Home Run Park (everyone bats at once, and the camera rides along with the ball), Cookie Works (one person jumps to launch a cookie, the other tips it into the basket of the same color).
 
 **Quick games:** Juice Storm, Super Saves, Beat Bop, Shape Shifter, Freeze Dance, Quick Fire (36 quick moves, a race when friends join), Playground (twenty things to do together: lightning, bouncing balls on lines made with arms, snow, strings and more), Mind Moves (remember poses, then do them with eyes closed), Magic Mirror (clap to change your costume) and a Party mix.
 

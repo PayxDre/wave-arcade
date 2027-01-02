@@ -6061,7 +6061,7 @@ const BAND = {
   sunny: { kick: [0, 10], snare: [], clap: [4, 12], shake: [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15], hat: [], open: [], bass: "warm", bassAt: [0, 6, 8, 14], chord: "pluck", chordAt: [0, 3, 6, 10, 12], tune: "wood", v: 0.34 },
   calm: { kick: [], snare: [], shake: [], hat: [], open: [], bass: "warm", bassAt: [0, 8], chord: "pluck", chordAt: [0, 2, 4, 6, 8, 10, 12, 14], roll: true, pad: true, tune: "chime", v: 0.17 }
 };
-const STYLE = { pong: "rock", brawl: "rock", charades: "sunny", kings: "disco", danceoff: "disco", walk: "sunny", sweat: "disco", reps: "rock", flow: "calm", sips: "disco", tray: "sunny", menu: "sunny", juice: "pop", saves: "rock", beat: "disco", dance: "disco", dash: "pop", ko: "rock", rally: "pop", hero: "rock", cook: "sunny", cookie: "sunny", play: "calm", memory: "calm", sky: "calm", bowl: "disco", quick: "pop", mirror: "calm", abc: "sunny", trace: "calm", count: "sunny", shape: "pop" };
+const STYLE = { homer: "rock", pong: "rock", brawl: "rock", charades: "sunny", kings: "disco", danceoff: "disco", walk: "sunny", sweat: "disco", reps: "rock", flow: "calm", sips: "disco", tray: "sunny", menu: "sunny", juice: "pop", saves: "rock", beat: "disco", dance: "disco", dash: "pop", ko: "rock", rally: "pop", hero: "rock", cook: "sunny", cookie: "sunny", play: "calm", memory: "calm", sky: "calm", bowl: "disco", quick: "pop", mirror: "calm", abc: "sunny", trace: "calm", count: "sunny", shape: "pop" };
 const styleOf = (s) => BAND[STYLE[Object.keys(SONGS).find((k) => SONGS[k] === s)] || "pop"];
 music.play = function(n, t) {
   if (!save.music) return;
@@ -7861,7 +7861,7 @@ const World = {
     if (w < -rad) return false;
     const as = W / H, f = this.f, a = Math.abs(R[0] * x + R[1] * y + R[2] * z), b = Math.abs(U[0] * x + U[1] * y + U[2] * z), kx = as / f, ky = 1 / f;
     if (a > w * kx + rad * Math.sqrt(1 + kx * kx) || b > w * ky + rad * Math.sqrt(1 + ky * ky)) return false;
-    q.lite = !!M.lite && (M.unit || rad) * f * H / 2 / Math.max(0.1, w) * S * dpr < (M.unit ? 2 : 1) * (lean ? 130 : quality3D < 1 ? 70 : 44);
+    q.lite = !!M.lite && (M.unit ? M.unit * (typeof s === "number" ? s : 1) : rad) * f * H / 2 / Math.max(0.1, w) * S * dpr < (M.unit ? 2 : 1) * (lean ? 130 : quality3D < 1 ? 70 : 44);
     return true;
   },
   rank: (q) => q.o.a !== void 0 || q.o.add ? 1 : 0,
@@ -8169,6 +8169,11 @@ const SOLIDS = {
   chips: (a) => {
     for (const [x, y] of [[-0.42, 0.3], [0.3, 0.46], [0.05, -0.02], [-0.3, -0.42], [0.46, -0.3], [-0.62, -0.1], [0.62, 0.14]]) a.lump([x, y, 0.27], [0.14, 0.13, 0.09], "#ffffff");
   },
+  slug: (a) => {
+    a.limb([[0, -0.16, 0, 0.05], [0, -0.1, 0, 0.028], [0, 0.3, 0, 0.034], [0, 0.62, 0, 0.07], [0, 0.92, 0, 0.085], [0, 1.03, 0, 0.05]], "#dca462", 14, 22);
+    a.limb([[0, -0.1, 0, 0.034], [0, 0.2, 0, 0.036]], "#2a2036", 10, 4);
+  },
+  // a baseball bat, held at its handle
   roller: (a) => a.roll([0, 0, -1], [0, 0, 1], 1, "#ffffff"),
   coil: (a) => a.ring([0, 0, -0.86], 1, 0.13, "#ffffff"),
   chef: (a) => {
@@ -12182,6 +12187,443 @@ let SHAPES;
     peek: () => ball2 && { ...ball2, left: ball2.fly - ball2.t }
   });
   let fitWin = ["", 0, "#fff"];
+}
+{
+  let throwOne2 = function() {
+    pitch++;
+    held2 = 0;
+    for (const p of players) Object.assign(p.bat, { ball: null, swung: 0, off: 0, peak: 0, out: "" });
+    go9("wind");
+    if (pitch % 4 === 0) who++;
+  }, at92 = function(b, s) {
+    const k = clamp(s / b.air, 0, 1), r = b.ft * FT * k, h = Math.max(0.12, 1.05 * (1 - k) + 4 * b.top * k * (1 - k));
+    return { x: b.x0 + Math.sin(b.ang) * r, y: h, z: -Math.cos(b.ang) * r, ft: b.ft * k, k };
+  }, contact2 = function(p) {
+    const b = p.bat, R = rule(), e = clamp(b.off / (R.win * aid(p)), -1, 1), sweet = Math.abs(e) < 0.36, power = clamp((b.peak - R.need * 0.8) / 6.5, 0, 1);
+    let ft = lerp(145, 280, power) + (sweet ? 110 : (1 - Math.abs(e)) * 50) + R.lift + (helped(p) ? 60 : 0) + rnd(-14, 18);
+    if (Math.abs(e) > 0.8) ft *= 0.62;
+    ft = Math.round(clamp(ft, 60, 520));
+    const ang = (e * 26 + rnd(-5, 5)) * Math.PI / 180, home = ft >= FENCE, coin = home ? coins.find((c) => Math.abs(c[0] - ang * 180 / Math.PI) < 4.6) : null;
+    p.hits++;
+    b.ball = { x0: cx(p), ft, ang, top: home ? 9 + ft * 0.021 : ft > 200 ? 6.5 : 2, air: home ? 2.5 + (ft - 320) / 260 : ft > 200 ? 2.1 : 1.2, home, coin, sweet, s: 0, trail: [], done: false };
+    sfx.punch(1);
+    noise(0.09, 2600, 700, 0.9);
+    tone(190, 0.12, "triangle", 0.6, 0.5);
+    hitStop(home ? 0.09 : 0.04);
+    shake = Math.max(shake, home ? 0.5 : 0.2);
+    const a = World.at(cx(p), 1.05, 0.3);
+    splash(a.x, a.y, sweet ? "#ffe45c" : "#ffffff", sweet ? 26 : 12, 1.3);
+    if (!many()) callout(a.x, a.y - 120, sweet ? "PERFECT!" : e < -0.36 ? "EARLY" : "LATE", "", sweet ? void 0 : ["#ffffff", "#cfe0ff", "#8fb0ff"], sweet ? 96 : 62);
+  }, landed2 = function(p) {
+    const q = p.bat.ball;
+    q.done = true;
+    const a = World.at(...Object.values(at92(q, 9)).slice(0, 3)), x = players.length > 1 ? clamp(a.x, 260, W - 260) : W / 2, y = players.length > 1 ? 330 + players.indexOf(p) * 150 : 430;
+    if (q.home) {
+      const mult = q.coin ? q.coin[1] : 1, pts = (5 + Math.floor((q.ft - FENCE) / 40)) * mult;
+      p.score += pts;
+      p.homers++;
+      p.chain++;
+      p.best = Math.max(p.best, p.chain);
+      p.far = Math.max(p.far || 0, q.ft);
+      best = Math.max(best, q.ft);
+      mark(p, true);
+      callout(x, y, q.coin ? "HOME RUN x" + mult + "!" : "HOME RUN!", q.ft + " FEET", void 0, players.length > 2 ? 84 : 124);
+      sfx.cheer();
+      sfx.gold();
+      confettiRain();
+      sparks = 2.2;
+      if (hush(1800)) speak(pick(["Home run!", "It is gone!", "Out of the park!"]));
+    } else {
+      const pts = q.ft > 250 ? 3 : q.ft > 150 ? 2 : 1;
+      p.score += pts;
+      p.chain = 0;
+      p.far = Math.max(p.far || 0, q.ft);
+      mark(p, true);
+      callout(x, y, q.ft > 250 ? "OFF THE WALL!" : q.ft > 150 ? "NICE HIT!" : "GOT A PIECE!", q.ft + " FEET  +" + pts, ["#ffffff", "#d5f0ff", "#7fc4ff"], players.length > 2 ? 58 : 80);
+      sfx.pass();
+    }
+  };
+  var throwOne = throwOne2, at9 = at92, contact = contact2, landed = landed2;
+  const FT = 0.15, FENCE = 320, MOUND = -11, GRAV = 9.8;
+  const PITCHERS = ["Frog", "Penguin", "Bear", "Fox", "Monkey"], look9 = (i) => LOOKS.find((l) => l.name === PITCHERS[i % PITCHERS.length]);
+  const rule = () => [{ fly: 2.1, win: 0.42, need: 2.1, lift: 70 }, { fly: 1.65, win: 0.31, need: 2.6, lift: 25 }, { fly: 1.3, win: 0.24, need: 3.1, lift: 0 }][lvl()];
+  const wide = () => many() ? 2.5 : 3.3, cx = (p) => (players.indexOf(p) - (players.length - 1) / 2) * wide(), coins = [[-27, 2], [-12, 3], [3, 2], [15, 5], [28, 3]];
+  let phase, t, pitch, who, missed, held2, cam9, sparks, best, streak;
+  const go9 = (p) => {
+    phase = p;
+    t = 0;
+  };
+  GAMES.push({
+    id: "homer",
+    cast: () => PITCHERS.map((_, i) => look9(i)),
+    title: "Home Run Park",
+    line: "Swing when the ring closes",
+    tip: () => players.length > 1 ? "Everyone bats at the same time!" : "Hands together, like holding a bat",
+    bg: ["#15408f", "#1d54b8"],
+    tint: "#0a1e5a55",
+    stars: [[25, 60, 110], [35, 85, 150], [35, 90, 160]],
+    needsBody: true,
+    needs3D: true,
+    ownPeople: true,
+    big: true,
+    seconds: 100,
+    coach: () => [["Hold it like a bat", () => [[[0.55, -0.35], [0.85, -0.5]]]], ["Ring closes: swing!", (t2) => {
+      const k = 0.5 - 0.5 * Math.cos(t2 * 5);
+      return [[[0.5 - k * 1.7, -0.2 + k * 0.25], [0.85 - k * 1.7, -0.35 + k * 0.3]]];
+    }]],
+    begin() {
+      pitch = 0;
+      who = Math.floor(Math.random() * PITCHERS.length);
+      missed = 0;
+      best = 0;
+      sparks = 0;
+      cam9 = null;
+      for (const p of players) {
+        p.bat = { ball: null, swung: 0, off: 0, peak: 0, out: "", cool: 0, anim: 9 };
+        p.hits = p.homers = p.chain = p.far = 0;
+      }
+      throwOne2();
+      t = -0.8;
+    },
+    hand(p, h) {
+      const b = p.bat;
+      if (!b || phase !== "pitch" || b.ball) return;
+      const sw = reach(p).sw, v = Math.hypot(h.vx, h.vy * 0.6) / sw, R = rule(), need = R.need * (helped(p) ? 0.7 : 1);
+      if (b.swung) {
+        b.peak = Math.max(b.peak, v);
+        return;
+      }
+      if (v < need || b.cool > 0 || h.vy > Math.abs(h.vx) * 2.2) return;
+      const late = t - R.fly / pace() - clamp(stats.lag / 1e3, 0, 0.12), w = R.win * aid(p);
+      if (late < -w * 1.9) return;
+      b.anim = 0;
+      if (late < -w) {
+        b.cool = 0.38;
+        b.out = "early";
+        sfx.whoosh();
+        return;
+      }
+      b.swung = 0.11;
+      b.off = late;
+      b.peak = v;
+      sfx.whoosh();
+    },
+    update(dt) {
+      var _a2, _b;
+      const R = rule(), fly = R.fly / pace();
+      sparks = Math.max(0, sparks - dt);
+      for (const p of players) {
+        const b = p.bat;
+        if (!b) {
+          p.bat = { ball: null, swung: 0, off: 0, peak: 0, out: "", cool: 0, anim: 9 };
+          p.hits = p.hits || 0;
+          p.homers = p.homers || 0;
+          continue;
+        }
+        b.anim += dt;
+        b.cool -= dt;
+        if (b.swung) {
+          b.swung -= dt;
+          if (b.swung <= 0) {
+            b.swung = 0;
+            contact2(p);
+          }
+        }
+      }
+      if (phase === "wind") {
+        t += dt;
+        if (t > 1.15) {
+          go9("pitch");
+          sfx.whoosh();
+        }
+        return;
+      }
+      if (phase === "pitch") {
+        const wait = (missed >= 2 || tiny()) && t > fly - 0.03 && !players.some((p) => {
+          var _a3, _b2;
+          return ((_a3 = p.bat) == null ? void 0 : _a3.ball) || ((_b2 = p.bat) == null ? void 0 : _b2.swung);
+        }) && (held2 += dt) < 6;
+        if (!wait) t += dt;
+        if (t > fly + R.win * 1.6 + 0.1) {
+          const hit2 = players.filter((p) => {
+            var _a3;
+            return (_a3 = p.bat) == null ? void 0 : _a3.ball;
+          });
+          for (const p of players) if (!((_a2 = p.bat) == null ? void 0 : _a2.ball) && !away(p)) {
+            p.chain = 0;
+            mark(p, false);
+          }
+          if (hit2.length) {
+            missed = 0;
+            go9("flight");
+          } else {
+            missed++;
+            sfx.miss();
+            const a = World.at(0, 1.6, 0);
+            pop(W / 2, a.y, pick(["So close!", "Strike!", "Try again!"]), "#ff9aa5", 86);
+            go9("miss");
+          }
+        } else if (players.every((p) => {
+          var _a3;
+          return away(p) || ((_a3 = p.bat) == null ? void 0 : _a3.ball);
+        }) && players.some((p) => {
+          var _a3;
+          return (_a3 = p.bat) == null ? void 0 : _a3.ball;
+        })) {
+          missed = 0;
+          go9("flight");
+        }
+        return;
+      }
+      t += dt;
+      if (phase === "flight") {
+        let busy = false;
+        for (const p of players) {
+          const q = (_b = p.bat) == null ? void 0 : _b.ball;
+          if (!q) continue;
+          q.s += dt;
+          if (!q.done) {
+            busy = true;
+            if (q.s >= q.air) landed2(p);
+          }
+        }
+        if (!busy && t > 0.5) go9("show");
+      } else if (phase === "show" && t > 1.25 || phase === "miss" && t > 1) throwOne2();
+    },
+    scene() {
+      var _a2;
+      const c = World.cam, n = players.length, T = stateT, put = (...a) => World.put(...a), R = rule(), fly = R.fly / pace(), flying = players.filter((p) => {
+        var _a3;
+        return (_a3 = p.bat) == null ? void 0 : _a3.ball;
+      }), lead = (phase === "flight" || phase === "show") && flying.sort((a, b) => b.bat.ball.ft - a.bat.ball.ft)[0], rest = { x: 0, y: n > 2 ? 2.9 : 2.25, z: n > 3 ? 7.6 : n > 2 ? 6.3 : n > 1 ? 5.3 : 4.3, yaw: 0, pitch: n > 2 ? -0.12 : -0.07 };
+      cam9 || (cam9 = { ...rest });
+      if (lead && !calm) {
+        const q = lead.bat.ball, b = at92(q, q.s), far = q.ft * FT, k = 1 - Math.exp(-drawStep * (q.s < 0.35 ? 2.2 : 4.5)), to = { x: b.x * 0.62, y: Math.max(clamp(b.y * 0.55 + 2.6, 2.4, 13), 2.4 + 5.2 * b.k), z: Math.max(b.z * 0.8 + 9.5, -FENCE * FT + 17) };
+        for (const i of ["x", "y", "z"]) cam9[i] = lerp(cam9[i], to[i], k);
+        const dx = b.x - cam9.x, dy = (q.home ? Math.max(b.y, 5.5 * b.k) : b.y) - cam9.y, dz = b.z - cam9.z;
+        cam9.yaw = lerp(cam9.yaw, Math.atan2(-dx, -dz), k * 1.3);
+        cam9.pitch = lerp(cam9.pitch, Math.atan2(dy, Math.hypot(dx, dz)) * 0.8, k * 1.3);
+      } else {
+        const k = 1 - Math.exp(-drawStep * 5);
+        for (const i in rest) cam9[i] = lerp(cam9[i], rest[i], k);
+      }
+      Object.assign(c, cam9, { roll: 0, fov: 54 });
+      World.sky = { top: "#0a1448", low: "#3b4fb0", sun: [-0.3, 0.75, 0.5], glow: "#8fa6ff" };
+      World.fog = [85, 190];
+      World.look();
+      put("stars", 0, 0, 0, { s: 130, glow: 1 });
+      put("box", 0, -0.12, -30, { s: [70, 0.1, 45], col: "#3f9f46", alt: "#358f3e", mode: 5, every: 9, tex: "grass" });
+      put("plate", 0, 0, -2.5, { s: [n > 2 ? 11 : 8.5, 1, 7.2], col: "#b9763f", tex: "dirt" });
+      put("plate", 0, 0.012, MOUND, { s: [1.9, 1, 1.5], col: "#b9763f", tex: "dirt" });
+      for (const s of [-1, 1]) {
+        const a = s * 0.7;
+        put("box", Math.sin(a) * 27, 0.02, -Math.cos(a) * 27, { s: [0.07, 0.01, 24], ry: -a, col: "#ffffff", glow: 0.5 });
+      }
+      const arc = 9, rf = FENCE * FT;
+      for (let i = 0; i < arc; i++) {
+        const a = (i - (arc - 1) / 2) * 0.185, x = Math.sin(a) * rf, z = -Math.cos(a) * rf;
+        put("box", x, 1.25, z, { s: [4.6, 1.3, 0.2], ry: -a, col: i % 2 ? "#1c4fb4" : "#2360d2", tex: "cloth" });
+        put("box", x, 2.62, z, { s: [4.6, 0.09, 0.26], ry: -a, col: "#ffd21f", glow: 0.7 });
+      }
+      const yay = sparks > 0 ? 0.55 : 0.06;
+      for (let i = 0; i < 6; i++) {
+        const a = (i - 2.5) * 0.27, r = rf + 5;
+        put("crowd", Math.sin(a) * r, 2.9 + Math.abs(Math.sin(T * 6 + i)) * yay, -Math.cos(a) * r, { s: 1.75, ry: -a, col: "#c4c8ea" });
+      }
+      for (const s of [-1, 1]) for (let i = 0; i < 2; i++) put("crowd", s * (15 + i * 9), 0.4 + Math.abs(Math.sin(T * 6 + i)) * yay, -7 - i * 13, { s: 1.6, ry: -s * 1.05, col: "#c4c8ea" });
+      for (const s of [-1, 1]) for (const [x, z] of [[27, -38], [13, -60]]) {
+        put("post", s * x, 7, z, { s: [0.3, 8, 0.3], col: "#4a5578" });
+        put("box", s * x, 15.4, z + 0.1, { s: [3, 1.5, 0.3], col: "#dfe8ff", glow: 1 });
+        for (let i = 0; i < 6; i++) put("ball", s * x + (i % 3 - 1) * 1.8, 14.8 + Math.floor(i / 3) * 1.3, z + 0.6, { s: 0.55, col: "#ffffff", glow: 1 });
+      }
+      put("box", 0, 13.5, -rf - 15, { s: [9.5, 4.1, 0.4], col: "#0c1538" });
+      for (const [x, y, a, b] of [[0, 17.7, 9.8, 0.2], [0, 9.3, 9.8, 0.2], [-9.7, 13.5, 0.2, 4.2], [9.7, 13.5, 0.2, 4.2]]) put("box", x, y, -rf - 14.5, { s: [a, b, 0.3], col: sparks > 0 && Math.floor(T * 8) % 2 ? "#ff5fb0" : "#ffd21f", glow: 1 });
+      for (const [deg, m] of coins) {
+        const a = deg * Math.PI / 180, r = rf + 2.5, y = 5.6 + Math.sin(T * 1.6 + deg) * 0.4;
+        put("ball", Math.sin(a) * r, y, -Math.cos(a) * r, { s: [1.75, 1.75, 0.16], ry: -a, col: m > 4 ? "#2f9bff" : m > 2 ? "#ff9a1f" : "#ffd21f", glow: 0.75 });
+      }
+      if (sparks > 0) for (let i = 0; i < 7; i++) {
+        const a = (i - 3) * 0.24, x = Math.sin(a) * (rf - 1.5), z = -Math.cos(a) * (rf - 1.5);
+        for (let j = 0; j < 4; j++) put("dot", x + Math.sin(T * 9 + i + j) * 0.25, 2.6 + (T * 7 + j * 1.3 + i) % 5, z, { s: 0.5 - j * 0.07, col: j % 2 ? "#fff3b0" : "#ffb52e", glow: 1, a: 0.85 });
+      }
+      {
+        const k = phase === "wind" ? clamp(t / 1.15, 0, 1) : phase === "pitch" ? 1 + Math.min(1, t * 3) : 3, lift = k < 1 ? Math.sin(k * Math.PI) : 0, arm = k < 0.5 ? [0.5 - k * 0.6, -0.3] : k < 1 ? [lerp(0.2, 1.1, (k - 0.5) * 2), lerp(-0.3, -1.5, (k - 0.5) * 2)] : k < 2 ? [lerp(1.1, -0.2, k - 1), lerp(-1.5, 0.6, k - 1)] : [0.8, 0.9], m = madePose(0, 0, 100, [[-0.55 - lift * 0.2, -0.1 + (k > 1 && k < 3 ? 0.5 : 0)], arm], 0, 0);
+        m.j[25].y -= lift * 90;
+        m.j[27].y -= lift * 105;
+        m.j[27].x += lift * 24;
+        drawBody(inWorld(m, 0, 0.02, MOUND, { back: false, tall: 1.5 }), look9(who), ["#ffd21f", "#ff6fae", "#7be04a"][who % 3], 0);
+        World.shadow(0, MOUND, 0.8);
+      }
+      for (const p of players) {
+        const b = p.bat;
+        if (!b) continue;
+        const x = cx(p), col = COLORS[p.i], left = save.way === 3 ? 1 : -1, px = x + left * 0.92;
+        put("box", x, 0.02, 0.55, { s: [0.3, 0.012, 0.26], col: "#ffffff", glow: 0.35 });
+        put("box", x, 0.018, 0.55, { s: [0.38, 8e-3, 0.34], col, glow: 0.4 });
+        World.shadow(px, 0.75, 0.6, 0.02);
+        const q = b.ball;
+        if (phase === "pitch" && !q || phase === "pitch" && q) {
+          if (!q) {
+            const k = Math.min(1.25, t / fly), bx = lerp(0, x, Math.min(1, k)), by = lerp(1.75, 1.05, k) + Math.sin(Math.min(1, k) * Math.PI) * 0.75, bz = lerp(MOUND + 0.6, 0.3, k);
+            put("ball", bx, by, bz, { s: 0.17, col: "#ffffff", glow: 0.5, front: k > 0.6 });
+            World.shadow(bx, bz, 0.22, 0.03);
+          }
+        }
+        if (q) {
+          const s = phase === "pitch" ? 0 : q.s, e = at92(q, s);
+          q.trail.push([e.x, e.y, e.z]);
+          if (q.trail.length > 46) q.trail.shift();
+          if (!q.done) put("ball", e.x, e.y, e.z, { s: 0.24 + Math.min(0.16, s * 0.1), col: "#ffffff", glow: 0.7 });
+          World.shadow(e.x, e.z, 0.5, 0.03);
+        }
+        const m = poseOf(p);
+        if (m && !(lead && cam9.z < -2)) {
+          const k = clamp(b.anim / 0.3, 0, 1), swing2 = b.anim < 0.55, body = inWorld(m, px, 0, 0.75, { crouch: clamp(-(((_a2 = p.mv) == null ? void 0 : _a2.y) || 0) * 0.6, 0, 0.6), tall: 1.12 });
+          if (swing2) {
+            const a = lerp(1.1, -1.5, 1 - (1 - k) ** 2), o = body.j[11], w = body.sw;
+            for (const i of [15, 16]) body.j[i] = { x: px9(body) + Math.sin(-a * left * -1) * w * 1.05 + (i - 15.5) * w * 0.18, y: o.y + w * (0.35 - Math.cos(a) * 0.12), z: 0 };
+            for (const [e, h, s] of [[13, 15, 11], [14, 16, 12]]) body.j[e] = { x: (body.j[h].x + body.j[s].x) / 2, y: (body.j[h].y + body.j[s].y) / 2 + w * 0.28, z: 0 };
+          }
+          drawBody(body, lookOf(p), col, 0, { back: true });
+          const h1 = body.j[15], h2 = body.j[16], hx = (h1.x + h2.x) / 2, hy = (h1.y + h2.y) / 2, v = World.from(hx, hy, Math.max(0.6, c.z - 0.55));
+          put("slug", ...v, swing2 ? { s: 1.15, rz: lerp(-1.1, 1.9, k) * -left, rx: -1.1 * Math.sin(k * Math.PI), col: "#ffffff", front: true } : { s: 1.05, rz: 0.42 * left + Math.sin(T * 2.2 + p.i) * 0.05, rx: 0.25, col: "#ffffff", front: true });
+        }
+      }
+    },
+    draw(T) {
+      var _a2;
+      this.scene();
+      const R = rule(), fly = R.fly / pace(), rf = FENCE * FT;
+      {
+        const a = World.at(0, 13.5, -rf - 14.4);
+        if (a.w > 1 && a.k > 6) {
+          const k = a.k;
+          g.save();
+          g.translate(a.x, a.y);
+          if (sparks > 0) plainAt("HOME RUN!", 0, 0, k * 2.9, Math.floor(stateT * 8) % 2 ? "#ffffff" : "#ffd21f");
+          else {
+            plainAt("HOME RUN PARK", 0, -k * 1.5, k * 2.1, "#ffd21f");
+            plainAt(best ? "Longest: " + best + " feet" : "Swing away!", 0, k * 1.5, k * 1.6, "#9fd0ff");
+          }
+          g.restore();
+        }
+        for (const [deg, m] of coins) {
+          const r = deg * Math.PI / 180, q = World.at(Math.sin(r) * (rf + 2.5), 5.6 + Math.sin(stateT * 1.6 + deg) * 0.4, -Math.cos(r) * (rf + 2.5) + 0.2);
+          if (q.w > 1 && q.x > -60 && q.x < W + 60) plainAt("x" + m, q.x, q.y, q.k * 1.7, "#ffffff");
+        }
+      }
+      for (const p of players) {
+        const q = (_a2 = p.bat) == null ? void 0 : _a2.ball;
+        if (!q || q.trail.length < 4 || phase === "show" && t > 0.9) continue;
+        const P = q.trail.map((v) => World.at(...v)).filter((a) => a.w > 0.6), m = P.length - 1;
+        if (m < 2) continue;
+        for (const [w, c, al] of [[0.34, q.sweet ? "#ffb01f" : COLORS[p.i], 0.35], [0.2, q.sweet ? "#ffd24a" : COLORS[p.i], 0.9], [0.08, "#ffffff", 0.95]]) {
+          const side = (s) => P.map((a, i) => {
+            const u = P[Math.max(0, i - 1)], v = P[Math.min(m, i + 1)], L2 = Math.hypot(v.x - u.x, v.y - u.y) || 1, k = Math.min(46, a.k * w) * (i / m) ** 0.7 + 1;
+            return [a.x - (v.y - u.y) / L2 * k * s, a.y + (v.x - u.x) / L2 * k * s];
+          });
+          g.globalAlpha = al;
+          g.fillStyle = c;
+          g.beginPath();
+          [...side(1), ...side(-1).reverse()].forEach((v, i) => i ? g.lineTo(...v) : g.moveTo(...v));
+          g.fill();
+        }
+        g.globalAlpha = 1;
+      }
+      for (const p of players) {
+        const b = p.bat;
+        if (!b) continue;
+        const q = b.ball;
+        if (phase === "pitch" && !q || phase === "wind" && t > 0.5) {
+          const a = World.at(cx(p), 1.05, 0.3), k = phase === "pitch" ? clamp(1 - t / fly, 0, 1) : 1, r = clamp(a.k * 0.36, 40, 92), near = phase === "pitch" && Math.abs(t - fly) < R.win * 0.75, al = phase === "wind" ? clamp((t - 0.5) * 2, 0, 1) : 1, col = near ? "#7be04a" : "#ffffff";
+          g.globalAlpha = al;
+          g.strokeStyle = col;
+          g.lineWidth = 7;
+          g.lineCap = "round";
+          for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+            g.beginPath();
+            g.moveTo(a.x + sx * r * 1.25, a.y + sy * r * 0.85);
+            g.lineTo(a.x + sx * r * 1.25, a.y + sy * r * 1.25);
+            g.lineTo(a.x + sx * r * 0.85, a.y + sy * r * 1.25);
+            g.stroke();
+          }
+          if (near) circle(a.x, a.y, r * 0.95, "#7be04a55");
+          ring(a.x, a.y, r * (0.8 + k * 3.4), near ? "#7be04a" : COLORS[p.i], near ? 16 : 11);
+          g.globalAlpha = 1;
+          if (near) text("SWING!", a.x, a.y - r * 1.9, many() ? 54 : 88, "#7be04a");
+          else if (phase === "wind" && pitch < 3) text("Get ready...", a.x, a.y - r * 1.9, many() ? 38 : 52, "#ffffff");
+        }
+        if (q && phase === "flight" && !q.done) {
+          const e = at92(q, q.s), a = World.at(e.x, e.y, e.z);
+          if (a.w > 0.5) {
+            const up9 = players.filter((p2) => {
+              var _a3;
+              return ((_a3 = p2.bat) == null ? void 0 : _a3.ball) && !p2.bat.ball.done;
+            }), x = clamp(a.x + (up9.length > 1 ? (up9.indexOf(p) - (up9.length - 1) / 2) * 190 : 0), 130, W - 130), y = clamp(a.y - 74, 190, 860);
+            if (players.length > 1) chip(nameOf(p), x, y - 52, 30, COLORS[p.i], INK);
+            text(Math.round(e.ft) + " FT", x, y, 62, "#ffffff");
+          }
+        }
+      }
+    },
+    summary: (p) => `${p.homers || 0} home ${p.homers === 1 ? "run" : "runs"}, longest ${p.far || 0} feet`,
+    icon(x, y, k, T) {
+      g.save();
+      g.translate(x, y);
+      g.scale(k, k);
+      circle(0, 0, 92, "#1d54b8");
+      g.save();
+      g.beginPath();
+      g.arc(0, 0, 92, 0, TAU);
+      g.clip();
+      g.fillStyle = "#3f9f46";
+      g.fillRect(-100, 30, 200, 80);
+      const s = Math.sin(T / 380);
+      g.save();
+      g.translate(-30, 44);
+      g.rotate(-0.5 + s * 0.5);
+      g.strokeStyle = INK;
+      g.lineWidth = 27;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(0, 20);
+      g.lineTo(0, -66);
+      g.stroke();
+      g.strokeStyle = "#d9a05a";
+      g.lineWidth = 18;
+      g.beginPath();
+      g.moveTo(0, -18);
+      g.lineTo(0, -66);
+      g.stroke();
+      g.lineWidth = 10;
+      g.beginPath();
+      g.moveTo(0, 20);
+      g.lineTo(0, -40);
+      g.stroke();
+      g.restore();
+      const q = T / 900 % 1, bx = 10 + q * 60, by = -10 - q * 58;
+      for (let i = 3; i > 0; i--) circle(bx - i * 12, by + i * 12, 12 - i * 2, "#ffc21f70");
+      circle(bx, by, 17, "#fff");
+      g.strokeStyle = "#e02f3f";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(bx - 15, by, 13, -0.7, 0.7);
+      g.stroke();
+      g.beginPath();
+      g.arc(bx + 15, by, 13, Math.PI - 0.7, Math.PI + 0.7);
+      g.stroke();
+      g.restore();
+      ring(0, 0, 92, "#fff", 8);
+      g.restore();
+    },
+    drop() {
+    },
+    peek: () => ({ phase, t, left: phase === "pitch" ? rule().fly / pace() - t : 9, pitch, missed, balls: players.map((p) => {
+      var _a2;
+      return ((_a2 = p.bat) == null ? void 0 : _a2.ball) && { ft: p.bat.ball.ft, home: p.bat.ball.home, sweet: p.bat.ball.sweet };
+    }) })
+  });
+  const px9 = (b) => (b.j[11].x + b.j[12].x) / 2;
 }
 {
   let spawn2 = function(k) {
@@ -19135,6 +19577,10 @@ const LESSONS = {
   mirror: ["No points. Just have fun!", say5("Clap", "Clap your hands to change what you look like.", "clap", 0.9)],
   dash: ["Run as far as you can and grab the coins.", say5("Run!", "Run on the spot to move forward.", "run"), say5("Jump", "Jump over the logs.", "jump", 0.4), say5("Duck", "Duck under the gates.", "duck", 0.4), say5("Step aside", "Step or lean to change lanes.", "lean", 0.7)],
   ko: ["Knock out your rival before the bell.", say5("Punch!", "Punch when you see an opening.", "punch", 0.9), say5("Block", "Hands up by your face to block.", "guard", 0.8), say5("Duck", "Duck under the big hooks.", "duck", 0.4)],
+  homer: ["Hit the ball out of the park!", say5("Swing!", "Put your hands together, like holding a bat. When the ring closes, swing!", "swipe", 0.8, (t) => {
+    const k = 0.5 - 0.5 * Math.cos(t * 5);
+    return [[[0.5 - k * 1.7, -0.2 + k * 0.25], [0.85 - k * 1.7, -0.35 + k * 0.3]]];
+  })],
   rally: ["Win more points than the other side.", say5("Swing!", "A ring closes where the ball will be. Swing your hand through it.", "swipe", 0.8)],
   hero: ["Stop the invaders before they land.", say5("Point to fire", "Point your hands at the invaders. They fire by themselves.", "side"), say5("Hands together", "Hold your hands together to charge up, then pull them apart. Boom!", "near", 0.7)],
   sky: ["Fly through as many rings as you can.", say5("Arms out", "Hold your arms out like wings.", "wide"), say5("Tilt", "Tilt your arms to turn. Arms high to climb, low to dive.", "side", 0.8, (t) => {
@@ -20944,7 +21390,7 @@ function shelfTurn(d) {
   music.song = m;
 }
 function shelfTiles() {
-  const list = onShelf(), n = list.length, gap = Math.min(330, (W - 400) / n), h = 420, w = h * 0.75;
+  const list = onShelf(), n = list.length, gap = Math.min(330, (W - 400) / n), h = Math.min(420, gap * 1 / 0.75), w = h * 0.75;
   if (!list.some((q) => q.id === shelfSel)) shelfSel = null;
   shelfSprings = {};
   list.forEach((q, i) => {
@@ -21075,7 +21521,7 @@ function drawShelf(T, dt) {
   g.restore();
   const order = [...cards].sort((a, b) => (a === sel) - (b === sel) || a.i - b.i), step = Math.min(dt, 1 / 30);
   for (const t of order) {
-    const s = shelfSprings[_a2 = t.card.id] || (shelfSprings[_a2] = {}), on2 = t === sel, away2 = sel ? t.i - sel.i : 0, near = sel && !on2 ? Math.sign(away2) * (74 / (1 + (Math.abs(away2) - 1) * 0.7)) : 0, k = spring(s, "k", on2 ? 1 : 0, step), x = spring(s, "x", near, step), e = popOut((uiT - 0.05 - t.i * 0.05) / 0.5), off = (1 - e) * W * 0.55 * shelfDir, tilt = spring(s, "r", on2 ? Math.sin(T / 700) * 0.012 : (t.i - mid) * 0.034, step), z = 1 + k * 0.24, drop = (t.i - mid) ** 2 * (n > 5 ? 3.2 : 7) * (1 - k);
+    const s = shelfSprings[_a2 = t.card.id] || (shelfSprings[_a2] = {}), on2 = t === sel, away2 = sel ? t.i - sel.i : 0, near = sel && !on2 ? Math.sign(away2) * (n > 4 ? 46 : 74 / (1 + (Math.abs(away2) - 1) * 0.7)) : 0, k = spring(s, "k", on2 ? 1 : 0, step), x = spring(s, "x", near, step), e = popOut((uiT - 0.05 - t.i * 0.05) / 0.5), off = (1 - e) * W * 0.55 * shelfDir, tilt = spring(s, "r", on2 ? Math.sin(T / 700) * 0.012 : (t.i - mid) * 0.034, step), z = 1 + k * 0.24, drop = (t.i - mid) ** 2 * (n > 5 ? 3.2 : 7) * (1 - k);
     if (e <= 0) continue;
     const im = Art.img[t.card.id], h = t.ch * 780 / 640, w = t.ch * 560 / 640;
     g.save();
@@ -21189,7 +21635,7 @@ function drawShelf(T, dt) {
   if (soundTip()) chip(soundTip(), W - 40, 968, 26, "#1408306e", "#ffffff", "right");
 }
 const PLACES = [
-  { name: "Stadium", line: "Bowl, punch, swing and save", col: "#a3162c", games: ["bowl", "ko", "rally", "saves"], art(T) {
+  { name: "Stadium", line: "Bat, bowl, punch, swing and save", col: "#a3162c", games: ["homer", "bowl", "ko", "rally", "saves"], art(T) {
     g.fillStyle = "#2f9e4f";
     g.beginPath();
     g.ellipse(0, 40, 128, 40, 0, 0, TAU);
@@ -21344,7 +21790,7 @@ const openClub = () => {
 const WHO = 0, MOOD = 1;
 let gymSide = 0, asked = null, met = false;
 const placeOf = (q) => PLACES.findIndex((p) => p.games.includes(q.id)) + 1, gamesIn = (i) => PLACES[i - 1].games.map((id) => GAMES.find((q) => q.id === id)).filter(Boolean);
-const IDEAS = { little: { move: ["bowl", "dance", "dash", "saves"], easy: ["abc", "count", "trace"], silly: ["play", "mirror", "juice"] }, all: { move: ["dash", "bowl", "ko", "rally", "hero", "quick"], easy: ["cookie", "beat", "cook", "memory"], silly: ["quick", "dance", "mirror", "shape", "juice"] } };
+const IDEAS = { little: { move: ["bowl", "dance", "dash", "saves"], easy: ["abc", "count", "trace"], silly: ["play", "mirror", "juice"] }, all: { move: ["homer", "dash", "bowl", "ko", "rally", "hero", "quick"], easy: ["cookie", "beat", "cook", "memory"], silly: ["quick", "dance", "mirror", "shape", "juice"] } };
 function lines(s, y, size2, col, max) {
   g.font = size2 + "px Fredoka, sans-serif";
   const w = s.split(" "), out2 = [""];
