@@ -1,7 +1,8 @@
 // ---- "Me": a character whose head is the player's own live face ----
 // The phone sends a small picture of each face, only while somebody is "Me". Each is shown, replaced by the next, and never saved
 LOOKS.push({ ...LOOKS[0], name: 'Me', who: 2, me: true, big: 1.28 }); const ME = LOOKS.length - 1, STAND_IN = [3, 12, 6, 11, 14]; // with no picture, people are Kitty, Panda, Bunny, Puppy and Fox
-if (!save.picked || !save.me9) { save.looks = Array(MOST).fill(ME); save.me9 = 1; } // the starting choice for everyone
+save.looks = Array(MOST).fill(ME); save.hats = Array(MOST).fill(0); save.me9 = 1; // everyone starts as themselves, every time. Somebody who writes their name gets back the character they chose
+if (!save.me10) { for (const n in save.folk) { save.folk[n].look = ME; save.folk[n].hat = 0; } save.me10 = 1; } // choices made by accident, when an arrow was too easy to touch
 let facesAt = -1e9; const wantFaces = () => +(!useMouse && players.some(p => looksNow()[p.i] === ME));
 const mine = {}; function meOf(p, h) { // this player's own version of the look, or null when there is no picture to show
   const c = p.cam; if (!(c ? now() - c.at < 8000 : now() - facesAt < 2500)) return null; const o = mine[p.i + '-' + h] ||= { ...LOOKS[ME], hat: h, gear: undefined }; o.cam = c || null; o.tint = c && c.tint || undefined; return o;

@@ -72,11 +72,11 @@ const World = {
     // The sky goes in after everything solid, so it is only worked out where it can be seen
     let sky = front; const dome = () => { sky = true; gl.disable(gl.CULL_FACE); gl.depthMask(false); this.one('dome', { x: c.x, y: c.y, z: c.z, o: { s: 200, mode: 1 } }, m); was = 'dome'; wasLite = false; gl.depthMask(true); gl.enable(gl.CULL_FACE); };
     for (const q of order) {
-      const see = q.o.a !== undefined || q.o.add; if (see && !sky) dome(); if (see !== soft) { soft = see; if (see) { gl.enable(gl.BLEND); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); } }
+      const see = q.o.a !== undefined || q.o.add; if (see && !sky && !this.photo) dome(); if (see !== soft) { soft = see; if (see) { gl.enable(gl.BLEND); gl.depthMask(false); } else { gl.disable(gl.BLEND); gl.depthMask(true); } }
       if (see) gl.blendFuncSeparate(gl.SRC_ALPHA, q.o.add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
       this.one(q.mesh, q, m, q.mesh === was && q.lite === wasLite); was = q.mesh; wasLite = q.lite;
     }
-    if (!sky) dome(); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true); gl.enableVertexAttribArray(this.P.mw); gl.enableVertexAttribArray(this.P.uv); gl.useProgram(this.P.pr);
+    if (!sky && !this.photo) dome(); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true); gl.enableVertexAttribArray(this.P.mw); gl.enableVertexAttribArray(this.P.uv); gl.useProgram(this.P.pr);
   },
   use(mode, kind) {
     const gl = this.gl, q = this.progs[mode + '-' + kind + (lean ? '-plain' : '')] || this.make(mode, kind); if (this.cur === q) return q.u; this.cur = q; gl.useProgram(q.pr); if (q.seen === this.pass) return q.u; q.seen = this.pass;

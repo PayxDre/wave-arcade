@@ -68,7 +68,7 @@ const CHATTY = ['memory', 'quick', 'dance', 'shape']; // their own voice matters
 let learned = false, nudgedAt = 0; function nudge() { if (game.noParty || game.adult || paused || guest || CHATTY.includes(game.id) || !hush()) return; const T = now(), last = Math.max(nudgedAt, startedAt, ...players.map(p => p.goodAt || 0)); if (T - last > (tiny() ? 9000 : 13000) && timeLeft > 8) { nudgedAt = T; const s = game.id === 'cookie' || game.id === 'cook' ? game.tip() : lineOf(game); say2(s, 3500); speak(s); sfx.hover(); } }
 let startedAt = 0;
 // ---- Munch drops in on most games. Tickle him and he hands over a present ----
-let guest = null, visits = 0; const SHY = ['cook', 'cookie', 'memory', 'play', 'mirror', 'dance', 'quick', 'beat', 'shape', 'sky', 'saves', 'bowl']; // no room for him, or no free hand
+let guest = null, visits = 0; const SHY = ['hero', 'homer', 'cook', 'cookie', 'memory', 'play', 'mirror', 'dance', 'quick', 'beat', 'shape', 'sky', 'saves', 'bowl']; // no room for him, or no free hand
 function visit(dt) {
   if (party && SECONDS < 41 && visits > 0) return; const done = 1 - timeLeft / SECONDS; if (!guest) { if (game.kids || game.adult || save.guest === false || SHY.includes(game.id) || (game.id === 'ko' && many()) || !hush(2000) || visits > 1 || timeLeft < 9 || done < [.32, .7][visits]) return; const p = pick(players.filter(p => !away(p)).concat(players[0])), s = pick([-1, 1]), [x, y] = spot(p, s * 1.45, -.75, 150); guest = { x, y: clamp(y, 260, 700), t: 0, n: 0, s, wob: 0, near: true }; visits++; say2('Munch is here! Tickle him!', 3200); speak('Tickle Munch!'); sfx.hover(); return; }
   guest.t += dt; guest.wob = Math.max(0, guest.wob - dt * 3); if (guest.gone) { guest.gone += dt; if (guest.gone > .8) guest = null; return; } let touch = null; for (const p of players) p.hands.forEach((h, i) => { if (fresh(h) && !armOff(i) && Math.hypot((h.rx ?? h.x) - guest.x, (h.ry ?? h.y) - guest.y) < 125 * aid(p) && Math.hypot(h.vx, h.vy) > reach(p).sw * .7) touch = p; });
@@ -266,7 +266,7 @@ function tags() { for (const p of players) if (p.vb) { const c = reach(p); const
 let prev = now(), showStats = false;
 const gathering = () => state === 'join' && L() > 0 && stateT < L(), coaching = () => state === 'join' && game && lessonOf() && !missing() && stateT <= J() && !gathering();
 function show3D() {
-  const own = game && game.ownPeople && state === 'play', c = game ? rgb(game.bg[0]) : [.2, .1, .3]; World.on = !!(own && game.needs3D && World.ready && World.vp); P3.back = c; P3.clear = World.on ? [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, .94] : (coaching() || gathering() || state === 'pick' || state === 'over') && !cartoon ? [...c, .9] : null; P3.flush(); World.list.length = 0;
+  const own = game && game.ownPeople && state === 'play', c = game ? rgb(game.bg[0]) : [.2, .1, .3]; World.on = !!(own && game.needs3D && World.ready && World.vp); P3.back = c; P3.clear = World.on ? World.photo ? [0, 0, 0, 0] : [...World.hue(World.sky.low), 1] : own && !cartoon ? [...c, .94] : (coaching() || gathering() || state === 'pick' || state === 'over') && !cartoon ? [...c, .9] : null; P3.flush(); World.list.length = 0; World.photo = false;
 }
 function loop() {
   requestAnimationFrame(loop); // first, so one bad frame can never stop the game
