@@ -345,6 +345,25 @@ function sittingUp(f) {
   if (Math.min(h1[2], h2[2]) > .5) { const x = (h1[0] + h2[0]) / 2 - f.x, y = (h1[1] + h2[1]) / 2 - f.y; if (y < sw * .7 || Math.abs(x) > y * .7) return false; } return true;
 }
 const armUp = f => { if (!sittingUp(f)) return false; const n = f.q(0); return [[15, 13, 11], [16, 14, 12]].some(([w, e, s]) => { const h = f.q(w), b = f.q(e); return h[2] > .45 && h[1] < n[1] - f.sw * .2 && (b[2] < .35 || b[1] < f.q(s)[1] + f.sw * .45); }); };
+// A moving hand blurs in a dim room, and the camera becomes unsure of it for a moment. Dropping it each time is what makes a hand "keep getting lost".
+// So a doubtful reading is checked against the arm: is it where this forearm could reach, and not on top of the other hand? If so it is used.
+// If not, the hand is carried along by its elbow for a moment. A hand that has truly gone is still let go
+let handTally = [{ n: 0 }, { n: 0 }]; // for the Report: how often each hand was lost this round, and why
+const handNote = () => handTally.map((h, i) => { const e = h.edge || 0, u = h.unsure || 0, k = h.n ? Math.round(100 * (e + u) / h.n) : 0; return (i ? 'right' : 'left') + ' ' + k + '%' + (k > 2 ? e > u ? ' (out of view)' : ' (hard to see)' : ''); }).join(', ');
+function steadyArms(p, f, t) {
+  const sw = f.sw, arms = p.arms9 ||= [{ sure: -1e9 }, { sure: -1e9 }], fix = {}, [vw, vh] = vid();
+  [[11, 13, 15, 19], [12, 14, 16, 20]].forEach(([s, e, w, n], i) => {
+    const a = arms[i], W9 = f.q(w), E9 = f.q(e), S9 = f.q(s), O9 = f.q(i ? 15 : 16), v = W9[2], near = Math.hypot(W9[0] - E9[0], W9[1] - E9[1]) / sw, other = Math.hypot(W9[0] - O9[0], W9[1] - O9[1]) / sw, ago = t - a.sure, elbow = E9[2] > .28, inside = W9[0] > -.12 * vw && W9[0] < 1.12 * vw && W9[1] > -.12 * vh && W9[1] < 1.12 * vh;
+    // mixed up with the other hand: it was well apart a moment ago, and its own elbow is nowhere near
+    const stolen = v < .6 && other < .28 && ago < 900 && a.apart > .9 && O9[2] > v + .15, fits = near < 1.35 && near > .05 && !stolen && inside, guess = a.dx !== undefined && elbow ? [E9[0] + a.dx * sw, E9[1] + a.dy * sw] : null, off = guess ? Math.hypot(W9[0] - guess[0], W9[1] - guess[1]) / sw : 0;
+    const good = !stolen && inside && (v >= .45 || fits && elbow && (ago < 1500 ? v >= .04 && off < 1.5 : v >= .25 && E9[2] > .4) || ago < 150 && v >= .2);
+    if (good) { const k = v >= .4 || !guess || ago > 600 ? 1 : lerp(.55, 1, clamp(v / .4, 0, 1)), x = guess && k < 1 ? lerp(guess[0], W9[0], k) : W9[0], y = guess && k < 1 ? lerp(guess[1], W9[1], k) : W9[1], F9 = f.q(n); fix[w] = [x, y, Math.max(v, .5), W9[3]]; fix[n] = [F9[0] + x - W9[0], F9[1] + y - W9[1], F9[2], F9[3]]; a.dx = (x - E9[0]) / sw; a.dy = (y - E9[1]) / sw; a.apart = other; if (v >= .25) a.sure = t; }
+    else if (guess && ago < 700) { fix[w] = [guess[0], guess[1], .46, W9[3]]; fix[n] = [guess[0], guess[1], .46, W9[3]]; }
+    else fix[w] = [W9[0], W9[1], Math.min(v, .14), W9[3]];
+    a.why = fix[w][2] >= .45 ? '' : !inside || W9[0] < vw * .03 || W9[0] > vw * .97 ? 'edge' : 'unsure'; if (state === 'play' && !paused && !armOff(i)) { handTally[i].n++; if (a.why) handTally[i][a.why] = (handTally[i][a.why] || 0) + 1; }
+  });
+  const q = f.q; f.q = i => fix[i] || q(i);
+}
 let menuReach = .3, upSeen = -1e9;
 function onPoses({ poses, tops, t, ms, mode }) {
   const T = now(), [vw, vh] = vid(); if (!vw || !view.s) return;
@@ -379,7 +398,7 @@ function onPoses({ poses, tops, t, ms, mode }) {
     p.sx = old ? lerp(p.sx || 0, clamp((f.x - (p.rawX ?? old.x)) / real, -9 * f.sw, 9 * f.sw), Math.max(.3, near * .8)) : 0; p.sy = old ? lerp(p.sy || 0, clamp((f.y - (p.rawY ?? old.y)) / real, -9 * f.sw, 9 * f.sw), Math.max(.3, near * .8)) : 0; p.rawX = f.x; p.rawY = f.y;
     if (f.top && (!p.top || !uniq.some(o => o !== f && Math.abs(o.x - f.x) < (o.sw + f.sw) * .75) && !players.some(o => o !== p && o.vb && Math.abs(o.vb.x - f.x) < (o.vb.sw + f.sw) * .75))) p.top = p.top ? p.top.map((v, i) => lerp(v, f.top[i], .06)) : f.top; // learn the colour only while standing clear of others
     p.vb = { x: old ? lerp(old.x, f.x, near) : f.x, y: old ? lerp(old.y, f.y, near) : f.y, sw: old ? lerp(old.sw, f.sw, .08) : f.sw }; p.seen = T;
-    if (!recent || !p.joints) p.joints = {};
+    if (!recent) p.arms9 = null; steadyArms(p, f, t); if (!recent || !p.joints) p.joints = {};
     for (const i of USED) { const j = p.joints[i] ||= { fx: new Smooth(p.vb.sw / 100), fy: new Smooth(p.vb.sw / 100), sp: 0 }, [x, y, v, z] = f.q(i), ox = j.x, oy = j.y; j.x = j.fx.next(x, dt); j.y = j.fy.next(y, dt); j.v = v; j.rz = z; j.z = lerp(j.z || 0, z, .3); if (ox !== undefined) j.sp = lerp(j.sp, Math.hypot(j.x - ox, j.y - oy) / dt, .35); }
     let e = 0, n = 0; for (const i of [0, 11, 12, 13, 14, 15, 16]) { const j = p.joints[i]; if (j.v > .35) { e += Math.min(12, j.sp / p.vb.sw); n++; } } p.energy = lerp(p.energy || 0, n ? e / n : 0, .4);
     // Arms crossed in an X above the head asks for a pause
@@ -389,7 +408,7 @@ function onPoses({ poses, tops, t, ms, mode }) {
       if (armOff(i)) { // set to one hand, but the other one is clearly playing too: the setting must be a mistake
         const j = p.joints[w]; if (j.v > .6 && j.y < p.joints[11 + i].y + p.vb.sw * .5 && j.sp > p.vb.sw * 1.6) { p.both = (p.both || 0) + dt; if (p.both > 1.6) { p.both = 0; save.way = 0; keep(); say2('Both hands are on'); } } return; }
       const a = f.q(w), b = f.q(n), known = t - p.hands[i].t < 150; // fast swings blur, so trust a hand we already had
-      if (a[2] < (known ? .2 : .45) || a[0] < -.02 * vw || a[0] > 1.02 * vw || a[1] < -.02 * vh || a[1] > 1.02 * vh) return;
+      if (a[2] < (known ? .2 : .45) || a[0] < -.12 * vw || a[0] > 1.12 * vw || a[1] < -.12 * vh || a[1] > 1.12 * vh) return;
       const odd = Math.hypot(b[0] - a[0], b[1] - a[1]) > p.vb.sw * .9 ? 0 : .6; /* fingers that far from the wrist are a misread */ let hx = lerp(a[0], b[0], odd), hy = lerp(a[1], b[1], odd); if (state !== 'play') { const dx = hx - p.vb.x, dy = hy - p.vb.y, k = 1 + clamp((Math.hypot(dx, dy) / p.vb.sw - 1) * menuReach, 0, .35); hx = p.vb.x + dx * k; hy = p.vb.y + dy * k; } // in menus, a stretched arm reaches a little farther than it really does
       moveHand(p, i, ...placeOn(p, hx, hy), t);
     });
@@ -2848,8 +2867,8 @@ GAMES.push({
     for (const p of players) { const q = p.pong; if (!q) continue; const x = cx(p), col = COLORS[p.i], Z = (NEAR + FAR2) / 2, L = (NEAR - FAR2) / 2 + .35; put('box', x, TOP - .06, Z, { s: [1.22, .06, L], col: '#23915a', tex: 'carpet', grain: .8 }); put('box', x, TOP + .003, Z, { s: [.02, .004, L], col: '#ffffff' }); for (const s of [-1, 1]) { put('box', x + s * 1.2, TOP + .003, Z, { s: [.03, .005, L], col: '#ffffff' }); put('box', x + s * 1.2, TOP - .06, Z, { s: [.05, .09, L], col, glow: .3 }); for (const z of [NEAR, FAR2]) put('box', x + s * 1.02, .42, z, { s: [.07, .46, .07], col: '#3a2030' }); } World.shadow(x, Z, 1.6, .01);
       for (const k of q.cups) { if (k.in > .7) continue; const up = k.in ? k.in * k.in * 5 : 0, s = CUP; put('post', x + k.x, TOP + up, k.z, { s: [s * .78, .5, s * .78], col: '#d8232f' }); put('post', x + k.x, TOP + .34 + up, k.z, { s: [s, .18, s], col: '#ee3a44' }); put('hoop', x + k.x, TOP + .52 + up, k.z, { s: s, rx: Math.PI / 2, col: '#ffffff' }); put('plate', x + k.x, TOP + .47 + up, k.z, { s: s * .95, col: '#ffb03a', glow: .3 }); }
       if (!q.ball && !q.again) { const z = zAt(q), hot = q.cups.some(k => !k.in && Math.hypot(k.x - q.aim, k.z - z) < rule().r); q.hot = hot; put('hoop', x + q.aim, TOP + .6, z, { s: hot ? .36 : .3, rx: Math.PI / 2, col: hot ? '#7be04a' : '#ffffff', glow: 1 }); for (let i = 1; i < 8; i++) put('dot', x + q.aim, TOP + .05, lerp(-1.6, z, i / 8), { s: [.045, .02, .09], col: '#ffffff', a: .7, glow: 1 }); }
-      const b = q.ball; if (b) { const k = b.k; put('ball', x + b.x * k + (n === 1 ? -.8 : .25) * (1 - k), lerp(1.7, TOP + .5, k) + Math.sin(k * Math.PI) * 1.25, lerp(-.5, b.z, k), { s: .13, col: '#ffffff', glow: .3 }); } if (q.off) put('ball', x + q.off.x + q.off.d * q.off.k * 1.4, TOP + .15 + Math.abs(Math.cos(q.off.k * 7)) * .55 * (1 - q.off.k), q.off.z - q.off.k * .6, { s: .13, col: '#ffffff' });
-      const m = poseOf(p); if (m) { const px = x + q.aim * .55 - (n === 1 ? 1.05 : 0); /* alone, stand to one side so the cups can be seen */ World.shadow(px, -.6, .5, .012); drawBody(inWorld(m, px, 0, -.6, { crouch: clamp(-(p.mv?.y || 0) * .6, 0, .7) }), lookOf(p), col, 0, { back: true }); } }
+      const b = q.ball; if (b) { const k = b.k; put('ball', x + b.x * k + (n === 1 ? -.8 : n < 4 ? -.5 : .25) * (1 - k), lerp(1.7, TOP + .5, k) + Math.sin(k * Math.PI) * 1.25, lerp(-.5, b.z, k), { s: .13, col: '#ffffff', glow: .3 }); } if (q.off) put('ball', x + q.off.x + q.off.d * q.off.k * 1.4, TOP + .15 + Math.abs(Math.cos(q.off.k * 7)) * .55 * (1 - q.off.k), q.off.z - q.off.k * .6, { s: .13, col: '#ffffff' });
+      const m = poseOf(p); if (m) { const px = x + q.aim * .55 - (n === 1 ? 1.05 : n < 4 ? .78 : 0); /* stand to one side so the cups can be seen */ World.shadow(px, -.6, .5, .012); drawBody(inWorld(m, px, 0, -.6, { crouch: clamp(-(p.mv?.y || 0) * .6, 0, .7) }), lookOf(p), col, 0, { back: true }); } }
   },
   draw() { this.scene(); for (const p of players) { const q = p.pong; if (!q) continue; const a = World.at(cx(p), 0, .1), told = p.told && now() < p.told[1]; if (!told && !q.ball && !q.again && q.cool < .2) chip(q.hot ? 'Throw now!' : 'Wait for green...', a.x, 850, players.length > 3 ? 26 : 36, q.hot ? '#3ecf6b' : '#1b0b3ab8', q.hot ? '#0b2a12' : '#fff'); if (told) chip(p.told[0], a.x, 850, players.length > 3 ? 28 : 38, '#ff4f79', '#fff'); note4((p.sunk || 0) + (p.sunk === 1 ? ' cup' : ' cups'), 918, players.length > 3 ? 32 : 40, COLORS[p.i], a.x, 300); } },
   summary: p => `${p.sunk || 0} of ${p.throws || 0} throws sunk` + drank(p), icon(x, y, k, T) { badge(x, y, k, '#28774a', () => { cupShape(-34, 26, 62, '#e02f3a', 0, 1); cupShape(34, 26, 62, '#e02f3a', 0, 1); cupShape(0, 40, 66, '#ee3a44', 0, 1); const t = T / 900 % 1; circle(lerp(-76, 0, t), 0 - Math.sin(t * Math.PI) * 62, 13, '#fff'); }); }, drop() {}, peek: () => players.map(p => ({ aim: p.pong.aim, z: zAt(p.pong), busy: !!(p.pong.ball || p.pong.again || p.pong.cool > 0), cups: p.pong.cups.filter(c => !c.in).map(c => [c.x, c.z]) })),
@@ -3432,7 +3451,7 @@ let pickFor = 0;
 // After choosing, people often shuffle about. Shirt colours put each character back on the right person
 let dressed9 = false; function dress() { const free = wardrobe.slice(); for (const p of players) { if (!p.top || !free.length) continue; const d = free.map(w => Math.hypot(...w.top.map((v, i) => v - p.top[i]))), k = d.indexOf(Math.min(...d)); if (d[k] < 55 && players.every(q => q === p || !q.top || Math.hypot(...q.top.map((v, i) => v - free[k].top[i])) >= d[k])) { const o = free[k].o, mine = outfit(p.i), from = players.find(q => q !== p && save.looks[q.i] === o[0]); if (from) putOn(from.i, mine); putOn(p.i, o); free.splice(k, 1); } } }
 function join(q) { Sculpt.want(...players.map(lookOf), ...(((q || game).cast || (() => []))())); newcomers = []; hello = null; stopHold = 0; quickStart = state === 'over' || state === 'join'; tryOn = null; if (q) game = q; set('join'); lastCount = 9; SECONDS = party ? PARTY_SECONDS : game.seconds || 60; lineUp(here()); music.stop(); speak(L() ? 'Who wants to play? Put your hand up high!' : lineOf(game)); confetti = []; if (!party) tiles = [tile(130, 80, 220, 116, () => { hub(); }, label('Back', 46, 220), { col: '#2a1458', slow: 1.2, say: 'Back' })]; learned = false; lesson = null; dressed9 = false; stuck = { t: 0, i: 0, on: 0 }; }
-function start() { tiles = []; parked.length = 0; newcomers = []; hello = null; stopHold = 0; slowBy = 1; set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; for (const p of players) { p.mv = freshMoves(); p.shownFor = undefined; p.scoredAt = -9; } music.start(game.id); game.begin(); sfx.go(); speak('Go!'); meter = { frames: 0, time: 0, away: 0 }; startedAt = nudgedAt = now(); guest = null; visits = 0; stopFor = 0; }
+function start() { handTally = [{ n: 0 }, { n: 0 }]; if (save.way > 1) say2(WAYS[save.way] + '. You can change that in Settings', 4500); tiles = []; parked.length = 0; newcomers = []; hello = null; stopHold = 0; slowBy = 1; set('play'); wantPlayers = players.length; timeLeft = SECONDS; lost = false; lastCount = 99; for (const p of players) { p.mv = freshMoves(); p.shownFor = undefined; p.scoredAt = -9; } music.start(game.id); game.begin(); sfx.go(); speak('Go!'); meter = { frames: 0, time: 0, away: 0 }; startedAt = nudgedAt = now(); guest = null; visits = 0; stopFor = 0; }
 // Active minutes, kept only on this device
 let active = 0; const dayKey = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-'); };
 function logTime() { const k = dayKey(); save.days[k] = (save.days[k] || 0) + active; active = 0; const ks = Object.keys(save.days); if (ks.length > 60) delete save.days[ks[0]]; }
@@ -3440,7 +3459,7 @@ function activity() { const m = Math.round(((save.days[dayKey()] || 0) + active)
 // ---- Player feedback: a thumbs up or down after each round, plus how well it ran. Kept on this device; the report shows it ----
 let meter = { frames: 0, time: 0, away: 0 }, entry = null;
 function note() {
-  entry = { g: game.title, n: players.length, l: LEVELS[save.level] + (save.way ? ', ' + WAYS[save.way] : ''), s: players.map(p => p.score).join(' and '), st: result.stars, d: Math.round(meter.frames / Math.max(1, meter.time)), t: Math.round(stats.fps), lag: Math.round(stats.lag), away: Math.round(meter.away), sum: game.summary(players[0]), r: 0 };
+  entry = { g: game.title, n: players.length, l: LEVELS[save.level] + (save.way ? ', ' + WAYS[save.way] : ''), s: players.map(p => p.score).join(' and '), st: result.stars, d: Math.round(meter.frames / Math.max(1, meter.time)), t: Math.round(stats.fps), lag: Math.round(stats.lag), away: Math.round(meter.away), hands: useMouse ? '' : handNote(), sum: game.summary(players[0]), r: 0 };
   save.log = [...(save.log || []), entry].slice(-30);
 }
 const logLines = n => (save.log || []).slice(-n).reverse().map(e => [`${e.g}: ${['no vote', 'FUN', 'NOT FUN'][e.r]}, ${e.n === 1 ? '1 player' : e.n + ' players'}, ${e.l}, score ${e.s}, ${e.st} of 3 stars`, `${e.sum}. Screen ${e.d}/s, tracking ${e.t}/s, delay ${e.lag} ms, out of view ${e.away} s`]);
@@ -3596,13 +3615,13 @@ function draw(T) {
     if (two && !missing() && !gathering() && !(lessonOf() && stateT < J())) { tags(); const cs = players.map(reach).sort((a, b) => a.x - b.x); if (cs.some((c, i) => i && c.x - cs[i - 1].x < Math.max(c.sw, cs[i - 1].sw) * (many() ? 2 : 2.6))) fit('Spread out a little so you do not bump', 910, 46, '#ff9aa5'); }
   }
   if (state === 'play') {
-    if (!game.noScore) scoreboard(T); if (two && stateT < 4 && !game.big) tags();
+    if (!game.noScore) scoreboard(T); if (two && stateT < 4 && !game.big && game.id !== 'memory') tags();
     if (lost) { g.fillStyle = INK + 'c0'; g.fillRect(0, 0, W, H); fit('Come back!', 110, 120); cameraMap(W / 2, 190, Math.min(700, W * .5)); }
   }
   if (state === 'pick') drawPick(T); if (state === 'write' && ink) drawWrite(T);
   if (state === 'report') {
     heading('Your last rounds', 74, 82, W / 2, W * .42); words('Take a photo of this screen to share it', W / 2, 150, 32, '#ffffffc8', 'center'); words(`Graphics: ${gfx.chip || 'none'}, detail ${3 - lean}${gfx.notes.length ? ' (' + [...new Set(gfx.notes)].slice(-3).join(', ') + ')' : ''}`, W / 2, 952, 24, '#ffffffa0', 'center', W * .94); if (self.darkNote) words(darkNote(), W / 2, 984, 24, '#ffffffa0', 'center', W * .94); const rows = (save.log || []).slice(-6).reverse(), w = Math.min(1500, W * .94), x = W / 2 - w / 2; if (!rows.length) fit('Play a game first!', 500, 70);
-    rows.forEach((e, i) => { const y = 205 + i * 124, q = GAMES.find(q => q.title === e.g); glass(x, y, w, 112, { r: 30 }); if (q) { g.save(); g.translate(x + 66, y + 56); g.scale(.4, .4); q.icon(0, 0, 1, T); g.restore(); } words(e.g, x + 130, y + 38, 40, '#fff', 'left', w * .3); words(e.sum, x + 130, y + 80, 26, '#cdbbe8', 'left', w * .36); for (let k = 0; k < 3; k++) star(x + w * .44 + k * 40, y + 38, 15, k < e.st ? '#ffd21f' : '#ffffff30'); words('Score ' + e.s, x + w * .44 - 16, y + 80, 28, '#fff', 'left', w * .2); if (e.r) chip(e.r === 1 ? 'Fun' : 'Not fun', x + w * .655, y + 40, 28, e.r === 1 ? '#1c9a4a' : '#b3172f'); words((e.n === 1 ? '1 player' : e.n + ' players') + ', ' + e.l, x + w * .625, y + 82, 24, '#cdbbe8', 'left', w * .17); words(`Screen ${e.d}/s, tracking ${e.t}/s`, x + w - 28, y + 38, 26, '#fff', 'right', w * .2); words(`Delay ${e.lag} ms, unseen ${e.away} s`, x + w - 28, y + 80, 26, '#cdbbe8', 'right', w * .2); });
+    rows.forEach((e, i) => { const y = 205 + i * 124, q = GAMES.find(q => q.title === e.g); glass(x, y, w, 112, { r: 30 }); if (q) { g.save(); g.translate(x + 66, y + 56); g.scale(.4, .4); q.icon(0, 0, 1, T); g.restore(); } words(e.g, x + 130, y + 38, 40, '#fff', 'left', w * .3); words(e.hands ? 'Hands lost: ' + e.hands : e.sum, x + 130, y + 80, 26, '#cdbbe8', 'left', w * .36); for (let k = 0; k < 3; k++) star(x + w * .44 + k * 40, y + 38, 15, k < e.st ? '#ffd21f' : '#ffffff30'); words('Score ' + e.s, x + w * .44 - 16, y + 80, 28, '#fff', 'left', w * .2); if (e.r) chip(e.r === 1 ? 'Fun' : 'Not fun', x + w * .655, y + 40, 28, e.r === 1 ? '#1c9a4a' : '#b3172f'); words((e.n === 1 ? '1 player' : e.n + ' players') + ', ' + e.l, x + w * .625, y + 82, 24, '#cdbbe8', 'left', w * .17); words(`Screen ${e.d}/s, tracking ${e.t}/s`, x + w - 28, y + 38, 26, '#fff', 'right', w * .2); words(`Delay ${e.lag} ms, unseen ${e.away} s`, x + w - 28, y + 80, 26, '#cdbbe8', 'right', w * .2); });
   }
   if (state === 'over') {
     if (!P3.ready) { g.fillStyle = INK + 'a0'; g.fillRect(0, 0, W, H); }
@@ -3640,14 +3659,14 @@ let badFor = 0, hint = null;
 function guide(dt) { // one calm message at a time, and only once a problem has lasted a moment
   if (state !== 'play' || paused || lost || useMouse) { badFor = 0; hint = null; return; } let found = null;
   for (const p of players) { if (away(p)) continue; const q = placing(p); if (q) { found = [p, ...q]; break; } }
-  if (!found && !many()) for (const p of players) if (!away(p)) p.hands.forEach((h, i) => { if (!armOff(i) && now() - h.t > 3000 && !found) found = [p, `I can't see your ${i ? 'right' : 'left'} hand. Step back a little`, 0]; });
+  if (!found && !many()) for (const p of players) if (!away(p)) p.hands.forEach((h, i) => { if (!armOff(i) && now() - h.t > 3000 && !found) found = [p, p.arms9 && p.arms9[i].why === 'edge' ? `Your ${i ? 'right' : 'left'} hand is out of the camera's view. Step ${i ? 'left' : 'right'}` : `I can't see your ${i ? 'right' : 'left'} hand. Step back a little`, 0]; });
   if (found) { badFor += dt; if (badFor > 1.1) hint = found; } else { badFor = Math.max(0, badFor - dt * 2); if (!badFor) hint = null; }
 }
 function drawGuide() {
   if (hint) { const [p, s, way] = hint, t = (players.length > 1 ? nameOf(p) + ': ' : '') + s; g.font = '50px Fredoka, sans-serif'; const w = Math.min(W - 60, g.measureText(t).width + (way ? 200 : 80)), y = 830; g.fillStyle = INK + 'e0'; g.beginPath(); g.roundRect(W / 2 - w / 2, y - 48, w, 96, 48); g.fill(); g.strokeStyle = COLORS[p.i]; g.lineWidth = 6; g.stroke(); fit(t, y + 2, 50, '#fff', W / 2, w - (way ? 170 : 50)); if (way) { const x = W / 2 + way * (w / 2 - 48) + Math.sin(now() / 150) * 8 * way; g.fillStyle = COLORS[p.i]; g.beginPath(); g.moveTo(x + way * 26, y); g.lineTo(x - way * 16, y - 28); g.lineTo(x - way * 16, y + 28); g.fill(); } }
   if (now() < notice[1] && state !== 'over') { const y = state === 'play' && game.noticeY || 940; g.font = '54px Fredoka, sans-serif'; const w = Math.min(g.measureText(notice[0]).width + 70, W - 30); if (state === 'play') { g.fillStyle = '#1a0b2ecc'; g.beginPath(); g.roundRect(W / 2 - w / 2, y - 42, w, 84, 42); g.fill(); } fit(notice[0], y, 54, '#7be04a'); }
 }
-function tags() { for (const p of players) if (p.vb) { const c = reach(p); const y = clamp(c.y + c.sw * (lookOf(p).me ? 1.15 : cartoon ? -2.75 : -1.75), 226, 900), z = many() ? 32 : 40; note4(nameOf(p), y, z, COLORS[p.i], c.x, 400); } }
+function tags() { for (const p of players) if (p.vb) { const c = reach(p); const y = clamp(c.y + c.sw * (cartoon ? 1.2 : -1.75), 226, 900), z = many() ? 32 : 40; note4(nameOf(p), y, z, COLORS[p.i], c.x, 400); } }
 let prev = now(), showStats = false;
 const gathering = () => state === 'join' && L() > 0 && stateT < L(), coaching = () => state === 'join' && game && lessonOf() && !missing() && stateT <= J() && !gathering();
 function show3D() {

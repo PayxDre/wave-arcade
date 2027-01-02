@@ -208,6 +208,25 @@ function sittingUp(f) {
   if (Math.min(h1[2], h2[2]) > .5) { const x = (h1[0] + h2[0]) / 2 - f.x, y = (h1[1] + h2[1]) / 2 - f.y; if (y < sw * .7 || Math.abs(x) > y * .7) return false; } return true;
 }
 const armUp = f => { if (!sittingUp(f)) return false; const n = f.q(0); return [[15, 13, 11], [16, 14, 12]].some(([w, e, s]) => { const h = f.q(w), b = f.q(e); return h[2] > .45 && h[1] < n[1] - f.sw * .2 && (b[2] < .35 || b[1] < f.q(s)[1] + f.sw * .45); }); };
+// A moving hand blurs in a dim room, and the camera becomes unsure of it for a moment. Dropping it each time is what makes a hand "keep getting lost".
+// So a doubtful reading is checked against the arm: is it where this forearm could reach, and not on top of the other hand? If so it is used.
+// If not, the hand is carried along by its elbow for a moment. A hand that has truly gone is still let go
+let handTally = [{ n: 0 }, { n: 0 }]; // for the Report: how often each hand was lost this round, and why
+const handNote = () => handTally.map((h, i) => { const e = h.edge || 0, u = h.unsure || 0, k = h.n ? Math.round(100 * (e + u) / h.n) : 0; return (i ? 'right' : 'left') + ' ' + k + '%' + (k > 2 ? e > u ? ' (out of view)' : ' (hard to see)' : ''); }).join(', ');
+function steadyArms(p, f, t) {
+  const sw = f.sw, arms = p.arms9 ||= [{ sure: -1e9 }, { sure: -1e9 }], fix = {}, [vw, vh] = vid();
+  [[11, 13, 15, 19], [12, 14, 16, 20]].forEach(([s, e, w, n], i) => {
+    const a = arms[i], W9 = f.q(w), E9 = f.q(e), S9 = f.q(s), O9 = f.q(i ? 15 : 16), v = W9[2], near = Math.hypot(W9[0] - E9[0], W9[1] - E9[1]) / sw, other = Math.hypot(W9[0] - O9[0], W9[1] - O9[1]) / sw, ago = t - a.sure, elbow = E9[2] > .28, inside = W9[0] > -.12 * vw && W9[0] < 1.12 * vw && W9[1] > -.12 * vh && W9[1] < 1.12 * vh;
+    // mixed up with the other hand: it was well apart a moment ago, and its own elbow is nowhere near
+    const stolen = v < .6 && other < .28 && ago < 900 && a.apart > .9 && O9[2] > v + .15, fits = near < 1.35 && near > .05 && !stolen && inside, guess = a.dx !== undefined && elbow ? [E9[0] + a.dx * sw, E9[1] + a.dy * sw] : null, off = guess ? Math.hypot(W9[0] - guess[0], W9[1] - guess[1]) / sw : 0;
+    const good = !stolen && inside && (v >= .45 || fits && elbow && (ago < 1500 ? v >= .04 && off < 1.5 : v >= .25 && E9[2] > .4) || ago < 150 && v >= .2);
+    if (good) { const k = v >= .4 || !guess || ago > 600 ? 1 : lerp(.55, 1, clamp(v / .4, 0, 1)), x = guess && k < 1 ? lerp(guess[0], W9[0], k) : W9[0], y = guess && k < 1 ? lerp(guess[1], W9[1], k) : W9[1], F9 = f.q(n); fix[w] = [x, y, Math.max(v, .5), W9[3]]; fix[n] = [F9[0] + x - W9[0], F9[1] + y - W9[1], F9[2], F9[3]]; a.dx = (x - E9[0]) / sw; a.dy = (y - E9[1]) / sw; a.apart = other; if (v >= .25) a.sure = t; }
+    else if (guess && ago < 700) { fix[w] = [guess[0], guess[1], .46, W9[3]]; fix[n] = [guess[0], guess[1], .46, W9[3]]; }
+    else fix[w] = [W9[0], W9[1], Math.min(v, .14), W9[3]];
+    a.why = fix[w][2] >= .45 ? '' : !inside || W9[0] < vw * .03 || W9[0] > vw * .97 ? 'edge' : 'unsure'; if (state === 'play' && !paused && !armOff(i)) { handTally[i].n++; if (a.why) handTally[i][a.why] = (handTally[i][a.why] || 0) + 1; }
+  });
+  const q = f.q; f.q = i => fix[i] || q(i);
+}
 let menuReach = .3, upSeen = -1e9;
 function onPoses({ poses, tops, t, ms, mode }) {
   const T = now(), [vw, vh] = vid(); if (!vw || !view.s) return;
@@ -242,7 +261,7 @@ function onPoses({ poses, tops, t, ms, mode }) {
     p.sx = old ? lerp(p.sx || 0, clamp((f.x - (p.rawX ?? old.x)) / real, -9 * f.sw, 9 * f.sw), Math.max(.3, near * .8)) : 0; p.sy = old ? lerp(p.sy || 0, clamp((f.y - (p.rawY ?? old.y)) / real, -9 * f.sw, 9 * f.sw), Math.max(.3, near * .8)) : 0; p.rawX = f.x; p.rawY = f.y;
     if (f.top && (!p.top || !uniq.some(o => o !== f && Math.abs(o.x - f.x) < (o.sw + f.sw) * .75) && !players.some(o => o !== p && o.vb && Math.abs(o.vb.x - f.x) < (o.vb.sw + f.sw) * .75))) p.top = p.top ? p.top.map((v, i) => lerp(v, f.top[i], .06)) : f.top; // learn the colour only while standing clear of others
     p.vb = { x: old ? lerp(old.x, f.x, near) : f.x, y: old ? lerp(old.y, f.y, near) : f.y, sw: old ? lerp(old.sw, f.sw, .08) : f.sw }; p.seen = T;
-    if (!recent || !p.joints) p.joints = {};
+    if (!recent) p.arms9 = null; steadyArms(p, f, t); if (!recent || !p.joints) p.joints = {};
     for (const i of USED) { const j = p.joints[i] ||= { fx: new Smooth(p.vb.sw / 100), fy: new Smooth(p.vb.sw / 100), sp: 0 }, [x, y, v, z] = f.q(i), ox = j.x, oy = j.y; j.x = j.fx.next(x, dt); j.y = j.fy.next(y, dt); j.v = v; j.rz = z; j.z = lerp(j.z || 0, z, .3); if (ox !== undefined) j.sp = lerp(j.sp, Math.hypot(j.x - ox, j.y - oy) / dt, .35); }
     let e = 0, n = 0; for (const i of [0, 11, 12, 13, 14, 15, 16]) { const j = p.joints[i]; if (j.v > .35) { e += Math.min(12, j.sp / p.vb.sw); n++; } } p.energy = lerp(p.energy || 0, n ? e / n : 0, .4);
     // Arms crossed in an X above the head asks for a pause
@@ -252,7 +271,7 @@ function onPoses({ poses, tops, t, ms, mode }) {
       if (armOff(i)) { // set to one hand, but the other one is clearly playing too: the setting must be a mistake
         const j = p.joints[w]; if (j.v > .6 && j.y < p.joints[11 + i].y + p.vb.sw * .5 && j.sp > p.vb.sw * 1.6) { p.both = (p.both || 0) + dt; if (p.both > 1.6) { p.both = 0; save.way = 0; keep(); say2('Both hands are on'); } } return; }
       const a = f.q(w), b = f.q(n), known = t - p.hands[i].t < 150; // fast swings blur, so trust a hand we already had
-      if (a[2] < (known ? .2 : .45) || a[0] < -.02 * vw || a[0] > 1.02 * vw || a[1] < -.02 * vh || a[1] > 1.02 * vh) return;
+      if (a[2] < (known ? .2 : .45) || a[0] < -.12 * vw || a[0] > 1.12 * vw || a[1] < -.12 * vh || a[1] > 1.12 * vh) return;
       const odd = Math.hypot(b[0] - a[0], b[1] - a[1]) > p.vb.sw * .9 ? 0 : .6; /* fingers that far from the wrist are a misread */ let hx = lerp(a[0], b[0], odd), hy = lerp(a[1], b[1], odd); if (state !== 'play') { const dx = hx - p.vb.x, dy = hy - p.vb.y, k = 1 + clamp((Math.hypot(dx, dy) / p.vb.sw - 1) * menuReach, 0, .35); hx = p.vb.x + dx * k; hy = p.vb.y + dy * k; } // in menus, a stretched arm reaches a little farther than it really does
       moveHand(p, i, ...placeOn(p, hx, hy), t);
     });
