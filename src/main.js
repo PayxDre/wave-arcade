@@ -198,7 +198,7 @@ function draw(T) {
   if (state === 'join') {
     if (gathering() && !missing()) drawGather(T);
     else if (missing()) { fit(two ? (many() ? 'Everyone, step into view' : 'Both players, step into view') : 'Stand in the center, in view of the camera', 200, 80); if (two) fit(players.filter(p => !away(p)).length + ' of ' + players.length + ' found. Stand side by side', 290, 54, '#ffe45c'); cameraMap(W / 2, 350, Math.min(760, W * .6)); }
-    else if (stateT > J()) { const q = stateT - J(), f = q % 1, k = popOut(f * 3.2), n = clamp(3 - Math.floor(q), 1, 3); g.save(); g.translate(W / 2, 480); g.globalAlpha = clamp((1 - f) * 5, 0, 1); circle(0, 0, 210 * k, ['#ff5d73', '#ffb400', '#3ecf6b'][3 - n]); ring(0, 0, 210 + f * 130, '#ffffff' + Math.round((1 - f) * 150).toString(16).padStart(2, '0'), 12); g.scale(k, k); plainAt(n, 0, 10, 290, '#ffffff'); g.restore(); }
+    else if (stateT > J()) { titleCard(stateT - J()); const q = stateT - J(), f = q % 1, k = popOut(f * 3.2), n = clamp(3 - Math.floor(q), 1, 3); g.save(); g.translate(W / 2, 585); g.scale(.82, .82); g.globalAlpha = clamp((1 - f) * 5, 0, 1); circle(0, 0, 210 * k, ['#ff5d73', '#ffb400', '#3ecf6b'][3 - n]); ring(0, 0, 210 + f * 130, '#ffffff' + Math.round((1 - f) * 150).toString(16).padStart(2, '0'), 12); g.scale(k, k); plainAt(n, 0, 10, 290, '#ffffff'); g.restore(); }
     else if (lesson) drawLearn(T);
     else if (lessonOf()) { heading((party ? 'Game ' + (party.i + 1) + ' of ' + party.order.length + ': ' : '') + game.title, 84, 104, W / 2, W * .62); note4(lessonOf()[0], 178, 46, '#ffe45c'); coach(watchOnly() && game.coach ? game.coach() : recapList(), T); note4(game.tip(), 905, 44); }
     else { if (party) fit('Game ' + (party.i + 1) + ' of ' + party.order.length, 70, 50, '#ffe45c'); const w = Math.min(760, W * .42); glass(W / 2 - w / 2, 130, w, 650); game.icon(W / 2, 330, 1.5, T); heading(game.title, 536, 104, W / 2, w - 60); fit(lineOf(game), 640, 48, '#fff', W / 2, w - 60); fit(game.tip(), 712, 40, '#ffe45c', W / 2, w - 60); }
@@ -216,8 +216,8 @@ function draw(T) {
   if (state === 'over') {
     if (!P3.ready) { g.fillStyle = INK + 'a0'; g.fillRect(0, 0, W, H); }
     podium(); stage(T);
-    for (let i = 0; i < 3; i++) { const on = i < result.shown, k = on ? 1 + .3 * Math.max(0, 1 - (stateT - .6 - i * .45) * 4) : 1; star(W / 2 + (i - 1) * 74, 772, 27 * k, on ? '#ffd21f' : '#ffffff38', '#00000000'); }
-    fit(now() < notice[1] ? notice[0] : party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? 'Rounds won: ' + players.map(p => nameOf(p) + ' ' + party.wins[p.i]).join(', ') : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 822, 32, '#ffffff'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 965, 34, '#bdf4ff');
+    for (let i = 0; i < 3; i++) { const on = i < result.shown, k = on ? 1 + .3 * Math.max(0, 1 - (stateT - .6 - i * .45) * 4) : 1; star(W / 2 + (i - 1) * 74, 796, 27 * k, on ? '#ffd21f' : '#ffffff38', '#00000000'); }
+    fit(now() < notice[1] ? notice[0] : party ? (party.i === party.order.length ? 'Party over! ' : '') + (two ? 'Rounds won: ' + players.map(p => nameOf(p) + ' ' + party.wins[p.i]).join(', ') : `Party stars: ${party.stars} of ${party.i * 3}`) : result.fresh ? 'New best score!' : 'Best score: ' + result.best, 842, 30, '#ffffff'); if (result.rest) fit('Lots of moving! Time for a drink of water?', 965, 34, '#bdf4ff');
   }
   if (paused) { g.fillStyle = '#150830ec'; g.fillRect(0, 0, W, H); heading('Stop or play?', 120, 120); speedDots(); }
   drawGuide(); drawTiles(T); if (state !== 'play' && state !== 'join' || paused || lost || state === 'join' && tiles.some(t => t.in)) { if (state !== 'write') drawHands(T); } if (state !== 'write') drawGrip(); drawConfetti();
@@ -235,6 +235,12 @@ function scoreboard(T) {
 }
 // Where each score goes when there are three or more: along the top, either side of the clock
 const scoreAt = p => { const n = players.length, i = players.indexOf(p), l = Math.ceil(n / 2), gap = Math.min(190, (W / 2 - 130) / l); return i < l ? W / 2 - 150 - (l - 1 - i) * gap : W / 2 + 150 + (i - l) * gap; };
+// Each game's name drops in, letter by letter, as the countdown runs
+function titleCard(t) {
+  const s = game.title.toUpperCase(), size = Math.min(190, W * (players.length > 1 && !many() ? .47 : .82) / s.length * 1.55); /* between two players, not over their faces */ g.save(); g.font = size + 'px Fredoka, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const wide = [...s].map(c => g.measureText(c).width * 1.03), all = wide.reduce((a, b) => a + b, 0); let x = W / 2 - all / 2;
+  [...s].forEach((c, i) => { const k = popOut((t - .05 - i * .035) / .42), m = x + wide[i] / 2; x += wide[i]; if (t < .05 + i * .035 || c === ' ') return; g.save(); g.translate(m, 215 - (1 - k) * 130 + Math.sin(t * 3 + i * .6) * 4 + Math.abs(i - (s.length - 1) / 2) ** 2 * 26 / s.length); g.rotate((i - (s.length - 1) / 2) * .16 / s.length * 2 + (1 - k) * .5); g.scale(k, k); g.translate(-wide[i] / 2, 0);
+    g.fillStyle = '#14083055'; g.strokeStyle = '#14083055'; g.lineWidth = size * .2; g.strokeText(c, 0, size * .09); g.strokeStyle = shade(game.bg[0], -.5); g.lineWidth = size * .2; g.strokeText(c, 0, 0); g.fillStyle = shade(game.bg[0], -.3); g.fillText(c, 0, size * .055); const f = g.createLinearGradient(0, -size * .45, 0, size * .4); f.addColorStop(0, '#ffffff'); f.addColorStop(.48, '#fff3b8'); f.addColorStop(.52, '#ffd94a'); f.addColorStop(1, '#ff9f1c'); g.fillStyle = f; g.fillText(c, 0, 0); g.restore(); }); g.restore();
+}
 function podium() { // who won
   const ended = party && party.i === party.order.length, val = p => ended ? party.wins[p.i] : p.score, list = [...players].sort((a, b) => val(b) - val(a)), top = val(list[0]), firsts = list.filter(p => val(p) === top), gap = Math.min(330, W * .9 / list.length);
   if (list.length === 1) heading(game.noParty ? 'Looking good!' : "Time's up!", 100, 120); else heading(game.noParty ? 'Looking good!' : game.team && !ended ? 'Great teamwork!' : firsts.length > 1 ? (ended ? 'The party is a tie!' : "It's a tie!") : nameOf(firsts[0]) + (ended ? ' wins the party!' : ' wins!'), 118, 150);
