@@ -1,13 +1,13 @@
 // Juice Storm: slice the fruit, dodge the bombs.
 {
-let items, halves, stains, slow, wait;
+let items, halves, stains, slow, wait, frenzy, told; const handsOnly = () => cartoon && !useMouse && players.length < 3;
 const rule = () => [{ g: 610, bomb: 0, big: 1.2, gap: 1.25, more: 1.4 }, { g: 820, bomb: .13, big: 1, gap: 1, more: 2.6 }, { g: 960, bomb: .2, big: .92, gap: .82, more: 3.4 }][lvl()];
 function launch(p, kind, slot, n) {
   // Each fruit in a wave gets its own lane, so bombs do not hide behind fruit
-  const R = rule(), lane = ((slot + rnd(.25, .75)) / n - .5) * 3.8, c = reach(p), small = many() ? .68 : 1, r = FRUIT[kind].r * R.big * small;
+  const R = rule(), lane = ((slot + rnd(.25, .75)) / n - .5) * 3.8, c = reach(p), small = many() ? .68 : 1, zoom = handsOnly() ? players.length > 1 ? 1.1 : 1.35 : 1, r = FRUIT[kind].r * R.big * small * zoom;
   const top = clamp(rnd(c.y - c.sw * 1.35, c.y + c.sw * .2), 190, 640), y = 1000 + r, vy = -Math.sqrt(2 * R.g * (y - top));
   const [x] = spot(p, lane, 0, 90), [aim] = spot(p, lane * .75 + rnd(-.25, .25), 0, 100);
-  items.push({ p, kind, x, y, vx: (aim - x) / (-vy / R.g) * .7, vy, a: rnd(0, TAU), va: rnd(-2.5, 2.5), r, scale: R.big * small });
+  items.push({ p, kind, x, y, vx: (aim - x) / (-vy / R.g) * .7, vy, a: rnd(0, TAU), va: rnd(-2.5, 2.5), r, scale: R.big * small * zoom });
 }
 function hit(p, o, ang) {
   const i = items.indexOf(o); if (i < 0) return; items.splice(i, 1); const f = FRUIT[o.kind], T = now();
@@ -18,22 +18,24 @@ function hit(p, o, ang) {
   for (const side of [-1, 1]) halves.push({ kind: o.kind, x: o.x, y: o.y, vx: o.vx - Math.sin(ang) * 210 * side, vy: Math.min(o.vy, 0) * .4 + Math.cos(ang) * 210 * side - 130, a: ang, va: side * rnd(1, 3.2), side, scale: o.scale });
   splash(o.x, o.y, f.juice, 16); sfx.slice(); mark(p, true);
   stains.push({ x: o.x, y: o.y, col: f.juice, t: 0, r: f.r * rnd(.8, 1.2), b: Array.from({ length: 9 }, () => [rnd(0, TAU), rnd(.4, 1.5), rnd(.12, .5)]) }); if (stains.length > 14) stains.shift();
-  p.score += f.pts; p.cut = (p.cut || 0) + 1; p.chain = T - p.chainT < 420 ? p.chain + 1 : 1; p.chainT = T; p.best = Math.max(p.best, p.chain);
-  if (o.kind === 'gold') { slow = 4; sfx.gold(); pop(o.x, o.y, 'Slow-mo! +5', '#ffe45c', 84); }
-  else if (p.chain >= 3) { p.score += p.chain; sfx.combo(p.chain); pop(o.x, o.y - 40, p.chain + ' in a row! +' + (p.chain + f.pts), COLORS[p.i], 74); }
+  p.score += f.pts; p.cut = (p.cut || 0) + 1; p.chain = T - p.chainT < (lvl() < 2 ? 580 : 430) ? p.chain + 1 : 1; p.chainT = T; p.best = Math.max(p.best, p.chain);
+  p.combo = { n: p.chain, x: o.x, y: o.y, t: T };
+  if (o.kind === 'gold') { sfx.gold(); if (Math.random() < .5 || frenzy) { slow = 4; callout(o.x, o.y, 'SLOW-MO!', '+5', ['#e8fbff', '#6fd6ff', '#2f7bff']); } else { frenzy = 4.5; wait = 0; callout(o.x, o.y, 'FRENZY!', '+5'); items = items.filter(q => q.kind !== 'bomb'); } }
+  else if (p.chain >= 3) { p.score += p.chain; sfx.combo(p.chain); }
   else pop(o.x, o.y, '+' + f.pts, COLORS[p.i]);
 }
 GAMES.push({
-  id: 'juice', title: 'Juice Storm', line: 'Swipe fast to slice the fruit', tip: () => lvl() ? 'Do not touch the bombs!' : 'Leave the bombs alone', bg: ['#c2185b', '#d42a6b'], tint: '#5b0c3000', stars: [[40, 80, 125], [50, 100, 160], [60, 115, 180]], blades: true,
-  begin() { items = []; halves = []; stains = []; slow = 0; wait = .3; for (const p of players) p.cut = 0; },
+  id: 'juice', title: 'Juice Storm', line: 'Swipe fast to slice the fruit', tip: () => lvl() ? 'Do not touch the bombs!' : 'Leave the bombs alone', bg: ['#c2185b', '#d42a6b'], tint: '#5b0c3000', stars: [[45, 95, 160], [60, 125, 210], [70, 145, 240]], blades: true,
+  wide: true,
+  begin() { items = []; halves = []; stains = []; slow = 0; frenzy = 0; wait = .3; for (const p of players) p.combo = null; for (const p of players) p.cut = 0; },
   update(dt) {
     const R = rule(), done = 1 - timeLeft / SECONDS, rush = timeLeft < 10; music.rate = rush ? 1.18 : 1;
-    slow = Math.max(0, slow - dt); wait -= dt * (slow ? .7 : 1);
+    slow = Math.max(0, slow - dt); frenzy = Math.max(0, frenzy - dt); wait -= dt * (slow ? .7 : 1); for (const p of players) { const c = p.combo; if (c && now() - c.t > (lvl() < 2 ? 590 : 440)) { p.combo = null; if (c.n >= 3) callout(c.x, c.y - 30, '+' + Array.from({ length: c.n - 2 }, (_, i) => i + 3).reduce((a, b) => a + b, 0), c.n + ' FRUIT COMBO'); } }
     if (wait <= 0 && timeLeft > .8) {
-      const n = rush ? 3 : 1 + Math.floor(Math.random() * (1.5 + done * R.more));
-      const list = Array.from({ length: n }, () => !rush && timeLeft < SECONDS - 6 && Math.random() < R.bomb ? 'bomb' : Math.random() < .05 ? 'gold' : pick(KINDS));
+      const n = rush || frenzy ? 3 : 1 + Math.floor(Math.random() * (1.5 + done * R.more));
+      const list = Array.from({ length: n }, () => !rush && !frenzy && timeLeft < SECONDS - 6 && Math.random() < R.bomb ? 'bomb' : Math.random() < (frenzy || slow ? 0 : .05) ? 'gold' : pick(KINDS));
       for (const p of players) list.forEach((k, i) => launch(p, k, i, n)); // same fruit for both, so the match is fair
-      wait = (rush ? .75 : rnd(1.15, 1.5) - done * .4) * R.gap / pace();
+      wait = (frenzy ? .42 : rush ? .75 : rnd(1.15, 1.5) - done * .4) * R.gap / pace();
     }
     const d = dt * (slow ? .45 : 1);
     for (const o of items) { o.vy += R.g * d; o.x += o.vx * d; o.y += o.vy * d; o.a += o.va * d; }
@@ -53,7 +55,7 @@ GAMES.push({
       g.save(); g.translate(o.x, o.y); g.rotate(o.a); stamp(SPR[o.kind], o.scale);
       if (o.kind === 'bomb') { g.fillStyle = Math.sin(T / 260) > 0 ? '#ffd21f' : '#ff6a2a'; g.translate(31 * o.scale, -o.r - 34); starPath(g, rnd(16, 26), .45); g.fill(); } g.restore();
     }
-    if (slow) { g.fillStyle = '#ffe45c1c'; g.fillRect(0, 0, W, H); }
+    if (slow) { g.fillStyle = '#6fd6ff1c'; g.fillRect(0, 0, W, H); } if (handsOnly() && players.length > 1) { g.fillStyle = '#ffffff40'; g.fillRect(W / 2 - 2, 150, 4, 850); } for (const [on, s, c, x] of [[frenzy, 'FRENZY', '#ff6a1f', -1], [slow, 'SLOW-MO', '#2f9bff', 1]]) if (on && !(x > 0 && frenzy)) { const y = 168 - Math.max(0, .25 - on) * 400; g.fillStyle = '#14083060'; rounded(W / 2 - 150, y - 34, 300, 72, 36); g.fill(); g.fillStyle = c; rounded(W / 2 - 150, y - 38, 300 * clamp(on / 4.5, .2, 1), 72, 36); g.fill(); text(s, W / 2, y, 44, '#ffffff'); }
     if (timeLeft < 10 && timeLeft > 8.2) fit('Juice rush!', 330, 150, '#ffe45c');
   },
   summary: p => (p.cut || 0) + ' fruit sliced, best streak ' + p.best,

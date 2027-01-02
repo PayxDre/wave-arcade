@@ -198,7 +198,9 @@ function evenOut(dt) {
   const mid = Math.exp(live.reduce((a, p) => a + Math.log(p.vb.sw), 0) / live.length), want = live.map(p => mid * Math.min(1, most9 / mid) * clamp(p.vb.sw / mid, .4, 2.5) ** .2), stand = live.map(p => p.mv?.base?.y ?? p.vb.y), n = live.length, floor = view.s ? clamp(stand.reduce((a, b) => a + b, 0) / n + 3.75 * want.reduce((a, b) => a + b, 0) / n, view.y + 70 / view.s + 5.7 * Math.max(...want), view.y + 985 / view.s) : stand[0] + 3.75 * want[0]; // nobody fills the screen, and heads stay in the picture
   live.forEach((p, i) => { const k = want[i] / p.vb.sw, y = floor - 3.75 * want[i] - stand[i], e = p.even; if (!e) p.even = { k, y, at: stand[i] }; else { e.k = lerp(e.k, k, k9); e.y = lerp(e.y, y, k9); e.at = lerp(e.at, stand[i], k9); } }); return Math.max(...want);
 }
-const placeOn = (p, x, y) => { const e = p.even; return e && p.vb ? toWorld(p.vb.x + (x - p.vb.x) * e.k, e.at + e.y + (y - e.at) * e.k) : toWorld(x, y); }, sizeOf = p => p.vb.sw * (p.even ? p.even.k : 1);
+// Some games show only the hands. There, arms reach across the person's whole share of the screen, however small they are or far away they stand
+const wideOf = p => { if (!(cartoon && game && game.wide && state === 'play' && !useMouse && p.vb && players.length < 3)) return null; const n = players.length, sw = n > 1 ? 238 : 380, g = sw / p.vb.sw, by = p.mv?.base?.y ?? p.vb.y, mid = vid()[0] / 2, own = (p.vb.x - (p.mv?.base?.x ?? p.vb.x)) / p.vb.sw; return { g, sw, by, x: n > 1 ? column(p) + clamp(own, -1, 1) * 150 : W / 2 + clamp(own, -1.5, 1.5) * 170, y: n > 1 ? 590 : 640 }; };
+const placeOn = (p, x, y) => { const e = p.even, q = wideOf(p); if (q) return [q.x + (x - p.vb.x) * q.g, q.y + (y - q.by) * q.g]; return e && p.vb ? toWorld(p.vb.x + (x - p.vb.x) * e.k, e.at + e.y + (y - e.at) * e.k) : toWorld(x, y); }, sizeOf = p => p.vb.sw * (p.even ? p.even.k : 1);
 const USED = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 
 // Only someone standing or sitting up, whole head and shoulders in the picture, with an arm clearly raised is asking to play.
@@ -294,7 +296,7 @@ const sliceSpeed = p => [1.7, 2.5, 3][lvl()] * clamp(useMouse ? 260 : reach(p).s
 const lane = p => Math.max(0, players.indexOf(p)) - (players.length - 1) / 2, column = p => W * (.5 + lane(p) / players.length), many = () => players.length > 2;
 function reach(p) { // the player's shoulder centre and shoulder width, in world units
   if (useMouse || !p.vb) return { x: column(p), y: 560, sw: Math.min(230, W / 7) };
-  const [x, y] = placeOn(p, p.vb.x, p.vb.y); return { x, y, sw: sizeOf(p) * view.s };
+  const [x, y] = placeOn(p, p.vb.x, p.vb.y), q = wideOf(p); return { x, y, sw: q ? q.sw : sizeOf(p) * view.s };
 }
 // A spot beside the player's body, kept on screen and on their own side
 function spot(p, dx, dy, edge = 110) {
@@ -326,6 +328,12 @@ function splash(x, y, col, n, power = 1) {
   for (let i = 0; i < n; i++) { const a = rnd(0, TAU), v = rnd(80, 620) * power; drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 160, r: rnd(4, 15), col, star: i % 4 === 0, life: rnd(.4, .95) }); }
   if (drops.length > 260) drops.splice(0, drops.length - 260);
 }
+let calls = []; const callout = (x, y, big, small, hue9 = ['#fff6b0', '#ffc21f', '#ff7a1f'], size = 110) => { calls = calls.filter(c => Math.hypot(c.x - x, c.y - y) > 360); calls.push({ x: clamp(x, 260, W - 260), y: clamp(y, 250, 820), big, small, hue9, size, t: 0 }); if (calls.length > 3) calls.shift(); };
+function drawCalls(dt) {
+  for (const c of calls) { c.t += dt; const k = c.t < .22 ? 1.5 - c.t / .22 * .5 : 1 + Math.sin(Math.min(1, (c.t - .22) * 5) * Math.PI) * .05, a = clamp((1.15 - c.t) * 4, 0, 1); g.save(); g.globalAlpha = a * Math.min(1, c.t * 12); g.translate(c.x, c.y - c.t * 34); g.scale(k, k); g.rotate(-.05); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    for (const [s, y, z] of [[c.small, -c.size * .62, c.size * .5], [c.big, c.size * .14, c.size]]) { if (!s) continue; g.font = z + 'px Fredoka, sans-serif'; const f = g.createLinearGradient(0, y - z * .45, 0, y + z * .42); f.addColorStop(0, c.hue9[0]); f.addColorStop(.5, c.hue9[1]); f.addColorStop(1, c.hue9[2]); g.strokeStyle = '#2a0d18'; g.lineWidth = z * .2; g.strokeText(s, 0, y + z * .05); g.strokeStyle = '#7a1f12'; g.lineWidth = z * .11; g.strokeText(s, 0, y); g.fillStyle = f; g.fillText(s, 0, y); } g.restore(); }
+  calls = calls.filter(c => c.t < 1.15);
+}
 function pop(x, y, s, color, size = 60) {
   Sound.from(x);
   if (players.length > 3) size *= .7;
@@ -355,7 +363,7 @@ function star(x, y, r, col, line = INK) { g.save(); g.translate(x, y); g.lineJoi
 function drawHands(T, bladed) {
   for (const p of players) for (const h of p.hands) {
     h.trail = h.trail.filter(q => T - q.t < 190); const n = h.trail.length; g.lineCap = 'round';
-    if (bladed) for (const [col, w] of [[COLORS[p.i], 36], ['#fff', 15]]) { g.strokeStyle = col; for (let i = 1; i < n; i++) if (h.trail[i].fast) { g.lineWidth = w * i / n; g.beginPath(); g.moveTo(h.trail[i - 1].x, h.trail[i - 1].y); g.lineTo(h.trail[i].x, h.trail[i].y); g.stroke(); } }
+    if (bladed) { let i = n - 1; while (i > 0 && h.trail[i].fast) i--; const t = h.trail.slice(i); if (t.length > 2) { const m = t.length - 1, side = (w, s) => t.map((q, j) => { const a = t[Math.max(0, j - 1)], b = t[Math.min(m, j + 1)], L = Math.hypot(b.x - a.x, b.y - a.y) || 1, k = w * Math.sin(Math.min(1, (j / m) * 1.06) * Math.PI * .62); return [q.x - (b.y - a.y) / L * k * s, q.y + (b.x - a.x) / L * k * s]; }), blade = (w, col, al) => { const A = side(w, 1), B = side(w, -1).reverse(); g.globalAlpha = al; g.fillStyle = col; g.beginPath(); [...A, ...B].forEach((q, j) => j ? g.lineTo(...q) : g.moveTo(...q)); g.closePath(); g.fill(); }; blade(34, COLORS[p.i], .35); blade(20, shade(COLORS[p.i], .25), .95); blade(9, '#ffffff', 1); g.globalAlpha = 1; } }
     if (!bladed) for (let i = 1; i < n; i++) if (h.trail[i].fast) { g.globalAlpha = i / n * .5; circle(h.trail[i].x, h.trail[i].y, 7 + 17 * i / n, COLORS[p.i]); g.globalAlpha = 1; } // quick hands leave a glow behind them
     if (T - h.t < 300 && mapped()) { if (!h.low && h.cx !== undefined) mitten(h.cx, h.cy, COLORS[p.i], h === p.hands[1]); continue; }
     if (T - h.t < 300) { const x = h.rx ?? h.x, y = h.ry ?? h.y; circle(x, y, 30, COLORS[p.i] + '55'); ring(x, y, 30, COLORS[p.i], 6); circle(x, y, 8, '#fff'); }

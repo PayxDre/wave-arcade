@@ -76,6 +76,8 @@ addEventListener('resize', () => resize());
       else if (fineFor > (ceiling === 1 ? 5 : 25) && quality < ceiling) change(Math.min(ceiling, quality * 1.15)); // recover after a passing slowdown
     }
   }
+  // Remembered for next time: a slow TV starts without edge smoothing, and a TV that turns out to have plenty to spare gets it back once
+  if (count === 1 && T > calmUntil) try { const q = localStorage; if (P3.ready && P3.smooth && (lean || quality < .56)) q.waveAA = '0'; else if (P3.ready && !P3.smooth && !lean && quality === 1 && fineFor > 90 && !q.waveAAback) { q.waveAA = '1'; q.waveAAback = '1'; } } catch {}
   requestAnimationFrame(watch);
 })();
 
@@ -83,4 +85,4 @@ resize();
 
 Art.load(() => fetch(ART_URL).then(r => r.arrayBuffer())).catch(e => console.warn('No posters', e));
 P3.load(() => fetch(PEOPLE_URL).then(r => r.arrayBuffer())).catch(e => console.warn('Flat players instead', e));
-drawPeople = T => { const cover = World.on || artUp() ? 'hidden' : 'visible'; if (back.style.visibility !== cover) back.style.visibility = cover; const coached = coaching(); if (!coached && state !== 'hub' && state !== 'over' && state !== 'report' && state !== 'pick' && state !== 'write' && !gathering() && !(game && game.ownPeople && state === 'play')) for (const p of players) { const q = poseOf(p), l = q && q.j[27], r = q && q.j[28]; if (l && r) footShade((l.x + r.x) / 2, Math.max(l.y, r.y) + q.sw * .22, Math.abs(l.x - r.x) + q.sw * 2.1); drawPerson(p, T); } };
+drawPeople = T => { const cover = World.on || artUp() ? 'hidden' : 'visible'; if (back.style.visibility !== cover) back.style.visibility = cover; const coached = coaching(); if (!coached && state !== 'hub' && state !== 'over' && state !== 'report' && state !== 'pick' && state !== 'write' && !gathering() && !(game && (game.ownPeople || game.wide && players.length < 3) && state === 'play')) for (const p of players) { const q = poseOf(p), l = q && q.j[27], r = q && q.j[28]; if (l && r) footShade((l.x + r.x) / 2, Math.max(l.y, r.y) + q.sw * .22, Math.abs(l.x - r.x) + q.sw * 2.1); drawPerson(p, T); } };

@@ -2,7 +2,8 @@
 const P3 = {
   ready: false, list: [], people: [], toys: {}, had: false,
   async load(get) {
-    const el = $('people'), gl = this.gl = el && el.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' }); if (!gl || gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) < 70) return;
+    let smooth = true; try { const q = localStorage; smooth = q.waveAA ? q.waveAA !== '0' : !(+q.waveLean > 0 || q.waveQuality && +q.waveQuality < .6); } catch {} this.smooth = smooth; // smoothing every edge costs about a quarter of the drawing time, so a TV that has struggled before does without
+    const el = $('people'), gl = this.gl = el && el.getContext('webgl', { antialias: smooth, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' }); if (!gl || gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) < 70) return;
     const buf = await get(), n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), at = ([o, l]) => new Uint8Array(buf, 4 + n + o, l); this.bones = head.bones;
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; }, pr = this.pr = gl.createProgram();
     gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 p; attribute vec2 mw; attribute vec4 nb; attribute vec4 cb; attribute vec2 uv; uniform vec4 b[57]; uniform float k; uniform vec4 v; uniform vec4 pc; varying vec3 n, c, r; varying vec2 t; varying float m, y;

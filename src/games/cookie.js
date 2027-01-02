@@ -52,7 +52,9 @@ GAMES.push({
     const q = cookieAt9(); if (q && !(phase === 'eat' && this.bit)) { const [x, y, r] = q; World.put('biscuit', x, y, .1, { s: R, rz: r, col: TINT[want][0], front: true }); World.put('chips', x, y, .13, { s: R, rz: r, col: TINT[want][1], front: true }); }
   },
   draw(T) {
-    this.scene(); const a = jumper(), b = tipper(), p = phase === 'call' || phase === 'jump' ? a : phase === 'tip' ? b : null, two = players.length > 1, [col] = TINT[want];
+    this.scene(); // each machine wears the face of whoever works it, so nobody has to ask "which one is mine?"
+    if (phase) { const face9 = (p, x, y, z, r) => { const q = World.at(x, y, z), f = portrait(p), R9 = r * q.k; g.save(); circle(q.x, q.y + R9 * .08, R9 * 1.16, '#14083055'); circle(q.x, q.y, R9 * 1.14, COLORS[p.i]); circle(q.x, q.y, R9, '#ffffff'); if (f) { g.beginPath(); g.arc(q.x, q.y, R9, 0, TAU); g.clip(); g.drawImage(f, q.x - R9 * 1.34, q.y - R9 * 1.12, R9 * 2.68, R9 * 2.32); } g.restore(); }; face9(jumper(), BOARD[0] + .25, BOARD[1] + .3, .7, .32); face9(tipper(), 0, TRAY - .1, .7, .36); }
+    const a = jumper(), b = tipper(), p = phase === 'call' || phase === 'jump' ? a : phase === 'tip' ? b : null, two = players.length > 1, [col] = TINT[want];
     for (let i = 0; i < FULL; i++) { const x = W / 2 + (i - (FULL - 1) / 2) * 62, y = many() ? 128 : 124; circle(x, y, 25, '#00000038'); if (i < ate) cookieAt(x, y, 24); }
     // one big word for one person at a time, a picture of the move, and an arrow over their head
     if (p) { const jump = p === a && phase !== 'tip', word = jump ? easy() ? 'HAND UP!' : 'JUMP!' : 'TIP IT TO ' + want.toUpperCase() + '!', bounce = 1 + Math.sin(T / 170) * .035, at = World.at(-7.35, 3.75, 0), size = jump ? 132 : 104; g.font = size + 'px Fredoka, sans-serif'; const ww = g.measureText(word).width, nw = two ? 210 : 0, wx = W / 2 + nw / 2 + (two ? 14 : 0); g.save(); g.translate(wx, 208); g.scale(bounce, bounce); text(word, 0, 0, size, jump ? COLORS[a.i] : col); g.restore(); if (two) chip(nameOf(p), wx - ww / 2 - 34 - nw / 2, 208, 54, COLORS[p.i], INK);
